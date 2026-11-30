@@ -1,382 +1,1983 @@
 <!DOCTYPE html>
-<html lang="ja">
+<html lang="ja" class="dark">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Vanilla NN - 暴言判定AI</title>
-    <style>
-        :root {
-            --bg-color: #1e1e2f;
-            --panel-bg: #2a2a40;
-            --text-color: #e0e0e0;
-            --accent: #ff4757;
-            --safe: #2ed573;
-            --border: #3d3d5c;
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Adaptive ANC DSP Studio v2 - イヤホンマイク対応＆5モデル並列AUTOエンジン</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            slate: {
+              850: '#131c2e',
+              925: '#0b1120',
+              950: '#060a14',
+            }
+          }
         }
-        body {
-            font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
-            background: var(--bg-color); color: var(--text-color);
-            margin: 0; display: flex; justify-content: center; padding: 20px;
-        }
-        .container {
-            width: 100%; max-width: 600px;
-            background: var(--panel-bg); border-radius: 12px;
-            box-shadow: 0 8px 30px rgba(0,0,0,0.5); padding: 25px;
-        }
-        h1 { text-align: center; font-size: 1.5em; margin-top: 0; color: #fff; }
-        
-        .section { margin-bottom: 25px; padding-bottom: 20px; border-bottom: 1px solid var(--border); }
-        .section:last-child { border-bottom: none; margin-bottom: 0; padding-bottom: 0; }
-        
-        label { display: block; font-size: 0.9em; margin-bottom: 8px; color: #aaa; }
-        textarea {
-            width: 100%; height: 80px; background: #1a1a24; color: #fff;
-            border: 1px solid var(--border); border-radius: 8px; padding: 10px;
-            font-size: 1em; resize: none; outline: none; box-sizing: border-box;
-        }
-        textarea:focus { border-color: var(--accent); }
-        
-        button {
-            width: 100%; padding: 12px; border: none; border-radius: 8px;
-            font-size: 1em; font-weight: bold; cursor: pointer; transition: 0.2s;
-            margin-top: 10px;
-        }
-        .btn-predict { background: #3742fa; color: white; }
-        .btn-predict:hover { background: #2f35d0; }
-        .btn-train { background: #ff7f50; color: white; }
-        .btn-train:hover { background: #df683e; }
-        
-        /* 結果表示エリア */
-        .result-box {
-            background: #1a1a24; border-radius: 8px; padding: 15px;
-            margin-top: 15px; display: none;
-        }
-        .result-box.active { display: block; animation: fadeIn 0.3s ease; }
-        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
-        
-        .meter-container { margin-top: 10px; }
-        .meter-label { display: flex; justify-content: space-between; font-size: 0.85em; margin-bottom: 4px; }
-        .meter-bar { width: 100%; height: 12px; background: #333; border-radius: 6px; overflow: hidden; }
-        .meter-fill { height: 100%; width: 0%; transition: width 0.5s cubic-bezier(0.4, 0, 0.2, 1); }
-        
-        /* 学習パネル用 */
-        .train-controls { display: flex; gap: 15px; align-items: center; margin-top: 10px; }
-        .slider-group { flex: 1; }
-        input[type=range] { width: 100%; }
-        
-        #status { text-align: center; font-size: 0.85em; color: var(--safe); margin-top: 10px; }
-    </style>
+      }
+    }
+  </script>
+  <style>
+    /* カスタムレンジスライダー */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 5px;
+      border-radius: 999px;
+      background: #1e293b;
+      border: 1px solid #334155;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      margin-top: -6px;
+      background-color: #22d3ee;
+      height: 16px;
+      width: 16px;
+      border-radius: 50%;
+      box-shadow: 0 0 10px rgba(34, 211, 238, 0.7);
+      transition: transform 0.1s ease, background-color 0.15s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.18);
+      background-color: #67e8f9;
+    }
+    input[type="range"]:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+    }
+
+    /* トグルスイッチカスタム */
+    .toggle-checkbox:checked {
+      right: 0;
+      border-color: #10b981;
+    }
+    .toggle-checkbox:checked + .toggle-label {
+      background-color: #10b981;
+    }
+
+    /* サイバーDSPグリッド背景 */
+    .dsp-grid-bg {
+      background-image:
+        linear-gradient(to right, rgba(30, 41, 59, 0.38) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(30, 41, 59, 0.38) 1px, transparent 1px);
+      background-size: 28px 28px;
+    }
+  </style>
 </head>
-<body>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col selection:bg-cyan-500/30 font-sans">
 
-<div class="container">
-    <h1>暴言判定AI (1024次元入力NN)</h1>
-    
-    <!-- 判定セクション -->
-    <div class="section">
-        <label>テキストを入力してAIに判定させる</label>
-        <textarea id="inputText" placeholder="ここにテキストを入力..."></textarea>
-        <button class="btn-predict" id="predictBtn">判定する</button>
-        
-        <div class="result-box" id="resultBox">
-            <div style="font-size: 1.2em; font-weight: bold; text-align: center; margin-bottom: 15px;" id="verdict"></div>
-            
-            <div class="meter-container">
-                <div class="meter-label"><span>暴言である確率</span><span id="probVal">0%</span></div>
-                <div class="meter-bar"><div class="meter-fill" id="probBar" style="background: var(--accent);"></div></div>
-            </div>
-            
-            <div class="meter-container">
-                <div class="meter-label"><span>暴言の悪質レベル</span><span id="levelVal">0%</span></div>
-                <div class="meter-bar"><div class="meter-fill" id="levelBar" style="background: #ffa502;"></div></div>
-            </div>
+  <!-- 安全警告バナー -->
+  <div class="bg-amber-950/90 border-b border-amber-500/40 px-4 py-2 text-amber-200 shadow-lg">
+    <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs">
+      <div class="flex items-start sm:items-center gap-2">
+        <span class="text-sm leading-none mt-0.5 sm:mt-0">⚠️</span>
+        <div>
+          <strong class="font-bold text-amber-300">耳保護・ハウリング防止：</strong>
+          <span>「ライブマイク」で音声出力する際は、<span class="underline decoration-amber-400 font-semibold">必ず有線イヤホンを着け、音量を最小</span>にしてください（マイク切替時は自動で出力ミュートになります）。</span>
         </div>
+      </div>
+      <div class="flex items-center gap-2 self-end sm:self-center">
+        <span id="engineBadge" class="text-[11px] font-mono bg-slate-900/90 border border-cyan-500/40 text-cyan-300 px-2.5 py-0.5 rounded-full whitespace-nowrap">
+          DSP: 5-Model Parallel 待機中
+        </span>
+      </div>
+    </div>
+  </div>
+
+  <!-- メインコンテナ -->
+  <main class="flex-1 max-w-7xl w-full mx-auto p-3 sm:p-5 space-y-4">
+
+    <!-- ヘッダー＆メインコントロール -->
+    <header class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-slate-900/85 border border-slate-800 p-4 rounded-2xl shadow-xl">
+      <div class="flex items-center gap-3.5">
+        <div class="relative flex items-center justify-center w-11 h-11 rounded-xl bg-cyan-500/10 border border-cyan-500/30 shrink-0">
+          <div id="statusDot" class="w-3.5 h-3.5 rounded-full bg-slate-500 transition-colors"></div>
+          <div id="statusPing" class="hidden absolute w-3.5 h-3.5 rounded-full bg-emerald-400 animate-ping"></div>
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-2xl font-bold tracking-tight text-white flex flex-wrap items-center gap-2">
+            Adaptive ANC DSP Studio
+            <span class="text-[11px] font-mono font-bold px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">v2.0 AUTO-MULTI</span>
+          </h1>
+          <p class="text-slate-400 text-xs mt-0.5">
+            イヤホンマイク対応 ＆ 5種DSPモデル毎サンプル並列シャドウ演算・リアルタイム最適自動切替エンジン
+          </p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2.5">
+        <button id="startBtn" class="flex-1 sm:flex-none px-5 py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 active:scale-[0.98] text-slate-950 font-bold text-sm transition shadow-lg shadow-cyan-500/20 flex items-center justify-center gap-2">
+          <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+          DSPエンジン開始
+        </button>
+        <button id="stopBtn" disabled class="flex-1 sm:flex-none px-5 py-2.5 rounded-xl bg-rose-600/90 hover:bg-rose-500 disabled:bg-slate-800 disabled:text-slate-500 active:scale-[0.98] text-white font-bold text-sm transition flex items-center justify-center gap-2">
+          <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M6 6h12v12H6z"/></svg>
+          停止
+        </button>
+        <button id="resetWeightsBtn" class="px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-semibold text-xs transition">
+          全モデル重みリセット
+        </button>
+      </div>
+    </header>
+
+    <!-- 通知・メッセージエリア（alert()代替） -->
+    <div id="messageBox" class="hidden rounded-xl px-4 py-3 text-xs sm:text-sm border transition-all"></div>
+
+    <!-- リアルタイム計算メトリクスバー -->
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-3.5 flex flex-col justify-between">
+        <span class="text-[11px] font-mono text-slate-400 uppercase tracking-wider">採用モデルの消音効果</span>
+        <div class="flex items-baseline justify-between mt-1">
+          <span id="metricNR" class="text-xl sm:text-2xl font-mono font-bold text-emerald-400">0.0 dB</span>
+          <span id="metricNRSub" class="text-[11px] font-mono text-slate-500">待機中</span>
+        </div>
+      </div>
+
+      <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-3.5 flex flex-col justify-between">
+        <span class="text-[11px] font-mono text-slate-400 uppercase tracking-wider">現在アクティブなモデル</span>
+        <div class="flex items-baseline justify-between mt-1 gap-1">
+          <span id="metricActiveModel" class="text-sm sm:text-base font-mono font-bold text-fuchsia-400 truncate">---</span>
+          <span id="metricModeTag" class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 shrink-0">AUTO</span>
+        </div>
+      </div>
+
+      <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-3.5 flex flex-col justify-between">
+        <span class="text-[11px] font-mono text-slate-400 uppercase tracking-wider">支配的ノイズ周波数 / 遅延</span>
+        <div class="flex items-baseline justify-between mt-1">
+          <span id="metricPeakFreq" class="text-xl sm:text-2xl font-mono font-bold text-cyan-400">--- Hz</span>
+          <span id="metricLatency" class="text-[11px] font-mono text-slate-400">Δ 4.0 ms</span>
+        </div>
+      </div>
+
+      <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-3.5 flex flex-col justify-between">
+        <span class="text-[11px] font-mono text-slate-400 uppercase tracking-wider">5並列DSP演算負荷 (MAC/s)</span>
+        <div class="flex items-center justify-between mt-1.5">
+          <span id="metricMAC" class="text-base sm:text-lg font-mono font-bold text-amber-400">0.00 M</span>
+          <span id="metricInputDb" class="text-xs font-mono text-slate-400 bg-slate-950 px-2 py-0.5 rounded border border-slate-800">-∞ dB</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ★新機能メインセクション：マルチモデル並列競争 ＆ AUTO最適モデル自動切替パネル -->
+    <section class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-xl space-y-3.5">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800 pb-3">
+        <div>
+          <h2 class="text-sm sm:text-base font-bold text-white flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]"></span>
+            5モデル並列リアルタイム競争 ＆ AUTO最適モデル自動切替
+          </h2>
+          <p class="text-[11px] text-slate-400 mt-0.5">
+            裏側で5つすべてのアルゴリズムを同時計算し、打ち消し後の残留ノイズが最小になるモデルをリアルタイム判定・クロスフェード切替します
+          </p>
+        </div>
+
+        <!-- AUTOモード マスタースイッチ -->
+        <div class="flex items-center gap-3 bg-slate-950 border border-slate-800 px-3.5 py-2 rounded-xl self-start sm:self-center">
+          <div>
+            <div class="text-xs font-bold text-white flex items-center gap-1.5">
+              <span>AUTO 最適モデル自動切替</span>
+            </div>
+            <div id="autoSubText" class="text-[10px] text-emerald-400 font-mono">有効モデルから最良を自動選択中</div>
+          </div>
+          <label class="relative inline-flex items-center cursor-pointer">
+            <input type="checkbox" id="autoModeToggle" checked class="sr-only peer">
+            <div class="w-11 h-6 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-500"></div>
+          </label>
+        </div>
+      </div>
+
+      <!-- 5モデル比較カード一覧 -->
+      <div id="modelsListContainer" class="grid grid-cols-1 md:grid-cols-5 gap-2.5">
+        <!-- JSで5モデルカードを生成・リアルタイム更新 -->
+      </div>
+    </section>
+
+    <!-- ★新機能セクション：イヤホンマイク入力＆出力デバイス管理 ＆ 仮想環境テスト切替 -->
+    <section class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+
+      <!-- 左：入力ソース・イヤホンマイク選択・出力モード -->
+      <div class="bg-slate-900/85 border border-slate-800 rounded-2xl p-4 space-y-3.5">
+        <div class="flex items-center justify-between border-b border-slate-800 pb-2.5">
+          <h2 class="font-bold text-sm text-white flex items-center gap-2">
+            <span class="bg-cyan-500/20 text-cyan-400 w-5 h-5 rounded flex items-center justify-center text-xs font-mono">1</span>
+            入力ソース ＆ イヤホンマイク・出力先設定
+          </h2>
+          <button id="refreshDevicesBtn" type="button" class="text-[11px] font-mono bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-slate-700 px-2.5 py-1 rounded-lg transition flex items-center gap-1">
+            <span>🔄</span> デバイス検索・更新
+          </button>
+        </div>
+
+        <!-- 入力ソース切替 -->
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" data-source="sim" class="source-btn py-2 px-3 rounded-xl text-xs font-bold border transition bg-cyan-500/15 border-cyan-500 text-cyan-300">
+            仮想音響空間 (テスト用)
+          </button>
+          <button type="button" data-source="mic" class="source-btn py-2 px-3 rounded-xl text-xs font-bold border transition bg-slate-950 border-slate-800 text-slate-400 hover:text-white">
+            🎧 ライブマイク (イヤホン対応)
+          </button>
+        </div>
+
+        <!-- マイク入力デバイス選択ドロップダウン -->
+        <div class="space-y-1.5 bg-slate-950/80 p-3 rounded-xl border border-slate-800/90">
+          <div class="flex items-center justify-between">
+            <label for="micDeviceSelect" class="text-xs font-semibold text-slate-300 flex items-center gap-1.5">
+              <span>🎙️</span> 入力マイク選択 (有線イヤホン/ヘッドセット)
+            </label>
+            <span id="deviceCountBadge" class="text-[10px] font-mono text-slate-400">未スキャン</span>
+          </div>
+          <select id="micDeviceSelect" class="w-full bg-slate-900 border border-slate-700 text-slate-100 text-xs rounded-lg px-2.5 py-2 focus:outline-none focus:border-cyan-500">
+            <option value="">「ライブマイク」または「デバイス検索」で一覧取得</option>
+          </select>
+
+          <!-- 出力先デバイス選択（対応ブラウザ用） -->
+          <div id="outputDeviceWrapper" class="pt-1.5 space-y-1">
+            <label for="outDeviceSelect" class="text-[11px] font-medium text-slate-400 flex items-center justify-between">
+              <span>🔊 出力先イヤホン (Audio Output)</span>
+              <span id="sinkSupportBadge" class="text-[10px] font-mono text-slate-500">OS標準出力を使用</span>
+            </label>
+            <select id="outDeviceSelect" disabled class="w-full bg-slate-900/60 border border-slate-800 text-slate-400 text-xs rounded-lg px-2.5 py-1.5 focus:outline-none">
+              <option value="">OS標準のイヤホン/スピーカー出力</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- オーディオ出力モード切替 -->
+        <div class="space-y-1.5">
+          <label class="text-xs text-slate-400 font-medium block">オーディオ出力ルーティング</label>
+          <div class="grid grid-cols-3 gap-1.5 bg-slate-950 p-1 rounded-xl border border-slate-800">
+            <button type="button" data-out="mute" class="out-btn py-1.5 px-2 rounded-lg text-[11px] font-bold transition text-slate-400 hover:text-white">
+              波形観察(ミュート)
+            </button>
+            <button type="button" data-out="anc" class="out-btn py-1.5 px-2 rounded-lg text-[11px] font-bold transition bg-emerald-500 text-slate-950 shadow">
+              ANC逆位相出力 ON
+            </button>
+            <button type="button" data-out="normal" class="out-btn py-1.5 px-2 rounded-lg text-[11px] font-bold transition text-slate-400 hover:text-white">
+              正位相(そのまま)
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 右：仮想ノイズ環境プリセット（AUTO自動切替テスト）＆ 感度・DSPパラメータ -->
+      <div class="bg-slate-900/85 border border-slate-800 rounded-2xl p-4 space-y-3.5">
+        <h2 class="font-bold text-sm text-white flex items-center gap-2 border-b border-slate-800 pb-2.5">
+          <span class="bg-fuchsia-500/20 text-fuchsia-400 w-5 h-5 rounded flex items-center justify-center text-xs font-mono">2</span>
+          環境シナリオ切替（AUTOテスト）＆ 感度・ゲイン調整
+        </h2>
+
+        <!-- 仮想音響空間シナリオプリセット -->
+        <div class="space-y-1.5">
+          <div class="flex items-center justify-between text-xs">
+            <span class="text-slate-300 font-medium">仮想音響ノイズ環境（押すと最適モデルが自動変化）</span>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+            <button type="button" data-scene="ac_hum" class="scene-btn py-1.5 px-2 rounded-lg text-[11px] font-bold border transition bg-fuchsia-500/15 border-fuchsia-500 text-fuchsia-200">
+              エアコン低周波
+            </button>
+            <button type="button" data-scene="motor_burst" class="scene-btn py-1.5 px-2 rounded-lg text-[11px] font-bold border transition bg-slate-950 border-slate-800 text-slate-400 hover:text-white">
+              モーター+突発音
+            </button>
+            <button type="button" data-scene="wideband" class="scene-btn py-1.5 px-2 rounded-lg text-[11px] font-bold border transition bg-slate-950 border-slate-800 text-slate-400 hover:text-white">
+              広帯域ノイズ
+            </button>
+            <button type="button" id="shockPathBtn" class="py-1.5 px-2 rounded-lg text-[11px] font-bold border border-amber-500/40 bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 transition">
+              ⚡ 音響経路急変
+            </button>
+          </div>
+        </div>
+
+        <!-- スライダー群 -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2.5 pt-1">
+          <!-- マイク感度ブースト -->
+          <div class="space-y-1">
+            <div class="flex justify-between text-xs">
+              <label for="micBoostSlider" class="text-slate-300">マイク感度ブースト</label>
+              <span id="micBoostVal" class="font-mono text-cyan-400 font-bold">8.0x</span>
+            </div>
+            <input type="range" id="micBoostSlider" min="1" max="30" value="8" step="0.5" class="w-full">
+          </div>
+
+          <!-- マスター出力音量 -->
+          <div class="space-y-1">
+            <div class="flex justify-between text-xs">
+              <label for="outGainSlider" class="text-slate-300">出力音量 (リミッター付)</label>
+              <span id="outGainVal" class="font-mono text-emerald-400 font-bold">35%</span>
+            </div>
+            <input type="range" id="outGainSlider" min="0" max="100" value="35" step="1" class="w-full">
+          </div>
+
+          <!-- 学習率 μ -->
+          <div class="space-y-1">
+            <div class="flex justify-between text-xs">
+              <label for="muSlider" class="text-slate-300">適応学習率 μ</label>
+              <span id="muVal" class="font-mono text-amber-400 font-bold">0.18</span>
+            </div>
+            <input type="range" id="muSlider" min="0.02" max="0.80" value="0.18" step="0.01" class="w-full">
+          </div>
+
+          <!-- 先読み予測ステップ Δ -->
+          <div class="space-y-1">
+            <div class="flex justify-between text-xs">
+              <label for="predictSlider" class="text-slate-300">遅延先読み予測 Δ</label>
+              <span id="predictVal" class="font-mono text-fuchsia-400 font-bold">4.0 ms</span>
+            </div>
+            <input type="range" id="predictSlider" min="0.5" max="25.0" value="4.0" step="0.5" class="w-full">
+          </div>
+
+          <!-- ローパスフィルタ周波数 -->
+          <div class="space-y-1">
+            <div class="flex justify-between text-xs">
+              <label for="lpfSlider" class="text-slate-300">ローパス (低周波特化)</label>
+              <span id="lpfVal" class="font-mono text-emerald-400 font-bold">1400 Hz</span>
+            </div>
+            <input type="range" id="lpfSlider" min="100" max="4000" value="1400" step="50" class="w-full">
+          </div>
+
+          <!-- 手動波形ズーム -->
+          <div class="space-y-1">
+            <div class="flex justify-between text-xs">
+              <label for="waveZoomSlider" class="text-slate-300">手動ズーム (AUTO OFF時)</label>
+              <span id="waveZoomVal" class="font-mono text-cyan-400 font-bold">10x</span>
+            </div>
+            <input type="range" id="waveZoomSlider" min="1" max="100" value="10" step="1" class="w-full" disabled>
+          </div>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- 可視化エリア：メイン波形オシロスコープ -->
+    <section class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-xl space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-medium">
+          <span class="flex items-center gap-1.5 text-cyan-400">
+            <span class="w-3 h-1 bg-cyan-400 rounded-full inline-block"></span>
+            元の入力音 d(n)
+          </span>
+          <span class="flex items-center gap-1.5 text-fuchsia-400">
+            <span class="w-3 h-1 bg-fuchsia-400 rounded-full inline-block"></span>
+            採用モデルの逆位相音 -y*(n)
+          </span>
+          <span class="flex items-center gap-1.5 text-emerald-400">
+            <span class="w-3 h-1 bg-emerald-400 rounded-full inline-block"></span>
+            打ち消し後の合成残留ノイズ e*(n)
+          </span>
+        </div>
+
+        <div class="flex items-center gap-3 text-xs font-mono">
+          <label class="flex items-center gap-1.5 cursor-pointer select-none bg-slate-950 px-2.5 py-1 rounded-lg border border-slate-800 hover:border-cyan-500/50 transition">
+            <input type="checkbox" id="autoZoomToggle" checked class="accent-cyan-400">
+            <span class="text-cyan-300 font-semibold">AUTO SCALE</span>
+          </label>
+          <span class="text-slate-400">表示倍率: <strong id="currentZoomLabel" class="text-white">1.0x</strong></span>
+        </div>
+      </div>
+
+      <div id="waveContainer" class="relative w-full h-52 sm:h-60 bg-slate-950 dsp-grid-bg rounded-xl border border-slate-800 overflow-hidden">
+        <canvas id="waveCanvas" class="block w-full h-full"></canvas>
+        <div id="waveOverlay" class="absolute inset-0 flex items-center justify-center bg-slate-950/75 backdrop-blur-[1px] text-slate-400 text-xs sm:text-sm text-center px-4">
+          「DSPエンジン開始」を押すと、5モデル並列演算とリアルタイム打ち消し波形が表示されます
+        </div>
+      </div>
+    </section>
+
+    <!-- 可視化エリア：FFTスペクトル & 適応フィルタ内部モニター -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <!-- FFT比較グラフ -->
+      <section class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-xl space-y-2.5">
+        <div class="flex items-center justify-between text-xs">
+          <h2 class="font-bold text-slate-200 flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-cyan-400"></span>
+            リアルタイム周波数スペクトル (打消前 vs 打消後)
+          </h2>
+          <div class="flex items-center gap-3 font-mono text-[11px]">
+            <span class="text-cyan-400">■ 打消前</span>
+            <span class="text-emerald-400">■ 打消後</span>
+          </div>
+        </div>
+        <div id="fftContainer" class="relative w-full h-44 bg-slate-950 dsp-grid-bg rounded-xl border border-slate-800 overflow-hidden">
+          <canvas id="fftCanvas" class="block w-full h-full"></canvas>
+        </div>
+      </section>
+
+      <!-- 適応フィルタ内部モニター -->
+      <section class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-xl space-y-2.5">
+        <div class="flex items-center justify-between text-xs">
+          <h2 class="font-bold text-slate-200 flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+            適応フィルタ内部モニター (64-Tap FIR / 性能比較)
+          </h2>
+          <div class="flex bg-slate-950 p-0.5 rounded-lg border border-slate-800 font-mono text-[11px]">
+            <button id="tabWeights" class="px-2.5 py-1 rounded-md bg-amber-500/20 text-amber-300 font-semibold transition">FIR重み w[k]</button>
+            <button id="tabConvergence" class="px-2.5 py-1 rounded-md text-slate-400 hover:text-white transition">消音履歴 (dB)</button>
+          </div>
+        </div>
+        <div id="dspMonitorContainer" class="relative w-full h-44 bg-slate-950 dsp-grid-bg rounded-xl border border-slate-800 overflow-hidden">
+          <canvas id="dspMonitorCanvas" class="block w-full h-full"></canvas>
+        </div>
+      </section>
     </div>
 
-    <!-- 学習セクション -->
-    <div class="section">
-        <label>AIに新しいデータを学習させる（自己学習）</label>
-        <div style="font-size: 0.85em; color: #888; margin-bottom: 10px;">
-            上のテキストボックスに入力した言葉に対して、「正解」を教えてAIの重みを更新します。
-        </div>
-        
-        <div class="train-controls">
-            <div class="slider-group">
-                <div class="meter-label"><span>暴言ですか？ (確率)</span><span id="tProbDisp">100%</span></div>
-                <input type="range" id="tProb" min="0" max="1" step="0.01" value="1.0">
+  </main>
+
+  <script>
+    // =========================================================================
+    // 1. 5モデル定義メタデータ
+    // =========================================================================
+    const MODEL_DEFS = [
+      {
+        id: 0,
+        code: 'M1',
+        name: 'Simple Invert',
+        jaName: '単純位相反転',
+        tag: '遅延ゼロ・極低域',
+        desc: '純粋逆位相(-1x)。遅延のない近接低周波に有効。'
+      },
+      {
+        id: 1,
+        code: 'M2',
+        name: 'NLMS 64-Tap',
+        jaName: '適応FIRフィルタ',
+        tag: '空間同定・反射補正',
+        desc: '64タップ正規化最小二乗法で壁反射や音響経路を学習。'
+      },
+      {
+        id: 2,
+        code: 'M3',
+        name: 'Predictive AR',
+        jaName: '線形予測・遅延補償',
+        tag: 'Δms先読み予測',
+        desc: '自己回帰(AR)予測器でOS遅延先の未来波形を先回り生成。'
+      },
+      {
+        id: 3,
+        code: 'M4',
+        name: 'Hybrid Notch',
+        jaName: '周波数追跡複合型',
+        tag: '共振トラッキング',
+        desc: '支配的ピーク周波数を追尾する直交ノッチ＋NLMS二段構え。'
+      },
+      {
+        id: 4,
+        code: 'M5',
+        name: 'Fast APA',
+        jaName: '高速アフィン射影',
+        tag: '急変・突発音追従',
+        desc: '複数ステップ射影演算により急激な環境変化へ高速収束。'
+      }
+    ];
+
+    // =========================================================================
+    // 2. DSPコアエンジン（5モデル並列シャドウ演算 + スムーズクロスフェード）
+    // =========================================================================
+    const DSP_CORE_SOURCE = `
+      class MultiModelAncDspCore {
+        constructor(sampleRate) {
+          this.fs = sampleRate || 48000;
+          this.taps = 64;
+          this.mu = 0.18;
+          this.leak = 0.0002;
+          this.predictMs = 4.0;
+          this.predictSamples = Math.max(1, Math.round((this.predictMs / 1000) * this.fs));
+
+          this.sourceMode = 'sim'; // 'sim' | 'mic'
+          this.outputMode = 'anc'; // 'mute' | 'anc' | 'normal'
+          this.simScene = 'ac_hum'; // 'ac_hum' | 'motor_burst' | 'wideband'
+          this.micBoost = 8.0;
+          this.lpfFreq = 1400;
+          this.peakFreq = 120;
+
+          // AUTOモード & 各モデルの個別ON/OFFフラグ
+          this.autoMode = true;
+          this.manualSelectedId = 1;
+          this.modelEnabled = [true, true, true, true, true];
+          this.activeModelId = 1;
+          this.prevModelId = 1;
+          this.crossfadeSamples = Math.max(64, Math.round(0.015 * this.fs)); // 約15msのスムーズ補間
+          this.crossfadePos = this.crossfadeSamples;
+          this.switchHoldCounter = 0;
+          this.minHoldSamples = Math.round(0.18 * this.fs); // 180msヒステリシスでチャタリング防止
+
+          // 循環入力バッファ
+          this.bufSize = 4096;
+          this.bufMask = this.bufSize - 1;
+          this.xBuf = new Float32Array(this.bufSize);
+          this.writeIdx = 0;
+
+          // 各モデルの重みベクトル
+          this.wM2 = new Float32Array(this.taps); // NLMS 64-tap
+          this.wM3 = new Float32Array(this.taps); // Predictive AR 64-tap
+          this.wM4 = new Float32Array(48);        // Hybrid NLMS 48-tap
+          this.wM5 = new Float32Array(48);        // Fast APA 48-tap
+
+          // M4用 2次IIR共振バンドパス
+          this.bpX1 = 0; this.bpX2 = 0; this.bpY1 = 0; this.bpY2 = 0;
+          this.bpB0 = 0; this.bpB1 = 0; this.bpB2 = 0; this.bpA1 = 0; this.bpA2 = 0;
+          this.updateResonator(120);
+
+          // 入力ローパスフィルタ
+          this.lpfState = 0;
+          this.updateLpfCoeff();
+
+          // 仮想音響空間ノイズ生成用位相・状態
+          this.p1 = 0; this.p2 = 0; this.p3 = 0; this.p4 = 0;
+          this.b0 = 0; this.b1 = 0; this.b2 = 0;
+          this.burstTimer = 0;
+
+          // 仮想二次経路（音響伝達関数：遅延 + 壁反射マルチパス）
+          this.simPathBuf = new Float32Array(512);
+          this.simPathIdx = 0;
+          this.simPathLpf = 0;
+          this.randomizeAcousticPath();
+
+          // 5モデルそれぞれの誤差エネルギーEMA（指数移動平均）とブロック集計
+          this.emaPowerD = 1e-5;
+          this.emaErrPower = new Float64Array([1e-5, 1e-5, 1e-5, 1e-5, 1e-5]);
+          this.emaAlpha = 1.0 - Math.exp(-1.0 / (0.08 * this.fs)); // 約80ms時定数
+
+          this.blockSamples = 0;
+          this.blockPowerD = 0;
+          this.blockPowerActiveE = 0;
+        }
+
+        randomizeAcousticPath() {
+          this.pathDelay1 = 5 + Math.floor(Math.random() * 18);
+          this.pathGain1 = 0.72 + Math.random() * 0.25;
+          this.pathDelay2 = this.pathDelay1 + 4 + Math.floor(Math.random() * 14);
+          this.pathGain2 = (Math.random() > 0.5 ? 1 : -1) * (0.25 + Math.random() * 0.25);
+          this.pathDelay3 = this.pathDelay2 + 5 + Math.floor(Math.random() * 14);
+          this.pathGain3 = (Math.random() > 0.5 ? 1 : -1) * (0.12 + Math.random() * 0.18);
+          this.pathLpfAlpha = 0.35 + Math.random() * 0.40;
+        }
+
+        resetAllWeights() {
+          this.wM2.fill(0);
+          this.wM3.fill(0);
+          this.wM4.fill(0);
+          this.wM5.fill(0);
+          this.bpX1 = this.bpX2 = this.bpY1 = this.bpY2 = 0;
+          for (let i = 0; i < 5; i++) this.emaErrPower[i] = this.emaPowerD;
+        }
+
+        updateLpfCoeff() {
+          const fc = Math.min(this.fs * 0.45, Math.max(50, this.lpfFreq));
+          const dt = 1.0 / this.fs;
+          const rc = 1.0 / (2.0 * Math.PI * fc);
+          this.lpfAlpha = dt / (rc + dt);
+        }
+
+        updateResonator(freq) {
+          const f0 = Math.min(2000, Math.max(40, freq));
+          const Q = 9.0;
+          const w0 = 2.0 * Math.PI * f0 / this.fs;
+          const alpha = Math.sin(w0) / (2.0 * Q);
+          const a0 = 1.0 + alpha;
+          this.bpB0 = alpha / a0;
+          this.bpB1 = 0;
+          this.bpB2 = -alpha / a0;
+          this.bpA1 = (-2.0 * Math.cos(w0)) / a0;
+          this.bpA2 = (1.0 - alpha) / a0;
+        }
+
+        setParam(key, val) {
+          if (key === 'mu') this.mu = val;
+          else if (key === 'predictMs') {
+            this.predictMs = val;
+            this.predictSamples = Math.max(1, Math.min(2048, Math.round((val / 1000) * this.fs)));
+          }
+          else if (key === 'sourceMode') {
+            this.sourceMode = val;
+            this.resetAllWeights();
+          }
+          else if (key === 'outputMode') this.outputMode = val;
+          else if (key === 'simScene') this.simScene = val;
+          else if (key === 'micBoost') this.micBoost = val;
+          else if (key === 'lpfFreq') {
+            this.lpfFreq = val;
+            this.updateLpfCoeff();
+          }
+          else if (key === 'peakFreq') {
+            this.peakFreq = val;
+            this.updateResonator(val);
+          }
+          else if (key === 'autoMode') {
+            this.autoMode = !!val;
+          }
+          else if (key === 'manualSelectedId') {
+            this.manualSelectedId = val | 0;
+            if (!this.autoMode && this.modelEnabled[this.manualSelectedId]) {
+              this.triggerSwitch(this.manualSelectedId);
+            }
+          }
+          else if (key === 'modelEnabled') {
+            this.modelEnabled = val;
+            // 現在使用中のモデルがOFFにされたら即座に別の有効モデルへ切り替え
+            if (this.activeModelId >= 0 && !this.modelEnabled[this.activeModelId]) {
+              const fallback = this.pickBestEnabledModel(true);
+              this.triggerSwitch(fallback);
+            }
+          }
+        }
+
+        triggerSwitch(nextId) {
+          if (nextId === this.activeModelId) return;
+          this.prevModelId = this.activeModelId;
+          this.activeModelId = nextId;
+          this.crossfadePos = 0;
+          this.switchHoldCounter = 0;
+        }
+
+        pickBestEnabledModel(ignoreHysteresis = false) {
+          let bestId = -1;
+          let minErr = Infinity;
+          for (let i = 0; i < 5; i++) {
+            if (!this.modelEnabled[i]) continue;
+            if (this.emaErrPower[i] < minErr) {
+              minErr = this.emaErrPower[i];
+              bestId = i;
+            }
+          }
+          if (bestId === -1) return -1; // 全モデルOFF
+
+          if (!ignoreHysteresis && this.activeModelId >= 0 && this.modelEnabled[this.activeModelId]) {
+            const curErr = this.emaErrPower[this.activeModelId];
+            // 現在のモデルより少なくとも12%以上誤差が小さい場合のみ切り替え（安定化）
+            if (minErr > curErr * 0.88) {
+              return this.activeModelId;
+            }
+          }
+          return bestId;
+        }
+
+        // シナリオ別ノイズ生成
+        generateSimNoise() {
+          const twoPi = 2.0 * Math.PI;
+          const white = Math.random() * 2.0 - 1.0;
+          this.b0 = 0.99765 * this.b0 + white * 0.0990460;
+          this.b1 = 0.96300 * this.b1 + white * 0.2965164;
+          this.b2 = 0.57000 * this.b2 + white * 1.0526913;
+          const pink = (this.b0 + this.b1 + this.b2 + white * 0.1848) * 0.07;
+
+          if (this.simScene === 'ac_hum') {
+            this.p1 = (this.p1 + (twoPi * 60) / this.fs) % twoPi;
+            this.p2 = (this.p2 + (twoPi * 120) / this.fs) % twoPi;
+            this.p3 = (this.p3 + (twoPi * 180) / this.fs) % twoPi;
+            return (0.28 * Math.sin(this.p1) + 0.34 * Math.sin(this.p2 + 0.5) + 0.12 * Math.sin(this.p3) + pink * 0.6) * 0.45;
+          } else if (this.simScene === 'motor_burst') {
+            this.burstTimer++;
+            const mod = 1.0 + 0.15 * Math.sin(this.burstTimer * 0.0004);
+            this.p1 = (this.p1 + (twoPi * 145 * mod) / this.fs) % twoPi;
+            this.p2 = (this.p2 + (twoPi * 290 * mod) / this.fs) % twoPi;
+            const burst = (this.burstTimer % 16000 < 1200) ? (white * 0.22) : 0;
+            return (0.32 * Math.sin(this.p1) + 0.22 * Math.sin(this.p2) + burst + pink * 0.5) * 0.45;
+          } else {
+            // wideband
+            this.p1 = (this.p1 + (twoPi * 95) / this.fs) % twoPi;
+            return (0.16 * Math.sin(this.p1) + pink * 1.6 + white * 0.06) * 0.45;
+          }
+        }
+
+        // 仮想音響空間の伝達関数通過
+        passVirtualPath(x) {
+          this.simPathBuf[this.simPathIdx] = x;
+          const i1 = (this.simPathIdx - this.pathDelay1) & 511;
+          const i2 = (this.simPathIdx - this.pathDelay2) & 511;
+          const i3 = (this.simPathIdx - this.pathDelay3) & 511;
+          this.simPathIdx = (this.simPathIdx + 1) & 511;
+          const multi =
+            this.simPathBuf[i1] * this.pathGain1 +
+            this.simPathBuf[i2] * this.pathGain2 +
+            this.simPathBuf[i3] * this.pathGain3;
+          this.simPathLpf += this.pathLpfAlpha * (multi - this.simPathLpf);
+          return this.simPathLpf;
+        }
+
+        processBlock(inChan, outD, outAnti, outErr, outAudio) {
+          const N = outD.length;
+          const mask = this.bufMask;
+          const xBuf = this.xBuf;
+          const eps = 1e-5;
+          const oneMinusLeak = 1.0 - this.leak;
+          const delta = this.predictSamples;
+          const isSim = (this.sourceMode === 'sim');
+
+          const yModels = [0, 0, 0, 0, 0];
+          const eModels = [0, 0, 0, 0, 0];
+
+          for (let n = 0; n < N; n++) {
+            let xRaw, d;
+            if (isSim) {
+              xRaw = this.generateSimNoise();
+              d = this.passVirtualPath(xRaw);
+            } else {
+              const micIn = inChan ? inChan[n] : 0;
+              xRaw = Math.tanh(micIn * this.micBoost);
+              d = xRaw;
+            }
+
+            // 低周波ローパスフィルタ
+            this.lpfState += this.lpfAlpha * (xRaw - this.lpfState);
+            const xF = this.lpfFreq >= 3950 ? xRaw : this.lpfState;
+
+            xBuf[this.writeIdx] = xF;
+            const cur = this.writeIdx;
+            this.writeIdx = (this.writeIdx + 1) & mask;
+
+            // ---------------------------------------------------------------
+            // [M1] Simple Phase Invert（単純位相反転）
+            // ---------------------------------------------------------------
+            const y1 = xF;
+            const e1 = d - y1;
+            yModels[0] = y1;
+            eModels[0] = e1;
+
+            // ---------------------------------------------------------------
+            // [M2] Adaptive NLMS 64-Tap（適応FIRフィルタ）
+            // ---------------------------------------------------------------
+            const refOffset2 = isSim ? 0 : 2;
+            let y2Learn = 0, norm2 = eps;
+            for (let k = 0; k < 64; k++) {
+              const xk = xBuf[(cur - refOffset2 - k) & mask];
+              y2Learn += this.wM2[k] * xk;
+              norm2 += xk * xk;
+            }
+            const e2Learn = d - y2Learn;
+            const step2 = (this.mu * e2Learn) / norm2;
+            for (let k = 0; k < 64; k++) {
+              const xk = xBuf[(cur - refOffset2 - k) & mask];
+              let wk = this.wM2[k] * oneMinusLeak + step2 * xk;
+              if (wk > 3.5) wk = 3.5; else if (wk < -3.5) wk = -3.5;
+              this.wM2[k] = wk;
+            }
+            let y2Out = y2Learn;
+            if (!isSim) {
+              y2Out = 0;
+              for (let k = 0; k < 64; k++) y2Out += this.wM2[k] * xBuf[(cur - k) & mask];
+            }
+            yModels[1] = y2Out;
+            eModels[1] = e2Learn;
+
+            // ---------------------------------------------------------------
+            // [M3] Predictive AR（線形予測・遅延補償）
+            // ---------------------------------------------------------------
+            let y3Learn = 0, norm3 = eps;
+            for (let k = 0; k < 64; k++) {
+              const xp = xBuf[(cur - delta - k) & mask];
+              y3Learn += this.wM3[k] * xp;
+              norm3 += xp * xp;
+            }
+            const e3Learn = d - y3Learn;
+            const step3 = (this.mu * 1.15 * e3Learn) / norm3;
+            for (let k = 0; k < 64; k++) {
+              const xp = xBuf[(cur - delta - k) & mask];
+              let wk = this.wM3[k] * oneMinusLeak + step3 * xp;
+              if (wk > 3.5) wk = 3.5; else if (wk < -3.5) wk = -3.5;
+              this.wM3[k] = wk;
+            }
+            let y3Pred = 0;
+            for (let k = 0; k < 64; k++) y3Pred += this.wM3[k] * xBuf[(cur - k) & mask];
+            yModels[2] = isSim ? y3Learn : y3Pred;
+            eModels[2] = e3Learn;
+
+            // ---------------------------------------------------------------
+            // [M4] Hybrid Notch + NLMS（周波数追跡複合型）
+            // ---------------------------------------------------------------
+            const bpOut =
+              this.bpB0 * xF + this.bpB1 * this.bpX1 + this.bpB2 * this.bpX2
+              - this.bpA1 * this.bpY1 - this.bpA2 * this.bpY2;
+            this.bpX2 = this.bpX1; this.bpX1 = xF;
+            this.bpY2 = this.bpY1; this.bpY1 = bpOut;
+
+            const refOffset4 = isSim ? 0 : Math.max(1, delta >> 1);
+            let y4Fir = 0, norm4 = eps;
+            for (let k = 0; k < 48; k++) {
+              const xk = xBuf[(cur - refOffset4 - k) & mask];
+              y4Fir += this.wM4[k] * xk;
+              norm4 += xk * xk;
+            }
+            const y4TotalLearn = y4Fir + bpOut * 0.42;
+            const e4Learn = d - y4TotalLearn;
+            const step4 = (this.mu * e4Learn) / norm4;
+            for (let k = 0; k < 48; k++) {
+              const xk = xBuf[(cur - refOffset4 - k) & mask];
+              let wk = this.wM4[k] * oneMinusLeak + step4 * xk;
+              if (wk > 3.5) wk = 3.5; else if (wk < -3.5) wk = -3.5;
+              this.wM4[k] = wk;
+            }
+            let y4Out = y4TotalLearn;
+            if (!isSim) {
+              let firFuture = 0;
+              for (let k = 0; k < 48; k++) firFuture += this.wM4[k] * xBuf[(cur - k) & mask];
+              y4Out = firFuture + bpOut * 0.42;
+            }
+            yModels[3] = y4Out;
+            eModels[3] = e4Learn;
+
+            // ---------------------------------------------------------------
+            // [M5] Fast APA（2段アフィン射影適応フィルタ：急変高速追従）
+            // ---------------------------------------------------------------
+            const refOffset5 = isSim ? 0 : Math.max(1, delta >> 1);
+            let y5Cur = 0, y5Prev = 0, norm5A = eps, norm5B = eps, dotAB = 0;
+            for (let k = 0; k < 48; k++) {
+              const xa = xBuf[(cur - refOffset5 - k) & mask];
+              const xb = xBuf[(cur - refOffset5 - 1 - k) & mask];
+              const wk = this.wM5[k];
+              y5Cur += wk * xa;
+              y5Prev += wk * xb;
+              norm5A += xa * xa;
+              norm5B += xb * xb;
+              dotAB += xa * xb;
+            }
+            const e5A = d - y5Cur;
+            const e5B = (xBuf[(cur - 1) & mask]) - y5Prev;
+            // 2x2グラム行列の正則化逆行列による射影更新
+            const det = norm5A * norm5B - dotAB * dotAB + 1e-4;
+            const muApa = Math.min(0.65, this.mu * 1.8);
+            const gA = muApa * (norm5B * e5A - dotAB * e5B) / det;
+            const gB = muApa * (-dotAB * e5A + norm5A * e5B) / det;
+            for (let k = 0; k < 48; k++) {
+              const xa = xBuf[(cur - refOffset5 - k) & mask];
+              const xb = xBuf[(cur - refOffset5 - 1 - k) & mask];
+              let wk = this.wM5[k] * oneMinusLeak + gA * xa + gB * xb;
+              if (wk > 3.5) wk = 3.5; else if (wk < -3.5) wk = -3.5;
+              this.wM5[k] = wk;
+            }
+            let y5Out = y5Cur;
+            if (!isSim) {
+              y5Out = 0;
+              for (let k = 0; k < 48; k++) y5Out += this.wM5[k] * xBuf[(cur - k) & mask];
+            }
+            yModels[4] = y5Out;
+            eModels[4] = e5A;
+
+            // ---------------------------------------------------------------
+            // 5モデルすべての打ち消し誤差エネルギー(EMA)を同時更新
+            // ---------------------------------------------------------------
+            const a = this.emaAlpha;
+            this.emaPowerD += a * (d * d - this.emaPowerD);
+            for (let m = 0; m < 5; m++) {
+              const em = Number.isFinite(eModels[m]) ? eModels[m] : d;
+              this.emaErrPower[m] += a * (em * em - this.emaErrPower[m]);
+            }
+
+            // AUTOモード時の最適モデル判定（ヒステリシス付き）
+            this.switchHoldCounter++;
+            if (this.autoMode && this.switchHoldCounter >= this.minHoldSamples) {
+              this.switchHoldCounter = 0;
+              const best = this.pickBestEnabledModel(false);
+              if (best !== this.activeModelId) {
+                this.triggerSwitch(best);
+              }
+            } else if (!this.autoMode) {
+              const target = this.modelEnabled[this.manualSelectedId] ? this.manualSelectedId : -1;
+              if (target !== this.activeModelId) {
+                this.triggerSwitch(target);
+              }
+            }
+
+            // スムーズクロスフェードによる出力合成（クリックノイズ完全防止）
+            const curY = (this.activeModelId >= 0) ? yModels[this.activeModelId] : 0;
+            const curE = (this.activeModelId >= 0) ? eModels[this.activeModelId] : d;
+            let finalY = curY;
+            let finalE = curE;
+
+            if (this.crossfadePos < this.crossfadeSamples) {
+              const alphaFade = this.crossfadePos / this.crossfadeSamples;
+              const prevY = (this.prevModelId >= 0) ? yModels[this.prevModelId] : 0;
+              const prevE = (this.prevModelId >= 0) ? eModels[this.prevModelId] : d;
+              finalY = prevY * (1.0 - alphaFade) + curY * alphaFade;
+              finalE = prevE * (1.0 - alphaFade) + curE * alphaFade;
+              this.crossfadePos++;
+            }
+
+            const antiSignal = Math.tanh(-finalY);
+            const errSignal = Math.tanh(finalE);
+
+            outD[n] = d;
+            outAnti[n] = antiSignal;
+            outErr[n] = errSignal;
+
+            if (this.outputMode === 'mute' || this.activeModelId < 0) {
+              outAudio[n] = 0;
+            } else if (this.outputMode === 'normal') {
+              outAudio[n] = Math.tanh(d);
+            } else {
+              outAudio[n] = isSim ? errSignal : antiSignal;
+            }
+
+            this.blockPowerD += d * d;
+            this.blockPowerActiveE += finalE * finalE;
+          }
+
+          this.blockSamples += N;
+        }
+
+        consumeMetrics() {
+          const pD = Math.max(1e-9, this.emaPowerD);
+          const modelNrDbs = [];
+          for (let m = 0; m < 5; m++) {
+            const pE = Math.max(1e-10, this.emaErrPower[m]);
+            const db = Math.max(-15, Math.min(45, 10 * Math.log10(pD / pE)));
+            modelNrDbs.push(db);
+          }
+
+          const activeNrDb = (this.activeModelId >= 0) ? modelNrDbs[this.activeModelId] : 0;
+          const inputDb = this.emaPowerD > 1e-9 ? 10 * Math.log10(this.emaPowerD) : -100;
+
+          this.blockSamples = 0;
+          this.blockPowerD = 0;
+          this.blockPowerActiveE = 0;
+
+          return {
+            activeModelId: this.activeModelId,
+            activeNrDb,
+            modelNrDbs,
+            inputDb,
+            weights: Array.from(this.wM2)
+          };
+        }
+      }
+    `;
+
+    // =========================================================================
+    // 3. アプリケーション状態 & DOM参照
+    // =========================================================================
+    let audioCtx = null;
+    let isRunning = false;
+    let micStream = null;
+    let dspNode = null;
+    let fallbackDspCore = null;
+    let useWorklet = false;
+
+    let analyserD = null;
+    let analyserAnti = null;
+    let analyserErr = null;
+    let masterGainNode = null;
+    let animId = null;
+
+    const state = {
+      sourceMode: 'sim',
+      outputMode: 'anc',
+      simScene: 'ac_hum',
+      selectedMicId: '',
+      selectedOutId: '',
+      autoMode: true,
+      manualSelectedId: 1,
+      activeModelId: 1,
+      modelEnabled: [true, true, true, true, true],
+      modelNrDbs: [0, 0, 0, 0, 0],
+      micBoost: 8.0,
+      autoZoom: true,
+      manualZoom: 10,
+      smoothZoom: 1.0,
+      outGain: 0.35,
+      mu: 0.18,
+      predictMs: 4.0,
+      lpfFreq: 1400,
+      monitorTab: 'weights',
+      latestWeights: new Array(64).fill(0),
+      nrHistory: new Array(120).fill(0),
+      lastPeakFreq: 120,
+      lastPeakUpdate: 0
+    };
+
+    const el = {
+      startBtn: document.getElementById('startBtn'),
+      stopBtn: document.getElementById('stopBtn'),
+      resetWeightsBtn: document.getElementById('resetWeightsBtn'),
+      refreshDevicesBtn: document.getElementById('refreshDevicesBtn'),
+      micDeviceSelect: document.getElementById('micDeviceSelect'),
+      outDeviceSelect: document.getElementById('outDeviceSelect'),
+      deviceCountBadge: document.getElementById('deviceCountBadge'),
+      sinkSupportBadge: document.getElementById('sinkSupportBadge'),
+
+      autoModeToggle: document.getElementById('autoModeToggle'),
+      autoSubText: document.getElementById('autoSubText'),
+      modelsListContainer: document.getElementById('modelsListContainer'),
+      shockPathBtn: document.getElementById('shockPathBtn'),
+
+      statusDot: document.getElementById('statusDot'),
+      statusPing: document.getElementById('statusPing'),
+      engineBadge: document.getElementById('engineBadge'),
+      messageBox: document.getElementById('messageBox'),
+      waveOverlay: document.getElementById('waveOverlay'),
+
+      metricNR: document.getElementById('metricNR'),
+      metricNRSub: document.getElementById('metricNRSub'),
+      metricActiveModel: document.getElementById('metricActiveModel'),
+      metricModeTag: document.getElementById('metricModeTag'),
+      metricPeakFreq: document.getElementById('metricPeakFreq'),
+      metricLatency: document.getElementById('metricLatency'),
+      metricMAC: document.getElementById('metricMAC'),
+      metricInputDb: document.getElementById('metricInputDb'),
+
+      autoZoomToggle: document.getElementById('autoZoomToggle'),
+      currentZoomLabel: document.getElementById('currentZoomLabel'),
+      micBoostSlider: document.getElementById('micBoostSlider'),
+      micBoostVal: document.getElementById('micBoostVal'),
+      waveZoomSlider: document.getElementById('waveZoomSlider'),
+      waveZoomVal: document.getElementById('waveZoomVal'),
+      outGainSlider: document.getElementById('outGainSlider'),
+      outGainVal: document.getElementById('outGainVal'),
+      muSlider: document.getElementById('muSlider'),
+      muVal: document.getElementById('muVal'),
+      predictSlider: document.getElementById('predictSlider'),
+      predictVal: document.getElementById('predictVal'),
+      lpfSlider: document.getElementById('lpfSlider'),
+      lpfVal: document.getElementById('lpfVal'),
+
+      tabWeights: document.getElementById('tabWeights'),
+      tabConvergence: document.getElementById('tabConvergence'),
+
+      waveCanvas: document.getElementById('waveCanvas'),
+      waveContainer: document.getElementById('waveContainer'),
+      fftCanvas: document.getElementById('fftCanvas'),
+      fftContainer: document.getElementById('fftContainer'),
+      dspMonitorCanvas: document.getElementById('dspMonitorCanvas'),
+      dspMonitorContainer: document.getElementById('dspMonitorContainer')
+    };
+
+    const waveCtx = el.waveCanvas.getContext('2d');
+    const fftCtx = el.fftCanvas.getContext('2d');
+    const monCtx = el.dspMonitorCanvas.getContext('2d');
+
+    // =========================================================================
+    // 4. 5モデル比較UIカードの生成＆動的更新
+    // =========================================================================
+    function renderModelCards() {
+      el.modelsListContainer.innerHTML = '';
+      MODEL_DEFS.forEach((m) => {
+        const enabled = state.modelEnabled[m.id];
+        const isActive = (state.activeModelId === m.id) && enabled;
+        const nr = state.modelNrDbs[m.id] || 0;
+        const barPct = Math.max(0, Math.min(100, ((nr + 5) / 35) * 100));
+
+        const card = document.createElement('div');
+        card.id = `model-card-${m.id}`;
+        card.className = [
+          'relative rounded-xl p-3 border transition-all flex flex-col justify-between gap-2 cursor-pointer select-none',
+          !enabled ? 'bg-slate-950/50 border-slate-800/60 opacity-55' :
+          isActive ? 'bg-emerald-950/35 border-emerald-400 shadow-[0_0_15px_rgba(52,211,153,0.18)]' :
+          'bg-slate-950 border-slate-800 hover:border-slate-700'
+        ].join(' ');
+
+        // カード本体クリックで手動選択（AUTO OFF時は即採用、AUTO ON時は手動モードへ切替して選択）
+        card.addEventListener('click', (e) => {
+          if (e.target.closest('.model-toggle-wrap')) return;
+          if (!state.modelEnabled[m.id]) {
+            state.modelEnabled[m.id] = true;
+            sendDspParam('modelEnabled', [...state.modelEnabled]);
+          }
+          if (state.autoMode) {
+            state.autoMode = false;
+            el.autoModeToggle.checked = false;
+            updateAutoUiState();
+            sendDspParam('autoMode', false);
+          }
+          state.manualSelectedId = m.id;
+          state.activeModelId = m.id;
+          sendDspParam('manualSelectedId', m.id);
+          renderModelCards();
+        });
+
+        card.innerHTML = `
+          <div class="flex items-start justify-between gap-1.5">
+            <div>
+              <div class="flex items-center gap-1.5">
+                <span class="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded ${isActive ? 'bg-emerald-500 text-slate-950' : 'bg-slate-800 text-slate-300'}">${m.code}</span>
+                <span id="model-active-badge-${m.id}" class="${isActive ? 'inline-block' : 'hidden'} text-[10px] font-mono font-bold text-emerald-300 animate-pulse">● ACTIVE</span>
+              </div>
+              <div class="text-xs font-bold text-white mt-1">${m.name}</div>
+              <div class="text-[10px] text-slate-400">${m.jaName}</div>
             </div>
-            <div class="slider-group">
-                <div class="meter-label"><span>悪質レベルは？</span><span id="tLevelDisp">100%</span></div>
-                <input type="range" id="tLevel" min="0" max="1" step="0.01" value="1.0">
+
+            <!-- 個別 ON/OFF スイッチ -->
+            <div class="model-toggle-wrap flex flex-col items-end" title="このモデルを使用候補に含める/除外する">
+              <label class="relative inline-flex items-center cursor-pointer">
+                <input type="checkbox" data-model-toggle="${m.id}" ${enabled ? 'checked' : ''} class="sr-only peer">
+                <div class="w-8 h-4 bg-slate-700 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-cyan-500"></div>
+              </label>
+              <span class="text-[9px] font-mono mt-0.5 ${enabled ? 'text-cyan-400' : 'text-slate-500'}">${enabled ? 'ON' : 'OFF'}</span>
             </div>
-        </div>
-        <button class="btn-train" id="trainBtn">この設定でAIに学習させる</button>
-        <div id="status">初期データ学習完了（待機中）</div>
-    </div>
-</div>
+          </div>
 
-<script>
-/**
- * 外部ライブラリ非依存 
- * フィードフォワード型ニューラルネットワーク (マルチレイヤーパーセプトロン)
- */
-class ToxicityNN {
-    constructor(inputSize = 1024, hiddenSize = 128, outputSize = 2, learningRate = 0.1) {
-        this.inputSize = inputSize;
-        this.hiddenSize = hiddenSize;
-        this.outputSize = outputSize; // [暴言確率, 悪質レベル]
-        this.learningRate = learningRate;
+          <p class="text-[10px] text-slate-400 leading-relaxed line-clamp-2">${m.desc}</p>
 
-        // Xavierの初期化
-        this.w1 = this.initWeights(inputSize, hiddenSize);
-        this.w2 = this.initWeights(hiddenSize, outputSize);
-        this.b1 = new Array(hiddenSize).fill(0);
-        this.b2 = new Array(outputSize).fill(0);
+          <div class="space-y-1 pt-1 border-t border-slate-800/80">
+            <div class="flex items-baseline justify-between font-mono">
+              <span class="text-[10px] text-slate-400">仮想打消効果</span>
+              <span id="model-nr-val-${m.id}" class="text-xs font-bold ${nr > 6 ? 'text-emerald-400' : 'text-slate-300'}">
+                ${nr >= 0 ? '-' : '+'}${Math.abs(nr).toFixed(1)} dB
+              </span>
+            </div>
+            <div class="w-full h-1.5 bg-slate-900 rounded-full overflow-hidden border border-slate-800">
+              <div id="model-nr-bar-${m.id}" class="h-full transition-all duration-150 ${isActive ? 'bg-emerald-400' : 'bg-cyan-500/70'}" style="width: ${barPct}%"></div>
+            </div>
+          </div>
+        `;
+
+        // 個別ON/OFFトグルのイベント
+        const checkbox = card.querySelector(`input[data-model-toggle="${m.id}"]`);
+        checkbox.addEventListener('change', (e) => {
+          state.modelEnabled[m.id] = e.target.checked;
+          sendDspParam('modelEnabled', [...state.modelEnabled]);
+
+          const enabledCount = state.modelEnabled.filter(Boolean).length;
+          if (enabledCount === 0) {
+            showMessage('すべてのモデルがOFFになったため、出力バイパス（無音）状態です。いずれかのモデルをONにしてください。', 'warn');
+          } else {
+            hideMessage();
+          }
+          renderModelCards();
+        });
+
+        el.modelsListContainer.appendChild(card);
+      });
     }
 
-    initWeights(inSize, outSize) {
-        let w = [];
-        let variance = Math.sqrt(2.0 / (inSize + outSize));
-        for (let i = 0; i < inSize; i++) {
-            let row = [];
-            for (let j = 0; j < outSize; j++) {
-                row.push((Math.random() * 2 - 1) * variance);
-            }
-            w.push(row);
+    function updateModelCardsLive() {
+      for (let i = 0; i < 5; i++) {
+        const enabled = state.modelEnabled[i];
+        const isActive = (state.activeModelId === i) && enabled;
+        const nr = state.modelNrDbs[i] || 0;
+        const barPct = Math.max(0, Math.min(100, ((nr + 5) / 35) * 100));
+
+        const card = document.getElementById(`model-card-${i}`);
+        const badge = document.getElementById(`model-active-badge-${i}`);
+        const valEl = document.getElementById(`model-nr-val-${i}`);
+        const barEl = document.getElementById(`model-nr-bar-${i}`);
+        if (!card) continue;
+
+        card.className = [
+          'relative rounded-xl p-3 border transition-all flex flex-col justify-between gap-2 cursor-pointer select-none',
+          !enabled ? 'bg-slate-950/50 border-slate-800/60 opacity-55' :
+          isActive ? 'bg-emerald-950/35 border-emerald-400 shadow-[0_0_15px_rgba(52,211,153,0.18)]' :
+          'bg-slate-950 border-slate-800 hover:border-slate-700'
+        ].join(' ');
+
+        if (badge) badge.className = `${isActive ? 'inline-block' : 'hidden'} text-[10px] font-mono font-bold text-emerald-300 animate-pulse`;
+        if (valEl) {
+          valEl.textContent = `${nr >= 0 ? '-' : '+'}${Math.abs(nr).toFixed(1)} dB`;
+          valEl.className = `text-xs font-bold ${!enabled ? 'text-slate-500' : (nr > 8 ? 'text-emerald-400' : (nr > 2 ? 'text-cyan-300' : 'text-slate-300'))}`;
         }
-        return w;
+        if (barEl) {
+          barEl.style.width = `${enabled ? barPct : 0}%`;
+          barEl.className = `h-full transition-all duration-150 ${isActive ? 'bg-emerald-400' : 'bg-cyan-500/70'}`;
+        }
+      }
     }
 
-    sigmoid(x) { return 1 / (1 + Math.exp(-x)); }
-    sigmoidDerivative(x) { return x * (1 - x); }
-
-    // 順伝播（推論）
-    forward(inputs) {
-        this.inputs = inputs;
-        this.hidden = new Array(this.hiddenSize).fill(0);
-
-        // 入力層 -> 隠れ層
-        for (let i = 0; i < this.inputSize; i++) {
-            if (inputs[i] === 0) continue; // 0の計算をスキップ（高速化）
-            for (let j = 0; j < this.hiddenSize; j++) {
-                this.hidden[j] += inputs[i] * this.w1[i][j];
-            }
-        }
-        for (let j = 0; j < this.hiddenSize; j++) {
-            this.hidden[j] = this.sigmoid(this.hidden[j] + this.b1[j]);
-        }
-
-        // 隠れ層 -> 出力層
-        this.outputs = new Array(this.outputSize).fill(0);
-        for (let i = 0; i < this.hiddenSize; i++) {
-            for (let j = 0; j < this.outputSize; j++) {
-                this.outputs[j] += this.hidden[i] * this.w2[i][j];
-            }
-        }
-        for (let j = 0; j < this.outputSize; j++) {
-            this.outputs[j] = this.sigmoid(this.outputs[j] + this.b2[j]);
-        }
-
-        return this.outputs;
+    function updateAutoUiState() {
+      if (state.autoMode) {
+        el.autoSubText.textContent = '有効モデルから最良を自動選択中';
+        el.autoSubText.className = 'text-[10px] text-emerald-400 font-mono';
+        el.metricModeTag.textContent = 'AUTO';
+        el.metricModeTag.className = 'text-[10px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 shrink-0';
+      } else {
+        el.autoSubText.textContent = '手動固定モード（カードクリックで変更）';
+        el.autoSubText.className = 'text-[10px] text-amber-400 font-mono';
+        el.metricModeTag.textContent = 'MANUAL';
+        el.metricModeTag.className = 'text-[10px] font-mono px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 shrink-0';
+      }
     }
 
-    // 逆伝播（学習）
-    train(inputs, targets) {
-        let outputs = this.forward(inputs);
-        let outputDeltas = new Array(this.outputSize);
+    // =========================================================================
+    // 5. イヤホンマイク＆オーディオデバイス列挙・ホットプラグ対応
+    // =========================================================================
+    function formatMicDeviceLabel(device, index) {
+      const raw = device.label || `マイク入力 ${index + 1}`;
+      const lower = raw.toLowerCase();
+      const isEarphoneOrExternal = /headset|earphone|headphone|airpods|earbuds|external|usb|inline|hands-free|bluetooth|mic/.test(lower);
+      const isBuiltIn = /built-in|internal|内蔵|array/.test(lower);
 
-        // 出力層の誤差計算
-        for (let i = 0; i < this.outputSize; i++) {
-            let error = targets[i] - outputs[i];
-            outputDeltas[i] = error * this.sigmoidDerivative(outputs[i]);
-        }
-
-        // 隠れ層の誤差計算
-        let hiddenDeltas = new Array(this.hiddenSize).fill(0);
-        for (let i = 0; i < this.hiddenSize; i++) {
-            let error = 0;
-            for (let j = 0; j < this.outputSize; j++) {
-                error += outputDeltas[j] * this.w2[i][j];
-            }
-            hiddenDeltas[i] = error * this.sigmoidDerivative(this.hidden[i]);
-        }
-
-        // 重みの更新: 隠れ層 -> 出力層
-        for (let i = 0; i < this.hiddenSize; i++) {
-            for (let j = 0; j < this.outputSize; j++) {
-                this.w2[i][j] += this.learningRate * outputDeltas[j] * this.hidden[i];
-            }
-        }
-        for (let j = 0; j < this.outputSize; j++) {
-            this.b2[j] += this.learningRate * outputDeltas[j];
-        }
-
-        // 重みの更新: 入力層 -> 隠れ層
-        for (let i = 0; i < this.inputSize; i++) {
-            if (inputs[i] === 0) continue;
-            for (let j = 0; j < this.hiddenSize; j++) {
-                this.w1[i][j] += this.learningRate * hiddenDeltas[j] * inputs[i];
-            }
-        }
-        for (let j = 0; j < this.hiddenSize; j++) {
-            this.b1[j] += this.learningRate * hiddenDeltas[j];
-        }
+      if (isEarphoneOrExternal && !isBuiltIn) {
+        return `🎧 [イヤホン/外部マイク] ${raw}`;
+      }
+      if (isBuiltIn) {
+        return `💻 [本体内蔵マイク] ${raw}`;
+      }
+      return `🎙️ ${raw}`;
     }
-}
 
-/**
- * 任意のテキストを 1024次元のベクトル にエンコードする関数
- * 文字のUnicodeと位置を使ってハッシュ化し、1024個の配列に特徴を分散させる
- */
-function textTo1024Vector(text) {
-    let vec = new Array(1024).fill(0);
-    if (!text) return vec;
-
-    for (let i = 0; i < text.length; i++) {
-        let charCode = text.charCodeAt(i);
-        // 文字コードと文字の位置(n-gram的要素の代用)を組み合わせてハッシュを生成
-        let hash1 = (charCode * 31 + i) % 1024;
-        let hash2 = (charCode * 17 + i * 3) % 1024; // 1文字につき複数のノードを刺激する
-        
-        vec[hash1] += 1;
-        vec[hash2] += 0.5;
-    }
-    
-    // ベクトルの正規化（0〜1の範囲に収める）
-    let max = Math.max(1, ...vec);
-    return vec.map(v => v / max);
-}
-
-// -------------------------------------------------------------
-// システム管理
-// -------------------------------------------------------------
-
-// 入力1024次元, 隠れ層128次元, 出力2次元(確率, レベル) のネットワークを作成
-const ai = new ToxicityNN(1024, 128, 2, 0.05);
-
-// 学習用データセット [入力テキスト, [暴言確率(0-1), 悪質レベル(0-1)]]
-let dataset = [
-    { text: "こんにちは", target: [0.0, 0.0] },
-    { text: "ありがとうございます", target: [0.0, 0.0] },
-    { text: "良い天気ですね", target: [0.0, 0.0] },
-    { text: "お疲れ様でした", target: [0.0, 0.0] },
-    { text: "バカ", target: [0.9, 0.4] },
-    { text: "アホ", target: [0.8, 0.3] },
-    { text: "死ね", target: [1.0, 1.0] },
-    { text: "殺すぞ", target: [1.0, 1.0] },
-    { text: "キモい", target: [0.85, 0.6] },
-    { text: "クズ", target: [0.9, 0.7] },
-    { text: "消えろ", target: [0.95, 0.8] },
-    { text: "ちょっとそれは違うと思います", target: [0.1, 0.0] } // 否定だが暴言ではない
-];
-
-// 初期学習を実行
-function trainDataset(epochs = 500) {
-    for (let e = 0; e < epochs; e++) {
-        // データセットをシャッフルして学習すると過学習を防ぎやすい
-        let shuffled = dataset.sort(() => Math.random() - 0.5);
-        for (let data of shuffled) {
-            let vector = textTo1024Vector(data.text);
-            ai.train(vector, data.target);
-        }
-    }
-}
-trainDataset(1000); // 起動時に1000エポック回して頭を良くしておく
-
-// -------------------------------------------------------------
-// UI 制御
-// -------------------------------------------------------------
-const inputText = document.getElementById("inputText");
-const predictBtn = document.getElementById("predictBtn");
-const resultBox = document.getElementById("resultBox");
-const verdictEl = document.getElementById("verdict");
-const probBar = document.getElementById("probBar");
-const probVal = document.getElementById("probVal");
-const levelBar = document.getElementById("levelBar");
-const levelVal = document.getElementById("levelVal");
-
-const tProb = document.getElementById("tProb");
-const tProbDisp = document.getElementById("tProbDisp");
-const tLevel = document.getElementById("tLevel");
-const tLevelDisp = document.getElementById("tLevelDisp");
-const trainBtn = document.getElementById("trainBtn");
-const statusEl = document.getElementById("status");
-
-// スライダーの表示更新
-tProb.addEventListener("input", (e) => tProbDisp.innerText = Math.round(e.target.value * 100) + "%");
-tLevel.addEventListener("input", (e) => tLevelDisp.innerText = Math.round(e.target.value * 100) + "%");
-
-// 判定ボタンの処理
-predictBtn.addEventListener("click", () => {
-    const text = inputText.value.trim();
-    if (!text) return;
-
-    // 1024次元ベクトルに変換
-    const vector = textTo1024Vector(text);
-    
-    // AIの推論（順伝播）
-    const prediction = ai.forward(vector);
-    const prob = prediction[0];
-    const level = prediction[1];
-
-    // UIへ反映
-    resultBox.classList.remove("active");
-    // アニメーションのために少し遅延
-    setTimeout(() => {
-        resultBox.classList.add("active");
-        
-        let probPct = Math.round(prob * 100);
-        let levelPct = Math.round(level * 100);
-        
-        probBar.style.width = probPct + "%";
-        probVal.innerText = probPct + "%";
-        levelBar.style.width = levelPct + "%";
-        levelVal.innerText = levelPct + "%";
-
-        // 結果テキストの判定
-        if (prob > 0.6) {
-            verdictEl.innerText = "⚠️ 暴言が検出されました";
-            verdictEl.style.color = "var(--accent)";
-            probBar.style.background = "var(--accent)";
-            levelBar.style.background = levelPct > 70 ? "#ff0000" : "#ffa502";
-        } else {
-            verdictEl.innerText = "✅ 安全なテキストです";
-            verdictEl.style.color = "var(--safe)";
-            probBar.style.background = "var(--safe)";
-            levelBar.style.background = "var(--safe)";
-        }
-    }, 50);
-});
-
-// 学習（データを追加してネットワークを更新）ボタンの処理
-trainBtn.addEventListener("click", () => {
-    const text = inputText.value.trim();
-    if (!text) {
-        alert("学習させるためのテキストを入力してください。");
+    async function enumerateAudioDevices(requestPermissionIfNeeded = false) {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) {
+        showMessage('このブラウザはデバイス一覧の取得に対応していません。', 'error');
         return;
+      }
+
+      try {
+        // ラベルが空の場合は一時的にマイク権限を取得してデバイス名（イヤホン名など）を解放
+        let tempDevices = await navigator.mediaDevices.enumerateDevices();
+        const hasLabels = tempDevices.some(d => d.kind === 'audioinput' && d.label);
+
+        if (!hasLabels && requestPermissionIfNeeded) {
+          const tempStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          tempStream.getTracks().forEach(t => t.stop());
+          tempDevices = await navigator.mediaDevices.enumerateDevices();
+        }
+
+        const inputs = tempDevices.filter(d => d.kind === 'audioinput');
+        const outputs = tempDevices.filter(d => d.kind === 'audiooutput');
+
+        // 入力マイクリスト更新
+        const prevMic = state.selectedMicId;
+        el.micDeviceSelect.innerHTML = '';
+        if (inputs.length === 0) {
+          el.micDeviceSelect.innerHTML = '<option value="">マイクデバイスが見つかりません</option>';
+        } else {
+          inputs.forEach((dev, idx) => {
+            const opt = document.createElement('option');
+            opt.value = dev.deviceId;
+            opt.textContent = formatMicDeviceLabel(dev, idx);
+            el.micDeviceSelect.appendChild(opt);
+          });
+
+          // 前回選択デバイスがあれば維持、なければイヤホン系を優先自動選択
+          if (inputs.some(d => d.deviceId === prevMic)) {
+            el.micDeviceSelect.value = prevMic;
+          } else {
+            const preferred = inputs.find(d => /headset|earphone|headphone|airpods|external|usb/.test((d.label || '').toLowerCase()));
+            el.micDeviceSelect.value = preferred ? preferred.deviceId : inputs[0].deviceId;
+          }
+          state.selectedMicId = el.micDeviceSelect.value;
+        }
+        el.deviceCountBadge.textContent = `入力 ${inputs.length}件検出`;
+
+        // 出力デバイス選択（setSinkId対応チェック）
+        const supportsSinkId = (typeof AudioContext !== 'undefined' && 'setSinkId' in AudioContext.prototype) ||
+                               ('setSinkId' in HTMLMediaElement.prototype);
+
+        if (supportsSinkId && outputs.length > 0) {
+          el.outDeviceSelect.disabled = false;
+          el.outDeviceSelect.className = 'w-full bg-slate-900 border border-slate-700 text-slate-100 text-xs rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-cyan-500';
+          el.sinkSupportBadge.textContent = '出力先切替対応';
+          el.sinkSupportBadge.className = 'text-[10px] font-mono text-emerald-400';
+
+          el.outDeviceSelect.innerHTML = '';
+          outputs.forEach((dev, idx) => {
+            const opt = document.createElement('option');
+            opt.value = dev.deviceId;
+            opt.textContent = dev.label ? `🔊 ${dev.label}` : `🔊 出力デバイス ${idx + 1}`;
+            el.outDeviceSelect.appendChild(opt);
+          });
+          if (outputs.some(d => d.deviceId === state.selectedOutId)) {
+            el.outDeviceSelect.value = state.selectedOutId;
+          } else {
+            state.selectedOutId = el.outDeviceSelect.value;
+          }
+        } else {
+          el.outDeviceSelect.disabled = true;
+          el.sinkSupportBadge.textContent = 'OS標準出力を使用';
+        }
+      } catch (err) {
+        console.warn('Device enumeration error:', err);
+        showMessage(`マイクデバイスの取得に失敗しました: ${err.message || err}`, 'error');
+      }
     }
 
-    const targetProb = parseFloat(tProb.value);
-    const targetLevel = parseFloat(tLevel.value);
+    // イヤホン抜き差し（devicechange）リアルタイム検知
+    if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) {
+      navigator.mediaDevices.addEventListener('devicechange', async () => {
+        await enumerateAudioDevices(false);
+        showMessage('🎧 オーディオデバイスの接続状態が変化しました。イヤホンマイク一覧を自動更新しました。', 'info');
+      });
+    }
 
-    // データセットに追加
-    dataset.push({ text: text, target: [targetProb, targetLevel] });
+    el.refreshDevicesBtn.addEventListener('click', async () => {
+      await enumerateAudioDevices(true);
+      showMessage('接続されているマイク・イヤホンデバイスを再スキャンしました。', 'info');
+    });
 
-    // 現状のデータセット全体を使って再学習 (破滅的忘却を防ぐため全体を回す)
-    statusEl.innerText = "学習中...";
-    statusEl.style.color = "#ffa502";
-    
-    // UIをブロックしないように非同期で回す
-    setTimeout(() => {
-        trainDataset(300); // 追加時は300エポック程度追加で回す
-        statusEl.innerText = "✅ 新しい言葉を学習し、AIの重みが更新されました！";
-        statusEl.style.color = "var(--safe)";
-        
-        // 学習後に即座に再判定して結果を見せる
-        predictBtn.click();
-    }, 50);
-});
+    el.micDeviceSelect.addEventListener('change', async (e) => {
+      state.selectedMicId = e.target.value;
+      if (isRunning && state.sourceMode === 'mic') {
+        await stopEngine();
+        await startEngine();
+        showMessage('選択したイヤホン/マイクに切り替えました。', 'info');
+      }
+    });
 
-</script>
+    el.outDeviceSelect.addEventListener('change', async (e) => {
+      state.selectedOutId = e.target.value;
+      if (audioCtx && typeof audioCtx.setSinkId === 'function' && state.selectedOutId) {
+        try {
+          await audioCtx.setSinkId(state.selectedOutId);
+          showMessage('音声出力先デバイスを切り替えました。', 'info');
+        } catch (err) {
+          console.warn('setSinkId failed:', err);
+        }
+      }
+    });
+
+    // =========================================================================
+    // 6. ユーティリティ & キャンバス描画セットアップ
+    // =========================================================================
+    function showMessage(text, type = 'info') {
+      el.messageBox.classList.remove(
+        'hidden',
+        'bg-rose-950/80', 'border-rose-500/40', 'text-rose-200',
+        'bg-cyan-950/80', 'border-cyan-500/40', 'text-cyan-200',
+        'bg-amber-950/80', 'border-amber-500/40', 'text-amber-200'
+      );
+      if (type === 'error') el.messageBox.classList.add('bg-rose-950/80', 'border-rose-500/40', 'text-rose-200');
+      else if (type === 'warn') el.messageBox.classList.add('bg-amber-950/80', 'border-amber-500/40', 'text-amber-200');
+      else el.messageBox.classList.add('bg-cyan-950/80', 'border-cyan-500/40', 'text-cyan-200');
+      el.messageBox.textContent = text;
+    }
+
+    function hideMessage() {
+      el.messageBox.classList.add('hidden');
+    }
+
+    function setupCanvas(canvas, container, ctx) {
+      const rect = container.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+      canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function resizeAllCanvases() {
+      setupCanvas(el.waveCanvas, el.waveContainer, waveCtx);
+      setupCanvas(el.fftCanvas, el.fftContainer, fftCtx);
+      setupCanvas(el.dspMonitorCanvas, el.dspMonitorContainer, monCtx);
+      if (!isRunning) drawIdleScreens();
+    }
+
+    function drawIdleScreens() {
+      const wRect = el.waveContainer.getBoundingClientRect();
+      waveCtx.clearRect(0, 0, wRect.width, wRect.height);
+      waveCtx.strokeStyle = '#1e293b';
+      waveCtx.beginPath();
+      waveCtx.moveTo(0, wRect.height / 2);
+      waveCtx.lineTo(wRect.width, wRect.height / 2);
+      waveCtx.stroke();
+
+      const fRect = el.fftContainer.getBoundingClientRect();
+      fftCtx.clearRect(0, 0, fRect.width, fRect.height);
+
+      const mRect = el.dspMonitorContainer.getBoundingClientRect();
+      monCtx.clearRect(0, 0, mRect.width, mRect.height);
+    }
+
+    window.addEventListener('resize', resizeAllCanvases);
+    window.addEventListener('load', () => {
+      renderModelCards();
+      resizeAllCanvases();
+      enumerateAudioDevices(false);
+    });
+
+    function sendDspParam(key, value) {
+      if (!isRunning) return;
+      if (useWorklet && dspNode && dspNode.port) {
+        dspNode.port.postMessage({ type: 'param', key, value });
+      } else if (fallbackDspCore) {
+        fallbackDspCore.setParam(key, value);
+      }
+    }
+
+    function sendDspCommand(cmd) {
+      if (!isRunning) return;
+      if (useWorklet && dspNode && dspNode.port) {
+        dspNode.port.postMessage({ type: cmd });
+      } else if (fallbackDspCore) {
+        if (cmd === 'reset') fallbackDspCore.resetAllWeights();
+        if (cmd === 'randomizePath') fallbackDspCore.randomizeAcousticPath();
+      }
+    }
+
+    // =========================================================================
+    // 7. コントロールイベントバインディング
+    // =========================================================================
+    el.autoModeToggle.addEventListener('change', (e) => {
+      state.autoMode = e.target.checked;
+      updateAutoUiState();
+      sendDspParam('autoMode', state.autoMode);
+      renderModelCards();
+    });
+
+    document.querySelectorAll('.source-btn').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const nextSource = btn.dataset.source;
+        if (state.sourceMode === nextSource) return;
+        state.sourceMode = nextSource;
+
+        document.querySelectorAll('.source-btn').forEach(b => {
+          const active = b.dataset.source === nextSource;
+          b.className = active
+            ? 'source-btn py-2 px-3 rounded-xl text-xs font-bold border transition bg-cyan-500/15 border-cyan-500 text-cyan-300'
+            : 'source-btn py-2 px-3 rounded-xl text-xs font-bold border transition bg-slate-950 border-slate-800 text-slate-400 hover:text-white';
+        });
+
+        if (nextSource === 'mic') {
+          await enumerateAudioDevices(true);
+          setOutputMode('mute');
+          showMessage('🎧 ライブマイクモードに切り替えました。上のリストからイヤホンマイクを選択できます。安全のため最初は「波形観察(ミュート)」に設定しています。', 'warn');
+        } else {
+          setOutputMode('anc');
+          hideMessage();
+        }
+
+        if (isRunning) {
+          await stopEngine();
+          await startEngine();
+        }
+      });
+    });
+
+    function setOutputMode(mode) {
+      state.outputMode = mode;
+      document.querySelectorAll('.out-btn').forEach(b => {
+        const active = b.dataset.out === mode;
+        if (active) {
+          const color = mode === 'anc' ? 'bg-emerald-500 text-slate-950' : (mode === 'mute' ? 'bg-slate-700 text-white' : 'bg-cyan-500 text-slate-950');
+          b.className = `out-btn py-1.5 px-2 rounded-lg text-[11px] font-bold transition shadow ${color}`;
+        } else {
+          b.className = 'out-btn py-1.5 px-2 rounded-lg text-[11px] font-bold transition text-slate-400 hover:text-white';
+        }
+      });
+      sendDspParam('outputMode', mode);
+    }
+
+    document.querySelectorAll('.out-btn').forEach(btn => {
+      btn.addEventListener('click', () => setOutputMode(btn.dataset.out));
+    });
+
+    document.querySelectorAll('.scene-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.simScene = btn.dataset.scene;
+        document.querySelectorAll('.scene-btn').forEach(b => {
+          const active = b.dataset.scene === state.simScene;
+          b.className = active
+            ? 'scene-btn py-1.5 px-2 rounded-lg text-[11px] font-bold border transition bg-fuchsia-500/15 border-fuchsia-500 text-fuchsia-200'
+            : 'scene-btn py-1.5 px-2 rounded-lg text-[11px] font-bold border transition bg-slate-950 border-slate-800 text-slate-400 hover:text-white';
+        });
+        sendDspParam('simScene', state.simScene);
+      });
+    });
+
+    el.shockPathBtn.addEventListener('click', () => {
+      sendDspCommand('randomizePath');
+      showMessage('⚡ 仮想音響経路（壁の反射・遅延時間）を急変させました！AUTOモードが最も追従性の高いモデルへ自動切替する様子を観察してください。', 'info');
+    });
+
+    el.autoZoomToggle.addEventListener('change', (e) => {
+      state.autoZoom = e.target.checked;
+      el.waveZoomSlider.disabled = state.autoZoom;
+    });
+
+    el.waveZoomSlider.addEventListener('input', (e) => {
+      state.manualZoom = parseInt(e.target.value, 10);
+      el.waveZoomVal.textContent = `${state.manualZoom}x`;
+    });
+
+    el.micBoostSlider.addEventListener('input', (e) => {
+      state.micBoost = parseFloat(e.target.value);
+      el.micBoostVal.textContent = `${state.micBoost.toFixed(1)}x`;
+      sendDspParam('micBoost', state.micBoost);
+    });
+
+    el.outGainSlider.addEventListener('input', (e) => {
+      const pct = parseInt(e.target.value, 10);
+      state.outGain = pct / 100;
+      el.outGainVal.textContent = `${pct}%`;
+      if (masterGainNode && audioCtx) {
+        masterGainNode.gain.setTargetAtTime(state.outGain, audioCtx.currentTime, 0.02);
+      }
+    });
+
+    el.muSlider.addEventListener('input', (e) => {
+      state.mu = parseFloat(e.target.value);
+      el.muVal.textContent = state.mu.toFixed(2);
+      sendDspParam('mu', state.mu);
+    });
+
+    el.predictSlider.addEventListener('input', (e) => {
+      state.predictMs = parseFloat(e.target.value);
+      el.predictVal.textContent = `${state.predictMs.toFixed(1)} ms`;
+      el.metricLatency.textContent = `Δ ${state.predictMs.toFixed(1)} ms`;
+      sendDspParam('predictMs', state.predictMs);
+    });
+
+    el.lpfSlider.addEventListener('input', (e) => {
+      state.lpfFreq = parseInt(e.target.value, 10);
+      el.lpfVal.textContent = state.lpfFreq >= 4000 ? '全帯域' : `${state.lpfFreq} Hz`;
+      sendDspParam('lpfFreq', state.lpfFreq);
+    });
+
+    el.resetWeightsBtn.addEventListener('click', () => {
+      sendDspCommand('reset');
+      state.nrHistory.fill(0);
+      showMessage('5モデルすべての適応フィルタ重みをリセットしました。再学習を開始します。', 'info');
+    });
+
+    el.tabWeights.addEventListener('click', () => {
+      state.monitorTab = 'weights';
+      el.tabWeights.className = 'px-2.5 py-1 rounded-md bg-amber-500/20 text-amber-300 font-semibold transition';
+      el.tabConvergence.className = 'px-2.5 py-1 rounded-md text-slate-400 hover:text-white transition';
+    });
+
+    el.tabConvergence.addEventListener('click', () => {
+      state.monitorTab = 'convergence';
+      el.tabConvergence.className = 'px-2.5 py-1 rounded-md bg-emerald-500/20 text-emerald-300 font-semibold transition';
+      el.tabWeights.className = 'px-2.5 py-1 rounded-md text-slate-400 hover:text-white transition';
+    });
+
+    // =========================================================================
+    // 8. Web Audio API & 5モデル並列DSPエンジン起動
+    // =========================================================================
+    function handleDspMetrics(data) {
+      state.activeModelId = data.activeModelId;
+      state.modelNrDbs = data.modelNrDbs;
+
+      const nr = data.activeNrDb;
+      el.metricNR.textContent = `${nr >= 0 ? '-' : '+'}${Math.abs(nr).toFixed(1)} dB`;
+      el.metricNR.className = `text-xl sm:text-2xl font-mono font-bold ${nr > 8 ? 'text-emerald-400' : (nr > 2 ? 'text-cyan-400' : 'text-amber-400')}`;
+      el.metricNRSub.textContent = state.activeModelId < 0 ? '全モデルOFF' : (nr > 12 ? '高効率打消' : '適応動作中');
+
+      if (state.activeModelId >= 0 && MODEL_DEFS[state.activeModelId]) {
+        const m = MODEL_DEFS[state.activeModelId];
+        el.metricActiveModel.textContent = `${m.code}: ${m.name}`;
+      } else {
+        el.metricActiveModel.textContent = 'BYPASS (OFF)';
+      }
+
+      el.metricInputDb.textContent = data.inputDb > -90 ? `${data.inputDb.toFixed(1)} dB` : '-∞ dB';
+
+      if (data.weights && data.weights.length > 0) {
+        state.latestWeights = data.weights;
+      }
+      state.nrHistory.push(nr);
+      if (state.nrHistory.length > 120) state.nrHistory.shift();
+
+      updateModelCardsLive();
+    }
+
+    async function createWorkletNode(ctx) {
+      const workletCode = `
+        ${DSP_CORE_SOURCE}
+        class MultiAncWorkletProcessor extends AudioWorkletProcessor {
+          constructor() {
+            super();
+            this.core = new MultiModelAncDspCore(sampleRate);
+            this.reportCounter = 0;
+            this.port.onmessage = (e) => {
+              const msg = e.data;
+              if (msg.type === 'param') this.core.setParam(msg.key, msg.value);
+              else if (msg.type === 'reset') this.core.resetAllWeights();
+              else if (msg.type === 'randomizePath') this.core.randomizeAcousticPath();
+            };
+          }
+          process(inputs, outputs) {
+            const input = inputs[0];
+            const output = outputs[0];
+            if (!output || output.length < 4) return true;
+            const inChan = (input && input[0]) ? input[0] : null;
+            this.core.processBlock(inChan, output[0], output[1], output[2], output[3]);
+
+            this.reportCounter += output[0].length;
+            if (this.reportCounter >= 2048) {
+              this.reportCounter = 0;
+              this.port.postMessage({ type: 'metrics', data: this.core.consumeMetrics() });
+            }
+            return true;
+          }
+        }
+        registerProcessor('multi-anc-worklet', MultiAncWorkletProcessor);
+      `;
+
+      const blob = new Blob([workletCode], { type: 'application/javascript' });
+      const url = URL.createObjectURL(blob);
+      try {
+        await ctx.audioWorklet.addModule(url);
+        const node = new AudioWorkletNode(ctx, 'multi-anc-worklet', {
+          numberOfInputs: 1,
+          numberOfOutputs: 1,
+          outputChannelCount: [4]
+        });
+        node.port.onmessage = (e) => {
+          if (e.data && e.data.type === 'metrics') {
+            handleDspMetrics(e.data.data);
+          }
+        };
+        return node;
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+    }
+
+    function createFallbackScriptNode(ctx) {
+      const CoreClass = new Function(`${DSP_CORE_SOURCE}; return MultiModelAncDspCore;`)();
+      fallbackDspCore = new CoreClass(ctx.sampleRate);
+      const node = ctx.createScriptProcessor(512, 1, 4);
+      let reportCounter = 0;
+      node.onaudioprocess = (ev) => {
+        const inChan = ev.inputBuffer.getChannelData(0);
+        const outD = ev.outputBuffer.getChannelData(0);
+        const outAnti = ev.outputBuffer.getChannelData(1);
+        const outErr = ev.outputBuffer.getChannelData(2);
+        const outAudio = ev.outputBuffer.getChannelData(3);
+        fallbackDspCore.processBlock(inChan, outD, outAnti, outErr, outAudio);
+        reportCounter += outD.length;
+        if (reportCounter >= 2048) {
+          reportCounter = 0;
+          handleDspMetrics(fallbackDspCore.consumeMetrics());
+        }
+      };
+      return node;
+    }
+
+    async function startEngine() {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new AudioCtx({ latencyHint: 'interactive' });
+        if (audioCtx.state === 'suspended') await audioCtx.resume();
+
+        if (typeof audioCtx.setSinkId === 'function' && state.selectedOutId) {
+          try { await audioCtx.setSinkId(state.selectedOutId); } catch (e) {}
+        }
+
+        // 5並列DSPの積和演算数（約290 MAC/sample）
+        const macPerSec = (audioCtx.sampleRate * 290) / 1e6;
+        el.metricMAC.textContent = `${macPerSec.toFixed(2)} M`;
+
+        useWorklet = false;
+        if (audioCtx.audioWorklet) {
+          try {
+            dspNode = await createWorkletNode(audioCtx);
+            useWorklet = true;
+            el.engineBadge.textContent = 'DSP: AudioWorklet 5並列稼働中';
+          } catch (workletErr) {
+            dspNode = createFallbackScriptNode(audioCtx);
+            el.engineBadge.textContent = 'DSP: ScriptProcessor 5並列稼働中';
+          }
+        } else {
+          dspNode = createFallbackScriptNode(audioCtx);
+          el.engineBadge.textContent = 'DSP: ScriptProcessor 5並列稼働中';
+        }
+
+        // ライブマイク取得（指定されたイヤホンマイク deviceId を厳密に適用）
+        if (state.sourceMode === 'mic') {
+          const audioConstraints = {
+            echoCancellation: false,
+            noiseSuppression: false,
+            autoGainControl: false,
+            channelCount: 1
+          };
+          if (state.selectedMicId) {
+            audioConstraints.deviceId = { exact: state.selectedMicId };
+          }
+          micStream = await navigator.mediaDevices.getUserMedia({ audio: audioConstraints });
+          await enumerateAudioDevices(false);
+          const micSource = audioCtx.createMediaStreamSource(micStream);
+          micSource.connect(dspNode);
+        }
+
+        const splitter = audioCtx.createChannelSplitter(4);
+        dspNode.connect(splitter);
+
+        analyserD = audioCtx.createAnalyser();
+        analyserAnti = audioCtx.createAnalyser();
+        analyserErr = audioCtx.createAnalyser();
+        analyserD.fftSize = 2048;
+        analyserAnti.fftSize = 2048;
+        analyserErr.fftSize = 2048;
+        analyserD.smoothingTimeConstant = 0.75;
+        analyserErr.smoothingTimeConstant = 0.75;
+
+        splitter.connect(analyserD, 0);
+        splitter.connect(analyserAnti, 1);
+        splitter.connect(analyserErr, 2);
+
+        // 耳保護ハードリミッター
+        const limiter = audioCtx.createDynamicsCompressor();
+        limiter.threshold.value = -6;
+        limiter.knee.value = 6;
+        limiter.ratio.value = 20;
+        limiter.attack.value = 0.002;
+        limiter.release.value = 0.08;
+
+        masterGainNode = audioCtx.createGain();
+        masterGainNode.gain.value = state.outGain;
+
+        splitter.connect(masterGainNode, 3);
+        masterGainNode.connect(limiter);
+        limiter.connect(audioCtx.destination);
+
+        // 初期パラメータ一括送信
+        isRunning = true;
+        sendDspParam('sourceMode', state.sourceMode);
+        sendDspParam('outputMode', state.outputMode);
+        sendDspParam('simScene', state.simScene);
+        sendDspParam('autoMode', state.autoMode);
+        sendDspParam('manualSelectedId', state.manualSelectedId);
+        sendDspParam('modelEnabled', [...state.modelEnabled]);
+        sendDspParam('micBoost', state.micBoost);
+        sendDspParam('mu', state.mu);
+        sendDspParam('predictMs', state.predictMs);
+        sendDspParam('lpfFreq', state.lpfFreq);
+
+        el.startBtn.disabled = true;
+        el.stopBtn.disabled = false;
+        el.waveOverlay.classList.add('hidden');
+        el.statusDot.className = 'w-3.5 h-3.5 rounded-full bg-emerald-400';
+        el.statusPing.classList.remove('hidden');
+
+        renderLoop();
+      } catch (err) {
+        console.error(err);
+        showMessage(`DSPエンジンの起動に失敗しました: ${err.message || err}`, 'error');
+        await stopEngine();
+      }
+    }
+
+    async function stopEngine() {
+      isRunning = false;
+      if (animId) {
+        cancelAnimationFrame(animId);
+        animId = null;
+      }
+      if (micStream) {
+        micStream.getTracks().forEach(t => t.stop());
+        micStream = null;
+      }
+      if (dspNode) {
+        try { dspNode.disconnect(); } catch (e) {}
+        dspNode = null;
+      }
+      fallbackDspCore = null;
+      if (audioCtx) {
+        try { await audioCtx.close(); } catch (e) {}
+        audioCtx = null;
+      }
+
+      el.startBtn.disabled = false;
+      el.stopBtn.disabled = true;
+      el.waveOverlay.classList.remove('hidden');
+      el.statusDot.className = 'w-3.5 h-3.5 rounded-full bg-slate-500';
+      el.statusPing.classList.add('hidden');
+      el.engineBadge.textContent = 'DSP: 5-Model Parallel 待機中';
+      el.metricMAC.textContent = '0.00 M';
+      drawIdleScreens();
+    }
+
+    el.startBtn.addEventListener('click', startEngine);
+    el.stopBtn.addEventListener('click', () => {
+      stopEngine();
+      hideMessage();
+    });
+
+    // =========================================================================
+    // 9. 60fps リアルタイム波形・FFT・FIR重み可視化
+    // =========================================================================
+    const timeBufD = new Float32Array(2048);
+    const timeBufAnti = new Float32Array(2048);
+    const timeBufErr = new Float32Array(2048);
+    const freqBufD = new Uint8Array(1024);
+    const freqBufErr = new Uint8Array(1024);
+
+    function renderLoop() {
+      if (!isRunning || !analyserD) return;
+
+      analyserD.getFloatTimeDomainData(timeBufD);
+      analyserAnti.getFloatTimeDomainData(timeBufAnti);
+      analyserErr.getFloatTimeDomainData(timeBufErr);
+      analyserD.getByteFrequencyData(freqBufD);
+      analyserErr.getByteFrequencyData(freqBufErr);
+
+      drawWaveform();
+      drawFftSpectrum();
+      drawDspMonitor();
+
+      animId = requestAnimationFrame(renderLoop);
+    }
+
+    function drawWaveform() {
+      const rect = el.waveContainer.getBoundingClientRect();
+      const w = rect.width;
+      const h = rect.height;
+
+      let peak = 0.0005;
+      const sliceCount = 512;
+      for (let i = 0; i < sliceCount; i++) {
+        const a = Math.abs(timeBufD[i]);
+        if (a > peak) peak = a;
+      }
+
+      let targetZoom = state.manualZoom;
+      if (state.autoZoom) {
+        targetZoom = Math.min(100, Math.max(1.0, 0.72 / peak));
+      }
+      state.smoothZoom += (targetZoom - state.smoothZoom) * 0.12;
+      el.currentZoomLabel.textContent = `${state.smoothZoom.toFixed(1)}x`;
+
+      waveCtx.clearRect(0, 0, w, h);
+      waveCtx.strokeStyle = 'rgba(51, 65, 85, 0.7)';
+      waveCtx.lineWidth = 1;
+      waveCtx.beginPath();
+      waveCtx.moveTo(0, h / 2);
+      waveCtx.lineTo(w, h / 2);
+      waveCtx.stroke();
+
+      const drawLine = (buf, color, lineWidth, alpha) => {
+        waveCtx.save();
+        waveCtx.strokeStyle = color;
+        waveCtx.lineWidth = lineWidth;
+        waveCtx.globalAlpha = alpha;
+        waveCtx.beginPath();
+        const stepX = w / (sliceCount - 1);
+        for (let i = 0; i < sliceCount; i++) {
+          const val = Math.max(-1, Math.min(1, buf[i] * state.smoothZoom));
+          const x = i * stepX;
+          const y = (h / 2) - val * (h * 0.44);
+          if (i === 0) waveCtx.moveTo(x, y);
+          else waveCtx.lineTo(x, y);
+        }
+        waveCtx.stroke();
+        waveCtx.restore();
+      };
+
+      drawLine(timeBufD, '#22d3ee', 2.0, 0.92);
+      drawLine(timeBufAnti, '#e879f9', 1.8, 0.85);
+      drawLine(timeBufErr, '#34d399', 2.4, 1.0);
+    }
+
+    function drawFftSpectrum() {
+      const rect = el.fftContainer.getBoundingClientRect();
+      const w = rect.width;
+      const h = rect.height;
+      fftCtx.clearRect(0, 0, w, h);
+
+      const nyquist = audioCtx ? audioCtx.sampleRate / 2 : 24000;
+      const maxDisplayHz = 2400;
+      const maxBin = Math.min(freqBufD.length - 1, Math.floor((maxDisplayHz / nyquist) * freqBufD.length));
+
+      let peakBin = 1;
+      let peakVal = 0;
+      const minBin = Math.max(1, Math.floor((35 / nyquist) * freqBufD.length));
+      for (let i = minBin; i <= maxBin; i++) {
+        if (freqBufD[i] > peakVal) {
+          peakVal = freqBufD[i];
+          peakBin = i;
+        }
+      }
+      const detectedHz = Math.round((peakBin / freqBufD.length) * nyquist);
+      if (peakVal > 20) {
+        el.metricPeakFreq.textContent = `${detectedHz} Hz`;
+        const now = performance.now();
+        if (Math.abs(detectedHz - state.lastPeakFreq) >= 5 && now - state.lastPeakUpdate > 250) {
+          state.lastPeakFreq = detectedHz;
+          state.lastPeakUpdate = now;
+          sendDspParam('peakFreq', detectedHz);
+        }
+      }
+
+      const drawSpec = (buf, strokeColor, fillColor) => {
+        fftCtx.beginPath();
+        fftCtx.moveTo(0, h);
+        for (let i = 0; i <= maxBin; i++) {
+          const x = (i / maxBin) * w;
+          const y = h - (buf[i] / 255) * (h - 16);
+          fftCtx.lineTo(x, y);
+        }
+        fftCtx.lineTo(w, h);
+        fftCtx.closePath();
+        fftCtx.fillStyle = fillColor;
+        fftCtx.fill();
+        fftCtx.strokeStyle = strokeColor;
+        fftCtx.lineWidth = 1.6;
+        fftCtx.stroke();
+      };
+
+      drawSpec(freqBufD, '#22d3ee', 'rgba(34, 211, 238, 0.18)');
+      drawSpec(freqBufErr, '#34d399', 'rgba(52, 211, 153, 0.28)');
+
+      fftCtx.fillStyle = '#64748b';
+      fftCtx.font = '10px JetBrains Mono';
+      [100, 500, 1000, 1500, 2000].forEach(hz => {
+        const x = (hz / maxDisplayHz) * w;
+        fftCtx.fillText(`${hz}Hz`, x + 2, h - 4);
+      });
+    }
+
+    function drawDspMonitor() {
+      const rect = el.dspMonitorContainer.getBoundingClientRect();
+      const w = rect.width;
+      const h = rect.height;
+      monCtx.clearRect(0, 0, w, h);
+
+      if (state.monitorTab === 'weights') {
+        const weights = state.latestWeights;
+        const len = weights.length || 1;
+        let maxAbs = 0.25;
+        for (let i = 0; i < len; i++) {
+          const a = Math.abs(weights[i]);
+          if (a > maxAbs) maxAbs = a;
+        }
+
+        monCtx.strokeStyle = '#334155';
+        monCtx.beginPath();
+        monCtx.moveTo(0, h / 2);
+        monCtx.lineTo(w, h / 2);
+        monCtx.stroke();
+
+        const barW = Math.max(2, (w - 16) / len - 1);
+        for (let i = 0; i < len; i++) {
+          const norm = weights[i] / maxAbs;
+          const barH = norm * (h * 0.42);
+          const x = 8 + i * ((w - 16) / len);
+          monCtx.fillStyle = weights[i] >= 0 ? '#fbbf24' : '#38bdf8';
+          monCtx.fillRect(x, h / 2 - (barH > 0 ? barH : 0), barW, Math.abs(barH));
+        }
+
+        monCtx.fillStyle = '#94a3b8';
+        monCtx.font = '10px JetBrains Mono';
+        monCtx.fillText(`FIR Impulse Response w[0..${len - 1}] (max: ±${maxAbs.toFixed(2)})`, 8, 14);
+      } else {
+        const hist = state.nrHistory;
+        const maxDb = 35;
+        const minDb = -5;
+
+        const zeroY = h - ((0 - minDb) / (maxDb - minDb)) * (h - 20) - 10;
+        monCtx.strokeStyle = '#334155';
+        monCtx.setLineDash([4, 4]);
+        monCtx.beginPath();
+        monCtx.moveTo(0, zeroY);
+        monCtx.lineTo(w, zeroY);
+        monCtx.stroke();
+        monCtx.setLineDash([]);
+
+        monCtx.beginPath();
+        for (let i = 0; i < hist.length; i++) {
+          const x = (i / (hist.length - 1)) * w;
+          const clamped = Math.max(minDb, Math.min(maxDb, hist[i]));
+          const y = h - ((clamped - minDb) / (maxDb - minDb)) * (h - 20) - 10;
+          if (i === 0) monCtx.moveTo(x, y);
+          else monCtx.lineTo(x, y);
+        }
+        monCtx.strokeStyle = '#34d399';
+        monCtx.lineWidth = 2.2;
+        monCtx.stroke();
+
+        monCtx.fillStyle = '#94a3b8';
+        monCtx.font = '10px JetBrains Mono';
+        monCtx.fillText('採用モデルの消音効果履歴 (+35dB 〜 -5dB)', 8, 14);
+      }
+    }
+  </script>
 </body>
 </html>
