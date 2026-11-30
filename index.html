@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Adaptive ANC DSP Studio v2 - イヤホンマイク対応＆5モデル並列AUTOエンジン</title>
+  <title>Smart Hearing & WDRC Studio - リアルタイム集音・聴覚アシスト</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
   <script>
@@ -44,29 +44,28 @@
       -webkit-appearance: none;
       appearance: none;
       margin-top: -6px;
-      background-color: #22d3ee;
+      background-color: #10b981;
       height: 16px;
       width: 16px;
       border-radius: 50%;
-      box-shadow: 0 0 10px rgba(34, 211, 238, 0.7);
+      box-shadow: 0 0 10px rgba(16, 185, 129, 0.7);
       transition: transform 0.1s ease, background-color 0.15s ease;
     }
     input[type="range"]::-webkit-slider-thumb:hover {
       transform: scale(1.18);
-      background-color: #67e8f9;
+      background-color: #34d399;
+    }
+    input[type="range"].amber-thumb::-webkit-slider-thumb {
+      background-color: #f59e0b;
+      box-shadow: 0 0 10px rgba(245, 158, 11, 0.7);
+    }
+    input[type="range"].cyan-thumb::-webkit-slider-thumb {
+      background-color: #22d3ee;
+      box-shadow: 0 0 10px rgba(34, 211, 238, 0.7);
     }
     input[type="range"]:disabled {
       opacity: 0.35;
       cursor: not-allowed;
-    }
-
-    /* トグルスイッチカスタム */
-    .toggle-checkbox:checked {
-      right: 0;
-      border-color: #10b981;
-    }
-    .toggle-checkbox:checked + .toggle-label {
-      background-color: #10b981;
     }
 
     /* サイバーDSPグリッド背景 */
@@ -74,25 +73,25 @@
       background-image:
         linear-gradient(to right, rgba(30, 41, 59, 0.38) 1px, transparent 1px),
         linear-gradient(to bottom, rgba(30, 41, 59, 0.38) 1px, transparent 1px);
-      background-size: 28px 28px;
+      background-size: 26px 26px;
     }
   </style>
 </head>
-<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col selection:bg-cyan-500/30 font-sans">
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col selection:bg-emerald-500/30 font-sans">
 
-  <!-- 安全警告バナー -->
+  <!-- ハウリング防止・安全警告バナー -->
   <div class="bg-amber-950/90 border-b border-amber-500/40 px-4 py-2 text-amber-200 shadow-lg">
     <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs">
       <div class="flex items-start sm:items-center gap-2">
-        <span class="text-sm leading-none mt-0.5 sm:mt-0">⚠️</span>
+        <span class="text-sm leading-none mt-0.5 sm:mt-0">🎧</span>
         <div>
-          <strong class="font-bold text-amber-300">耳保護・ハウリング防止：</strong>
-          <span>「ライブマイク」で音声出力する際は、<span class="underline decoration-amber-400 font-semibold">必ず有線イヤホンを着け、音量を最小</span>にしてください（マイク切替時は自動で出力ミュートになります）。</span>
+          <strong class="font-bold text-amber-300">ハウリング防止のお願い：</strong>
+          <span>「ライブマイク」で集音出力を行う際は、<span class="underline decoration-amber-400 font-semibold">必ず有線イヤホンを着け、デバイスの音量を小さめ</span>にしてお使いください（スピーカー出力は「キーン」というハウリングの原因になります）。</span>
         </div>
       </div>
       <div class="flex items-center gap-2 self-end sm:self-center">
-        <span id="engineBadge" class="text-[11px] font-mono bg-slate-900/90 border border-cyan-500/40 text-cyan-300 px-2.5 py-0.5 rounded-full whitespace-nowrap">
-          DSP: 5-Model Parallel 待機中
+        <span id="engineBadge" class="text-[11px] font-mono bg-slate-900/90 border border-emerald-500/40 text-emerald-300 px-2.5 py-0.5 rounded-full whitespace-nowrap">
+          WDRC DSP: 待機中
         </span>
       </div>
     </div>
@@ -104,32 +103,29 @@
     <!-- ヘッダー＆メインコントロール -->
     <header class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-slate-900/85 border border-slate-800 p-4 rounded-2xl shadow-xl">
       <div class="flex items-center gap-3.5">
-        <div class="relative flex items-center justify-center w-11 h-11 rounded-xl bg-cyan-500/10 border border-cyan-500/30 shrink-0">
+        <div class="relative flex items-center justify-center w-11 h-11 rounded-xl bg-emerald-500/10 border border-emerald-500/30 shrink-0">
           <div id="statusDot" class="w-3.5 h-3.5 rounded-full bg-slate-500 transition-colors"></div>
           <div id="statusPing" class="hidden absolute w-3.5 h-3.5 rounded-full bg-emerald-400 animate-ping"></div>
         </div>
         <div>
           <h1 class="text-lg sm:text-2xl font-bold tracking-tight text-white flex flex-wrap items-center gap-2">
-            Adaptive ANC DSP Studio
-            <span class="text-[11px] font-mono font-bold px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">v2.0 AUTO-MULTI</span>
+            Smart Hearing & WDRC Studio
+            <span class="text-[11px] font-mono font-bold px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">集音・聴覚アシスト</span>
           </h1>
           <p class="text-slate-400 text-xs mt-0.5">
-            イヤホンマイク対応 ＆ 5種DSPモデル毎サンプル並列シャドウ演算・リアルタイム最適自動切替エンジン
+            小さな声は大きく持ち上げ、近くの大きな声は小さく抑え込む「ワイドダイナミックレンジ圧縮（WDRC）」リアルタイム処理
           </p>
         </div>
       </div>
 
       <div class="flex flex-wrap items-center gap-2.5">
-        <button id="startBtn" class="flex-1 sm:flex-none px-5 py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 active:scale-[0.98] text-slate-950 font-bold text-sm transition shadow-lg shadow-cyan-500/20 flex items-center justify-center gap-2">
+        <button id="startBtn" class="flex-1 sm:flex-none px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 active:scale-[0.98] text-slate-950 font-bold text-sm transition shadow-lg shadow-emerald-500/20 flex items-center justify-center gap-2">
           <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
-          DSPエンジン開始
+          集音エンジン開始
         </button>
         <button id="stopBtn" disabled class="flex-1 sm:flex-none px-5 py-2.5 rounded-xl bg-rose-600/90 hover:bg-rose-500 disabled:bg-slate-800 disabled:text-slate-500 active:scale-[0.98] text-white font-bold text-sm transition flex items-center justify-center gap-2">
           <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M6 6h12v12H6z"/></svg>
           停止
-        </button>
-        <button id="resetWeightsBtn" class="px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-semibold text-xs transition">
-          全モデル重みリセット
         </button>
       </div>
     </header>
@@ -137,116 +133,224 @@
     <!-- 通知・メッセージエリア（alert()代替） -->
     <div id="messageBox" class="hidden rounded-xl px-4 py-3 text-xs sm:text-sm border transition-all"></div>
 
-    <!-- リアルタイム計算メトリクスバー -->
-    <section class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+    <!-- リアルタイム動作ステータスバー（双方向ゲインメーター含む） -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+      <!-- 1. 入力音量レベル -->
       <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-3.5 flex flex-col justify-between">
-        <span class="text-[11px] font-mono text-slate-400 uppercase tracking-wider">採用モデルの消音効果</span>
-        <div class="flex items-baseline justify-between mt-1">
-          <span id="metricNR" class="text-xl sm:text-2xl font-mono font-bold text-emerald-400">0.0 dB</span>
-          <span id="metricNRSub" class="text-[11px] font-mono text-slate-500">待機中</span>
+        <div class="flex items-center justify-between">
+          <span class="text-[11px] font-mono text-slate-400 uppercase tracking-wider">元の入力音量 (マイク)</span>
+          <span id="inputZoneBadge" class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-800 text-slate-400">待機中</span>
+        </div>
+        <div class="flex items-baseline justify-between mt-1.5">
+          <span id="metricInDb" class="text-xl sm:text-2xl font-mono font-bold text-cyan-400">-∞ dB</span>
+          <span id="metricInDesc" class="text-[11px] text-slate-400">---</span>
         </div>
       </div>
 
+      <!-- 2. リアルタイム・自動ゲイン補正量（双方向メーター） -->
       <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-3.5 flex flex-col justify-between">
-        <span class="text-[11px] font-mono text-slate-400 uppercase tracking-wider">現在アクティブなモデル</span>
-        <div class="flex items-baseline justify-between mt-1 gap-1">
-          <span id="metricActiveModel" class="text-sm sm:text-base font-mono font-bold text-fuchsia-400 truncate">---</span>
-          <span id="metricModeTag" class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 shrink-0">AUTO</span>
+        <div class="flex items-center justify-between">
+          <span class="text-[11px] font-mono text-slate-400 uppercase tracking-wider">自動音量補正 (WDRC)</span>
+          <span id="metricGainDb" class="text-sm font-mono font-bold text-emerald-400">+0.0 dB</span>
         </div>
-      </div>
-
-      <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-3.5 flex flex-col justify-between">
-        <span class="text-[11px] font-mono text-slate-400 uppercase tracking-wider">支配的ノイズ周波数 / 遅延</span>
-        <div class="flex items-baseline justify-between mt-1">
-          <span id="metricPeakFreq" class="text-xl sm:text-2xl font-mono font-bold text-cyan-400">--- Hz</span>
-          <span id="metricLatency" class="text-[11px] font-mono text-slate-400">Δ 4.0 ms</span>
-        </div>
-      </div>
-
-      <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-3.5 flex flex-col justify-between">
-        <span class="text-[11px] font-mono text-slate-400 uppercase tracking-wider">5並列DSP演算負荷 (MAC/s)</span>
-        <div class="flex items-center justify-between mt-1.5">
-          <span id="metricMAC" class="text-base sm:text-lg font-mono font-bold text-amber-400">0.00 M</span>
-          <span id="metricInputDb" class="text-xs font-mono text-slate-400 bg-slate-950 px-2 py-0.5 rounded border border-slate-800">-∞ dB</span>
-        </div>
-      </div>
-    </section>
-
-    <!-- ★新機能メインセクション：マルチモデル並列競争 ＆ AUTO最適モデル自動切替パネル -->
-    <section class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-xl space-y-3.5">
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800 pb-3">
-        <div>
-          <h2 class="text-sm sm:text-base font-bold text-white flex items-center gap-2">
-            <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]"></span>
-            5モデル並列リアルタイム競争 ＆ AUTO最適モデル自動切替
-          </h2>
-          <p class="text-[11px] text-slate-400 mt-0.5">
-            裏側で5つすべてのアルゴリズムを同時計算し、打ち消し後の残留ノイズが最小になるモデルをリアルタイム判定・クロスフェード切替します
-          </p>
-        </div>
-
-        <!-- AUTOモード マスタースイッチ -->
-        <div class="flex items-center gap-3 bg-slate-950 border border-slate-800 px-3.5 py-2 rounded-xl self-start sm:self-center">
-          <div>
-            <div class="text-xs font-bold text-white flex items-center gap-1.5">
-              <span>AUTO 最適モデル自動切替</span>
-            </div>
-            <div id="autoSubText" class="text-[10px] text-emerald-400 font-mono">有効モデルから最良を自動選択中</div>
+        <!-- 中央ゼロの双方向バー -->
+        <div class="mt-2 space-y-1">
+          <div class="relative w-full h-3 bg-slate-950 rounded-full border border-slate-800 overflow-hidden">
+            <!-- 中央線 -->
+            <div class="absolute left-1/2 top-0 bottom-0 w-0.5 bg-slate-600 z-10"></div>
+            <!-- 抑制バー（左へ伸びる：アンバー） -->
+            <div id="gainReduceBar" class="absolute right-1/2 top-0 bottom-0 bg-amber-500 transition-all duration-75" style="width: 0%;"></div>
+            <!-- 増幅バー（右へ伸びる：エメラルド） -->
+            <div id="gainBoostBar" class="absolute left-1/2 top-0 bottom-0 bg-emerald-400 transition-all duration-75" style="width: 0%;"></div>
           </div>
-          <label class="relative inline-flex items-center cursor-pointer">
-            <input type="checkbox" id="autoModeToggle" checked class="sr-only peer">
-            <div class="w-11 h-6 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-500"></div>
-          </label>
+          <div class="flex justify-between text-[9px] font-mono text-slate-500">
+            <span>◀ 大音量を抑制 (-dB)</span>
+            <span>0</span>
+            <span>小音量を増幅 (+dB) ▶</span>
+          </div>
         </div>
       </div>
 
-      <!-- 5モデル比較カード一覧 -->
-      <div id="modelsListContainer" class="grid grid-cols-1 md:grid-cols-5 gap-2.5">
-        <!-- JSで5モデルカードを生成・リアルタイム更新 -->
+      <!-- 3. 処理後の出力音量 -->
+      <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-3.5 flex flex-col justify-between">
+        <div class="flex items-center justify-between">
+          <span class="text-[11px] font-mono text-slate-400 uppercase tracking-wider">調整後の出力音量</span>
+          <span id="limiterActiveBadge" class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-800 text-slate-400">SAFE</span>
+        </div>
+        <div class="flex items-baseline justify-between mt-1.5">
+          <span id="metricOutDb" class="text-xl sm:text-2xl font-mono font-bold text-emerald-400">-∞ dB</span>
+          <span class="text-[11px] font-mono text-slate-400">均一化出力</span>
+        </div>
+      </div>
+
+      <!-- 4. 現在の適応状態 -->
+      <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-3.5 flex flex-col justify-between">
+        <span class="text-[11px] font-mono text-slate-400 uppercase tracking-wider">現在のダイナミック動作</span>
+        <div class="mt-1">
+          <div id="metricActionState" class="text-sm sm:text-base font-bold text-white truncate">エンジン停止中</div>
+          <div id="metricActionSub" class="text-[11px] text-slate-400 truncate mt-0.5">小さな音は増幅・大きな音は抑制</div>
+        </div>
       </div>
     </section>
 
-    <!-- ★新機能セクション：イヤホンマイク入力＆出力デバイス管理 ＆ 仮想環境テスト切替 -->
-    <section class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+    <!-- シーン別ワンタッチプリセット -->
+    <section class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-xl space-y-2.5">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
+        <h2 class="text-xs sm:text-sm font-bold text-white flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+          シーン別ワンタッチ・プリセット（目的に合わせて自動最適化）
+        </h2>
+        <span id="activePresetLabel" class="text-[11px] font-mono text-emerald-400">現在: バランス集音（標準）</span>
+      </div>
 
-      <!-- 左：入力ソース・イヤホンマイク選択・出力モード -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+        <button type="button" data-preset="balanced" class="preset-btn text-left p-3 rounded-xl border transition bg-emerald-500/15 border-emerald-500 text-white">
+          <div class="font-bold text-xs flex items-center justify-between">
+            <span>🌿 バランス集音（標準）</span>
+            <span class="text-[10px] font-mono text-emerald-300">標準</span>
+          </div>
+          <p class="text-[11px] text-slate-300 mt-1">小さい音を自然に持ち上げ、近くの声は適度に抑えて聞きやすくします。</p>
+        </button>
+
+        <button type="button" data-preset="whisper" class="preset-btn text-left p-3 rounded-xl border transition bg-slate-950 border-slate-800 text-slate-300 hover:border-slate-700">
+          <div class="font-bold text-xs flex items-center justify-between text-white">
+            <span>👂 遠くの声・ささやき強調</span>
+            <span class="text-[10px] font-mono text-cyan-300">高感度</span>
+          </div>
+          <p class="text-[11px] text-slate-400 mt-1">弱音ブーストを最大化し、人の声の輪郭（2.2kHz）をくっきり強調します。</p>
+        </button>
+
+        <button type="button" data-preset="cafe" class="preset-btn text-left p-3 rounded-xl border transition bg-slate-950 border-slate-800 text-slate-300 hover:border-slate-700">
+          <div class="font-bold text-xs flex items-center justify-between text-white">
+            <span>☕ 騒がしい場所（カフェ・街中）</span>
+            <span class="text-[10px] font-mono text-amber-300">強抑制</span>
+          </div>
+          <p class="text-[11px] text-slate-400 mt-1">空調の低いゴロゴロ音をカットし、近くの大きな話し声の圧迫感を抑えます。</p>
+        </button>
+
+        <button type="button" data-preset="lecture" class="preset-btn text-left p-3 rounded-xl border transition bg-slate-950 border-slate-800 text-slate-300 hover:border-slate-700">
+          <div class="font-bold text-xs flex items-center justify-between text-white">
+            <span>📺 講義・テレビ視聴モード</span>
+            <span class="text-[10px] font-mono text-fuchsia-300">均一化</span>
+          </div>
+          <p class="text-[11px] text-slate-400 mt-1">離れた音源をクリアに拾いつつ、拍手やCMなどの急な大音量を強力に抑えます。</p>
+        </button>
+      </div>
+    </section>
+
+    <!-- 可視化エリア：I/Oダイナミック・カーブ ＆ Before/Afterデュアル波形 -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+
+      <!-- ① I/O ダイナミック・カーブモニター (5カラム) -->
+      <div class="lg:col-span-5 bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-xl flex flex-col justify-between space-y-2.5">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-xs sm:text-sm font-bold text-white flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
+              WDRC 入出力ダイナミックカーブ
+            </h2>
+            <p class="text-[11px] text-slate-400">点線(1:1)より上＝増幅、下＝抑制。光る点が現在の音声位置</p>
+          </div>
+        </div>
+
+        <div id="curveContainer" class="relative w-full h-56 sm:h-64 bg-slate-950 dsp-grid-bg rounded-xl border border-slate-800 overflow-hidden">
+          <canvas id="curveCanvas" class="block w-full h-full"></canvas>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono text-slate-400 pt-0.5">
+          <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-slate-500 inline-block"></span>ノイズ抑制帯</span>
+          <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-emerald-400 inline-block"></span>弱音ブースト帯</span>
+          <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-amber-400 inline-block"></span>強音抑制帯</span>
+        </div>
+      </div>
+
+      <!-- ② Before / After デュアル波形モニター (7カラム) -->
+      <div class="lg:col-span-7 bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-xl flex flex-col justify-between space-y-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-xs sm:text-sm font-bold text-white flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-cyan-400"></span>
+              Before / After リアルタイム波形比較
+            </h2>
+            <p class="text-[11px] text-slate-400">小さい波（水色）が大きく育ち（緑色）、大きすぎる波はコンパクトに収まります</p>
+          </div>
+
+          <div class="flex items-center gap-3 text-xs font-medium">
+            <span class="flex items-center gap-1.5 text-cyan-400">
+              <span class="w-3 h-1 bg-cyan-400/70 rounded-full inline-block"></span>
+              元の音 (Before)
+            </span>
+            <span class="flex items-center gap-1.5 text-emerald-400">
+              <span class="w-3 h-1 bg-emerald-400 rounded-full inline-block"></span>
+              処理後 (After)
+            </span>
+          </div>
+        </div>
+
+        <div id="waveContainer" class="relative w-full h-56 sm:h-64 bg-slate-950 dsp-grid-bg rounded-xl border border-slate-800 overflow-hidden">
+          <canvas id="waveCanvas" class="block w-full h-full"></canvas>
+          <div id="waveOverlay" class="absolute inset-0 flex items-center justify-center bg-slate-950/75 backdrop-blur-[1px] text-slate-300 text-xs sm:text-sm text-center px-4">
+            「集音エンジン開始」を押すと、弱音増幅・強音抑制のリアルタイム動作が始まります
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between text-[11px] font-mono text-slate-400">
+          <span>※ 音量の大きさに関わらず全体の波形が見やすいよう最適表示しています</span>
+          <span id="peakReductionLabel" class="text-amber-300">ピーク抑制: 0.0 dB</span>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- コントロールパネル：入力＆イヤホン設定 / WDRCパラメータ / 音声明瞭化EQ -->
+    <section class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+
+      <!-- パネル1：入力ソース・イヤホンマイク選択・出力モード -->
       <div class="bg-slate-900/85 border border-slate-800 rounded-2xl p-4 space-y-3.5">
         <div class="flex items-center justify-between border-b border-slate-800 pb-2.5">
           <h2 class="font-bold text-sm text-white flex items-center gap-2">
             <span class="bg-cyan-500/20 text-cyan-400 w-5 h-5 rounded flex items-center justify-center text-xs font-mono">1</span>
-            入力ソース ＆ イヤホンマイク・出力先設定
+            入力ソース ＆ イヤホン設定
           </h2>
-          <button id="refreshDevicesBtn" type="button" class="text-[11px] font-mono bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-slate-700 px-2.5 py-1 rounded-lg transition flex items-center gap-1">
-            <span>🔄</span> デバイス検索・更新
+          <button id="refreshDevicesBtn" type="button" class="text-[11px] font-mono bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-slate-700 px-2 py-1 rounded-lg transition">
+            🔄 デバイス更新
           </button>
         </div>
 
         <!-- 入力ソース切替 -->
         <div class="grid grid-cols-2 gap-2">
-          <button type="button" data-source="sim" class="source-btn py-2 px-3 rounded-xl text-xs font-bold border transition bg-cyan-500/15 border-cyan-500 text-cyan-300">
-            仮想音響空間 (テスト用)
+          <button type="button" data-source="sim" class="source-btn py-2 px-2.5 rounded-xl text-xs font-bold border transition bg-emerald-500/15 border-emerald-500 text-emerald-300">
+            🗣️ 声量変化テスト音源
           </button>
-          <button type="button" data-source="mic" class="source-btn py-2 px-3 rounded-xl text-xs font-bold border transition bg-slate-950 border-slate-800 text-slate-400 hover:text-white">
-            🎧 ライブマイク (イヤホン対応)
+          <button type="button" data-source="mic" class="source-btn py-2 px-2.5 rounded-xl text-xs font-bold border transition bg-slate-950 border-slate-800 text-slate-400 hover:text-white">
+            🎧 ライブマイク集音
           </button>
         </div>
 
-        <!-- マイク入力デバイス選択ドロップダウン -->
+        <!-- テスト音源シナリオ説明（シミュレーター時表示） -->
+        <div id="simInfoBox" class="bg-slate-950/90 border border-slate-800 rounded-xl p-2.5 text-[11px] text-slate-300 space-y-1">
+          <div class="font-semibold text-emerald-400 flex items-center justify-between">
+            <span>現在のテスト音声フェーズ:</span>
+            <span id="simPhaseBadge" class="font-mono text-xs text-white">遠くのささやき声</span>
+          </div>
+          <p class="text-slate-400 text-[10px]">
+            「遠くの小さな声 → 普通の会話 → 近くの大きな声」と自動変化し、出力音量が一定に保たれる様子を安全に試せます。
+          </p>
+        </div>
+
+        <!-- マイク入力デバイス選択 -->
         <div class="space-y-1.5 bg-slate-950/80 p-3 rounded-xl border border-slate-800/90">
           <div class="flex items-center justify-between">
-            <label for="micDeviceSelect" class="text-xs font-semibold text-slate-300 flex items-center gap-1.5">
-              <span>🎙️</span> 入力マイク選択 (有線イヤホン/ヘッドセット)
-            </label>
+            <label for="micDeviceSelect" class="text-xs font-semibold text-slate-300">🎙️ 使用するマイク</label>
             <span id="deviceCountBadge" class="text-[10px] font-mono text-slate-400">未スキャン</span>
           </div>
-          <select id="micDeviceSelect" class="w-full bg-slate-900 border border-slate-700 text-slate-100 text-xs rounded-lg px-2.5 py-2 focus:outline-none focus:border-cyan-500">
-            <option value="">「ライブマイク」または「デバイス検索」で一覧取得</option>
+          <select id="micDeviceSelect" class="w-full bg-slate-900 border border-slate-700 text-slate-100 text-xs rounded-lg px-2.5 py-2 focus:outline-none focus:border-emerald-500">
+            <option value="">「ライブマイク集音」または「デバイス更新」で一覧取得</option>
           </select>
 
-          <!-- 出力先デバイス選択（対応ブラウザ用） -->
-          <div id="outputDeviceWrapper" class="pt-1.5 space-y-1">
-            <label for="outDeviceSelect" class="text-[11px] font-medium text-slate-400 flex items-center justify-between">
-              <span>🔊 出力先イヤホン (Audio Output)</span>
+          <div class="pt-1 space-y-1">
+            <label for="outDeviceSelect" class="text-[11px] text-slate-400 flex items-center justify-between">
+              <span>🔊 出力先イヤホン</span>
               <span id="sinkSupportBadge" class="text-[10px] font-mono text-slate-500">OS標準出力を使用</span>
             </label>
             <select id="outDeviceSelect" disabled class="w-full bg-slate-900/60 border border-slate-800 text-slate-400 text-xs rounded-lg px-2.5 py-1.5 focus:outline-none">
@@ -257,704 +361,382 @@
 
         <!-- オーディオ出力モード切替 -->
         <div class="space-y-1.5">
-          <label class="text-xs text-slate-400 font-medium block">オーディオ出力ルーティング</label>
-          <div class="grid grid-cols-3 gap-1.5 bg-slate-950 p-1 rounded-xl border border-slate-800">
-            <button type="button" data-out="mute" class="out-btn py-1.5 px-2 rounded-lg text-[11px] font-bold transition text-slate-400 hover:text-white">
-              波形観察(ミュート)
+          <label class="text-xs text-slate-300 font-semibold block">イヤホン音声出力モード</label>
+          <div class="grid grid-cols-2 gap-1.5 bg-slate-950 p-1 rounded-xl border border-slate-800">
+            <button type="button" data-out="mute" class="out-btn py-2 px-2 rounded-lg text-xs font-bold transition text-slate-400 hover:text-white">
+              🔇 モニターのみ(ミュート)
             </button>
-            <button type="button" data-out="anc" class="out-btn py-1.5 px-2 rounded-lg text-[11px] font-bold transition bg-emerald-500 text-slate-950 shadow">
-              ANC逆位相出力 ON
-            </button>
-            <button type="button" data-out="normal" class="out-btn py-1.5 px-2 rounded-lg text-[11px] font-bold transition text-slate-400 hover:text-white">
-              正位相(そのまま)
+            <button type="button" data-out="on" class="out-btn py-2 px-2 rounded-lg text-xs font-bold transition bg-emerald-500 text-slate-950 shadow">
+              🎧 集音出力 ON
             </button>
           </div>
         </div>
+
+        <!-- マスター出力音量 -->
+        <div class="space-y-1 pt-1">
+          <div class="flex justify-between text-xs">
+            <label for="masterVolSlider" class="text-slate-300 font-medium">マスター出力音量</label>
+            <span id="masterVolVal" class="font-mono text-emerald-400 font-bold">65%</span>
+          </div>
+          <input type="range" id="masterVolSlider" min="0" max="100" value="65" step="1" class="w-full">
+          <p class="text-[10px] text-slate-500">イヤホンで聞く最終的な全体ボリュームを調整します。</p>
+        </div>
       </div>
 
-      <!-- 右：仮想ノイズ環境プリセット（AUTO自動切替テスト）＆ 感度・DSPパラメータ -->
-      <div class="bg-slate-900/85 border border-slate-800 rounded-2xl p-4 space-y-3.5">
+      <!-- パネル2：WDRC ダイナミック圧縮・増幅コントロール -->
+      <div class="bg-slate-900/85 border border-slate-800 rounded-2xl p-4 space-y-3">
         <h2 class="font-bold text-sm text-white flex items-center gap-2 border-b border-slate-800 pb-2.5">
-          <span class="bg-fuchsia-500/20 text-fuchsia-400 w-5 h-5 rounded flex items-center justify-center text-xs font-mono">2</span>
-          環境シナリオ切替（AUTOテスト）＆ 感度・ゲイン調整
+          <span class="bg-emerald-500/20 text-emerald-400 w-5 h-5 rounded flex items-center justify-center text-xs font-mono">2</span>
+          WDRC 自動音量調整（弱音増幅・強音抑制）
         </h2>
 
-        <!-- 仮想音響空間シナリオプリセット -->
-        <div class="space-y-1.5">
-          <div class="flex items-center justify-between text-xs">
-            <span class="text-slate-300 font-medium">仮想音響ノイズ環境（押すと最適モデルが自動変化）</span>
+        <!-- 弱音ブースト -->
+        <div class="space-y-1">
+          <div class="flex justify-between text-xs">
+            <label for="softBoostSlider" class="text-slate-200 font-medium">小さな音の増幅量 (弱音ブースト)</label>
+            <span id="softBoostVal" class="font-mono text-emerald-400 font-bold">+16.0 dB</span>
           </div>
-          <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
-            <button type="button" data-scene="ac_hum" class="scene-btn py-1.5 px-2 rounded-lg text-[11px] font-bold border transition bg-fuchsia-500/15 border-fuchsia-500 text-fuchsia-200">
-              エアコン低周波
-            </button>
-            <button type="button" data-scene="motor_burst" class="scene-btn py-1.5 px-2 rounded-lg text-[11px] font-bold border transition bg-slate-950 border-slate-800 text-slate-400 hover:text-white">
-              モーター+突発音
-            </button>
-            <button type="button" data-scene="wideband" class="scene-btn py-1.5 px-2 rounded-lg text-[11px] font-bold border transition bg-slate-950 border-slate-800 text-slate-400 hover:text-white">
-              広帯域ノイズ
-            </button>
-            <button type="button" id="shockPathBtn" class="py-1.5 px-2 rounded-lg text-[11px] font-bold border border-amber-500/40 bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 transition">
-              ⚡ 音響経路急変
-            </button>
-          </div>
+          <input type="range" id="softBoostSlider" min="0" max="24" value="16" step="0.5" class="w-full">
+          <p class="text-[10px] text-slate-400">遠くのささやき声や小さな物音をどれだけ持ち上げるか設定します。</p>
         </div>
 
-        <!-- スライダー群 -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2.5 pt-1">
-          <!-- マイク感度ブースト -->
-          <div class="space-y-1">
-            <div class="flex justify-between text-xs">
-              <label for="micBoostSlider" class="text-slate-300">マイク感度ブースト</label>
-              <span id="micBoostVal" class="font-mono text-cyan-400 font-bold">8.0x</span>
-            </div>
-            <input type="range" id="micBoostSlider" min="1" max="30" value="8" step="0.5" class="w-full">
+        <!-- 強音コンプレッション比 -->
+        <div class="space-y-1">
+          <div class="flex justify-between text-xs">
+            <label for="compRatioSlider" class="text-slate-200 font-medium">大きな音の抑制強さ (圧縮比)</label>
+            <span id="compRatioVal" class="font-mono text-amber-400 font-bold">6.0 : 1</span>
           </div>
+          <input type="range" id="compRatioSlider" min="1.0" max="12.0" value="6.0" step="0.5" class="w-full amber-thumb">
+          <p class="text-[10px] text-slate-400">高いほど、近くで喋る大きな声をグッと抑えて耳への負担を減らします。</p>
+        </div>
 
-          <!-- マスター出力音量 -->
-          <div class="space-y-1">
-            <div class="flex justify-between text-xs">
-              <label for="outGainSlider" class="text-slate-300">出力音量 (リミッター付)</label>
-              <span id="outGainVal" class="font-mono text-emerald-400 font-bold">35%</span>
-            </div>
-            <input type="range" id="outGainSlider" min="0" max="100" value="35" step="1" class="w-full">
+        <!-- 抑制開始しきい値 (Threshold) -->
+        <div class="space-y-1">
+          <div class="flex justify-between text-xs">
+            <label for="compThreshSlider" class="text-slate-200 font-medium">抑制を始めうる音の大きさ</label>
+            <span id="compThreshVal" class="font-mono text-amber-400 font-bold">-28 dB</span>
           </div>
+          <input type="range" id="compThreshSlider" min="-45" max="-10" value="-28" step="1" class="w-full amber-thumb">
+          <p class="text-[10px] text-slate-400">この音量を超えた音に対して、自動的なボリューム抑制が働き始めます。</p>
+        </div>
 
-          <!-- 学習率 μ -->
-          <div class="space-y-1">
-            <div class="flex justify-between text-xs">
-              <label for="muSlider" class="text-slate-300">適応学習率 μ</label>
-              <span id="muVal" class="font-mono text-amber-400 font-bold">0.18</span>
-            </div>
-            <input type="range" id="muSlider" min="0.02" max="0.80" value="0.18" step="0.01" class="w-full">
+        <!-- フロアノイズ抑制ゲート -->
+        <div class="space-y-1">
+          <div class="flex justify-between text-xs">
+            <label for="noiseGateSlider" class="text-slate-200 font-medium">無音時の「サーッ」ノイズ抑制</label>
+            <span id="noiseGateVal" class="font-mono text-cyan-400 font-bold">-58 dB</span>
           </div>
+          <input type="range" id="noiseGateSlider" min="-75" max="-35" value="-58" step="1" class="w-full cyan-thumb">
+          <p class="text-[10px] text-slate-400">これより小さい背景ノイズは増幅せず静かに保ちます。</p>
+        </div>
 
-          <!-- 先読み予測ステップ Δ -->
-          <div class="space-y-1">
-            <div class="flex justify-between text-xs">
-              <label for="predictSlider" class="text-slate-300">遅延先読み予測 Δ</label>
-              <span id="predictVal" class="font-mono text-fuchsia-400 font-bold">4.0 ms</span>
-            </div>
-            <input type="range" id="predictSlider" min="0.5" max="25.0" value="4.0" step="0.5" class="w-full">
+        <!-- 耳保護上限リミッター -->
+        <div class="space-y-1">
+          <div class="flex justify-between text-xs">
+            <label for="ceilingSlider" class="text-slate-200 font-medium">耳保護 上限リミッター (Ceiling)</label>
+            <span id="ceilingVal" class="font-mono text-rose-400 font-bold">-6.0 dB</span>
           </div>
+          <input type="range" id="ceilingSlider" min="-18" max="-1" value="-6" step="0.5" class="w-full amber-thumb">
+          <p class="text-[10px] text-slate-400">拍手やドア音など急な大音量が入っても、この上限を絶対に超えません。</p>
+        </div>
+      </div>
 
-          <!-- ローパスフィルタ周波数 -->
-          <div class="space-y-1">
-            <div class="flex justify-between text-xs">
-              <label for="lpfSlider" class="text-slate-300">ローパス (低周波特化)</label>
-              <span id="lpfVal" class="font-mono text-emerald-400 font-bold">1400 Hz</span>
-            </div>
-            <input type="range" id="lpfSlider" min="100" max="4000" value="1400" step="50" class="w-full">
-          </div>
+      <!-- パネル3：音声明瞭化イコライザー ＆ 応答速度 -->
+      <div class="bg-slate-900/85 border border-slate-800 rounded-2xl p-4 space-y-3">
+        <h2 class="font-bold text-sm text-white flex items-center gap-2 border-b border-slate-800 pb-2.5">
+          <span class="bg-fuchsia-500/20 text-fuchsia-400 w-5 h-5 rounded flex items-center justify-center text-xs font-mono">3</span>
+          声の聞き取りやすさ (EQ) ＆ 反応速度
+        </h2>
 
-          <!-- 手動波形ズーム -->
-          <div class="space-y-1">
-            <div class="flex justify-between text-xs">
-              <label for="waveZoomSlider" class="text-slate-300">手動ズーム (AUTO OFF時)</label>
-              <span id="waveZoomVal" class="font-mono text-cyan-400 font-bold">10x</span>
-            </div>
-            <input type="range" id="waveZoomSlider" min="1" max="100" value="10" step="1" class="w-full" disabled>
+        <!-- ローカット（ハイパス） -->
+        <div class="space-y-1">
+          <div class="flex justify-between text-xs">
+            <label for="hpfSlider" class="text-slate-200 font-medium">低い空調・環境音カット (ローカット)</label>
+            <span id="hpfVal" class="font-mono text-cyan-400 font-bold">140 Hz</span>
           </div>
+          <input type="range" id="hpfSlider" min="60" max="400" value="140" step="10" class="w-full cyan-thumb">
+          <p class="text-[10px] text-slate-400">エアコンや換気扇の低い「ゴーー」というこもり音を除去します。</p>
+        </div>
+
+        <!-- 人の声・明瞭度強調 (2.2kHz Peaking) -->
+        <div class="space-y-1">
+          <div class="flex justify-between text-xs">
+            <label for="voiceClaritySlider" class="text-slate-200 font-medium">人の声・輪郭強調 (2.2kHz)</label>
+            <span id="voiceClarityVal" class="font-mono text-emerald-400 font-bold">+4.5 dB</span>
+          </div>
+          <input type="range" id="voiceClaritySlider" min="-3" max="12" value="4.5" step="0.5" class="w-full">
+          <p class="text-[10px] text-slate-400">会話の子音（サ行・タ行など）を強調し、言葉をはっきり聞き取れます。</p>
+        </div>
+
+        <!-- ハイカット（ローパス） -->
+        <div class="space-y-1">
+          <div class="flex justify-between text-xs">
+            <label for="lpfSlider" class="text-slate-200 font-medium">耳障りな高音カット (ハイカット)</label>
+            <span id="lpfVal" class="font-mono text-cyan-400 font-bold">6500 Hz</span>
+          </div>
+          <input type="range" id="lpfSlider" min="3000" max="12000" value="6500" step="250" class="w-full cyan-thumb">
+          <p class="text-[10px] text-slate-400">食器のカチャカチャ音や「サーッ」という高周波ノイズを和らげます。</p>
+        </div>
+
+        <!-- アタック速度 -->
+        <div class="space-y-1">
+          <div class="flex justify-between text-xs">
+            <label for="attackSlider" class="text-slate-200 font-medium">大音量を抑える速さ (アタック)</label>
+            <span id="attackVal" class="font-mono text-amber-400 font-bold">5 ms</span>
+          </div>
+          <input type="range" id="attackSlider" min="1" max="40" value="5" step="1" class="w-full amber-thumb">
+          <p class="text-[10px] text-slate-400">短いほど、近くの急な大声に一瞬で反応して音量を下げます。</p>
+        </div>
+
+        <!-- リリース速度 -->
+        <div class="space-y-1">
+          <div class="flex justify-between text-xs">
+            <label for="releaseSlider" class="text-slate-200 font-medium">小さな音へ戻る滑らかさ (リリース)</label>
+            <span id="releaseVal" class="font-mono text-emerald-400 font-bold">140 ms</span>
+          </div>
+          <input type="range" id="releaseSlider" min="30" max="500" value="140" step="10" class="w-full">
+          <p class="text-[10px] text-slate-400">大きな声が終わったあと、再び小さな音を拾い始めるまでの滑らかさです。</p>
         </div>
       </div>
 
     </section>
-
-    <!-- 可視化エリア：メイン波形オシロスコープ -->
-    <section class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-xl space-y-3">
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-medium">
-          <span class="flex items-center gap-1.5 text-cyan-400">
-            <span class="w-3 h-1 bg-cyan-400 rounded-full inline-block"></span>
-            元の入力音 d(n)
-          </span>
-          <span class="flex items-center gap-1.5 text-fuchsia-400">
-            <span class="w-3 h-1 bg-fuchsia-400 rounded-full inline-block"></span>
-            採用モデルの逆位相音 -y*(n)
-          </span>
-          <span class="flex items-center gap-1.5 text-emerald-400">
-            <span class="w-3 h-1 bg-emerald-400 rounded-full inline-block"></span>
-            打ち消し後の合成残留ノイズ e*(n)
-          </span>
-        </div>
-
-        <div class="flex items-center gap-3 text-xs font-mono">
-          <label class="flex items-center gap-1.5 cursor-pointer select-none bg-slate-950 px-2.5 py-1 rounded-lg border border-slate-800 hover:border-cyan-500/50 transition">
-            <input type="checkbox" id="autoZoomToggle" checked class="accent-cyan-400">
-            <span class="text-cyan-300 font-semibold">AUTO SCALE</span>
-          </label>
-          <span class="text-slate-400">表示倍率: <strong id="currentZoomLabel" class="text-white">1.0x</strong></span>
-        </div>
-      </div>
-
-      <div id="waveContainer" class="relative w-full h-52 sm:h-60 bg-slate-950 dsp-grid-bg rounded-xl border border-slate-800 overflow-hidden">
-        <canvas id="waveCanvas" class="block w-full h-full"></canvas>
-        <div id="waveOverlay" class="absolute inset-0 flex items-center justify-center bg-slate-950/75 backdrop-blur-[1px] text-slate-400 text-xs sm:text-sm text-center px-4">
-          「DSPエンジン開始」を押すと、5モデル並列演算とリアルタイム打ち消し波形が表示されます
-        </div>
-      </div>
-    </section>
-
-    <!-- 可視化エリア：FFTスペクトル & 適応フィルタ内部モニター -->
-    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-      <!-- FFT比較グラフ -->
-      <section class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-xl space-y-2.5">
-        <div class="flex items-center justify-between text-xs">
-          <h2 class="font-bold text-slate-200 flex items-center gap-2">
-            <span class="w-2 h-2 rounded-full bg-cyan-400"></span>
-            リアルタイム周波数スペクトル (打消前 vs 打消後)
-          </h2>
-          <div class="flex items-center gap-3 font-mono text-[11px]">
-            <span class="text-cyan-400">■ 打消前</span>
-            <span class="text-emerald-400">■ 打消後</span>
-          </div>
-        </div>
-        <div id="fftContainer" class="relative w-full h-44 bg-slate-950 dsp-grid-bg rounded-xl border border-slate-800 overflow-hidden">
-          <canvas id="fftCanvas" class="block w-full h-full"></canvas>
-        </div>
-      </section>
-
-      <!-- 適応フィルタ内部モニター -->
-      <section class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-xl space-y-2.5">
-        <div class="flex items-center justify-between text-xs">
-          <h2 class="font-bold text-slate-200 flex items-center gap-2">
-            <span class="w-2 h-2 rounded-full bg-amber-400"></span>
-            適応フィルタ内部モニター (64-Tap FIR / 性能比較)
-          </h2>
-          <div class="flex bg-slate-950 p-0.5 rounded-lg border border-slate-800 font-mono text-[11px]">
-            <button id="tabWeights" class="px-2.5 py-1 rounded-md bg-amber-500/20 text-amber-300 font-semibold transition">FIR重み w[k]</button>
-            <button id="tabConvergence" class="px-2.5 py-1 rounded-md text-slate-400 hover:text-white transition">消音履歴 (dB)</button>
-          </div>
-        </div>
-        <div id="dspMonitorContainer" class="relative w-full h-44 bg-slate-950 dsp-grid-bg rounded-xl border border-slate-800 overflow-hidden">
-          <canvas id="dspMonitorCanvas" class="block w-full h-full"></canvas>
-        </div>
-      </section>
-    </div>
 
   </main>
 
   <script>
     // =========================================================================
-    // 1. 5モデル定義メタデータ
+    // 1. リアルタイム WDRC（広ダイナミックレンジ圧縮）DSPエンジン定義
+    //    AudioWorklet と ScriptProcessor フォールバックの双方で完全共有
     // =========================================================================
-    const MODEL_DEFS = [
-      {
-        id: 0,
-        code: 'M1',
-        name: 'Simple Invert',
-        jaName: '単純位相反転',
-        tag: '遅延ゼロ・極低域',
-        desc: '純粋逆位相(-1x)。遅延のない近接低周波に有効。'
-      },
-      {
-        id: 1,
-        code: 'M2',
-        name: 'NLMS 64-Tap',
-        jaName: '適応FIRフィルタ',
-        tag: '空間同定・反射補正',
-        desc: '64タップ正規化最小二乗法で壁反射や音響経路を学習。'
-      },
-      {
-        id: 2,
-        code: 'M3',
-        name: 'Predictive AR',
-        jaName: '線形予測・遅延補償',
-        tag: 'Δms先読み予測',
-        desc: '自己回帰(AR)予測器でOS遅延先の未来波形を先回り生成。'
-      },
-      {
-        id: 3,
-        code: 'M4',
-        name: 'Hybrid Notch',
-        jaName: '周波数追跡複合型',
-        tag: '共振トラッキング',
-        desc: '支配的ピーク周波数を追尾する直交ノッチ＋NLMS二段構え。'
-      },
-      {
-        id: 4,
-        code: 'M5',
-        name: 'Fast APA',
-        jaName: '高速アフィン射影',
-        tag: '急変・突発音追従',
-        desc: '複数ステップ射影演算により急激な環境変化へ高速収束。'
-      }
-    ];
-
-    // =========================================================================
-    // 2. DSPコアエンジン（5モデル並列シャドウ演算 + スムーズクロスフェード）
-    // =========================================================================
-    const DSP_CORE_SOURCE = `
-      class MultiModelAncDspCore {
+    const WDRC_DSP_SOURCE = `
+      class WdrcHearingDspCore {
         constructor(sampleRate) {
           this.fs = sampleRate || 48000;
-          this.taps = 64;
-          this.mu = 0.18;
-          this.leak = 0.0002;
-          this.predictMs = 4.0;
-          this.predictSamples = Math.max(1, Math.round((this.predictMs / 1000) * this.fs));
 
-          this.sourceMode = 'sim'; // 'sim' | 'mic'
-          this.outputMode = 'anc'; // 'mute' | 'anc' | 'normal'
-          this.simScene = 'ac_hum'; // 'ac_hum' | 'motor_burst' | 'wideband'
-          this.micBoost = 8.0;
-          this.lpfFreq = 1400;
-          this.peakFreq = 120;
+          // WDRC パラメータ（dB単位）
+          this.softBoostDb = 16.0;    // 小さい音の最大増幅量 (+0 〜 +24 dB)
+          this.compRatio = 6.0;       // 強音圧縮比 (1:1 〜 12:1)
+          this.compThreshDb = -28.0;  // 抑制開始しきい値 (-45 〜 -10 dB)
+          this.noiseGateDb = -58.0;   // フロアノイズゲート (-75 〜 -35 dB)
+          this.ceilingDb = -6.0;      // 耳保護上限リミッター (-18 〜 -1 dB)
+          this.attackMs = 5.0;        // アタック時間 (ms)
+          this.releaseMs = 140.0;     // リリース時間 (ms)
 
-          // AUTOモード & 各モデルの個別ON/OFFフラグ
-          this.autoMode = true;
-          this.manualSelectedId = 1;
-          this.modelEnabled = [true, true, true, true, true];
-          this.activeModelId = 1;
-          this.prevModelId = 1;
-          this.crossfadeSamples = Math.max(64, Math.round(0.015 * this.fs)); // 約15msのスムーズ補間
-          this.crossfadePos = this.crossfadeSamples;
-          this.switchHoldCounter = 0;
-          this.minHoldSamples = Math.round(0.18 * this.fs); // 180msヒステリシスでチャタリング防止
+          this.sourceMode = 'sim';    // 'sim' | 'mic'
+          this.outputMode = 'on';     // 'mute' | 'on'
 
-          // 循環入力バッファ
-          this.bufSize = 4096;
-          this.bufMask = this.bufSize - 1;
-          this.xBuf = new Float32Array(this.bufSize);
-          this.writeIdx = 0;
+          // エンベロープ検出器状態（リニア振幅）
+          this.env = 1e-5;
+          this.smoothedGainDb = 0.0;
+          this.updateTimeConstants();
 
-          // 各モデルの重みベクトル
-          this.wM2 = new Float32Array(this.taps); // NLMS 64-tap
-          this.wM3 = new Float32Array(this.taps); // Predictive AR 64-tap
-          this.wM4 = new Float32Array(48);        // Hybrid NLMS 48-tap
-          this.wM5 = new Float32Array(48);        // Fast APA 48-tap
+          // テスト音源シミュレーター状態（遠くのささやき → 通常会話 → 近くの大きな声）
+          this.simSampleCounter = 0;
+          this.phase1 = 0;
+          this.phase2 = 0;
+          this.phase3 = 0;
+          this.pinkB0 = 0;
+          this.pinkB1 = 0;
+          this.pinkB2 = 0;
 
-          // M4用 2次IIR共振バンドパス
-          this.bpX1 = 0; this.bpX2 = 0; this.bpY1 = 0; this.bpY2 = 0;
-          this.bpB0 = 0; this.bpB1 = 0; this.bpB2 = 0; this.bpA1 = 0; this.bpA2 = 0;
-          this.updateResonator(120);
-
-          // 入力ローパスフィルタ
-          this.lpfState = 0;
-          this.updateLpfCoeff();
-
-          // 仮想音響空間ノイズ生成用位相・状態
-          this.p1 = 0; this.p2 = 0; this.p3 = 0; this.p4 = 0;
-          this.b0 = 0; this.b1 = 0; this.b2 = 0;
-          this.burstTimer = 0;
-
-          // 仮想二次経路（音響伝達関数：遅延 + 壁反射マルチパス）
-          this.simPathBuf = new Float32Array(512);
-          this.simPathIdx = 0;
-          this.simPathLpf = 0;
-          this.randomizeAcousticPath();
-
-          // 5モデルそれぞれの誤差エネルギーEMA（指数移動平均）とブロック集計
-          this.emaPowerD = 1e-5;
-          this.emaErrPower = new Float64Array([1e-5, 1e-5, 1e-5, 1e-5, 1e-5]);
-          this.emaAlpha = 1.0 - Math.exp(-1.0 / (0.08 * this.fs)); // 約80ms時定数
-
-          this.blockSamples = 0;
-          this.blockPowerD = 0;
-          this.blockPowerActiveE = 0;
+          // メトリクス集計
+          this.lastInDb = -80;
+          this.lastOutDb = -80;
+          this.lastAppliedGainDb = 0;
+          this.maxPeakReductionDb = 0;
+          this.limiterTriggered = false;
+          this.simPhaseIndex = 0;
         }
 
-        randomizeAcousticPath() {
-          this.pathDelay1 = 5 + Math.floor(Math.random() * 18);
-          this.pathGain1 = 0.72 + Math.random() * 0.25;
-          this.pathDelay2 = this.pathDelay1 + 4 + Math.floor(Math.random() * 14);
-          this.pathGain2 = (Math.random() > 0.5 ? 1 : -1) * (0.25 + Math.random() * 0.25);
-          this.pathDelay3 = this.pathDelay2 + 5 + Math.floor(Math.random() * 14);
-          this.pathGain3 = (Math.random() > 0.5 ? 1 : -1) * (0.12 + Math.random() * 0.18);
-          this.pathLpfAlpha = 0.35 + Math.random() * 0.40;
-        }
-
-        resetAllWeights() {
-          this.wM2.fill(0);
-          this.wM3.fill(0);
-          this.wM4.fill(0);
-          this.wM5.fill(0);
-          this.bpX1 = this.bpX2 = this.bpY1 = this.bpY2 = 0;
-          for (let i = 0; i < 5; i++) this.emaErrPower[i] = this.emaPowerD;
-        }
-
-        updateLpfCoeff() {
-          const fc = Math.min(this.fs * 0.45, Math.max(50, this.lpfFreq));
-          const dt = 1.0 / this.fs;
-          const rc = 1.0 / (2.0 * Math.PI * fc);
-          this.lpfAlpha = dt / (rc + dt);
-        }
-
-        updateResonator(freq) {
-          const f0 = Math.min(2000, Math.max(40, freq));
-          const Q = 9.0;
-          const w0 = 2.0 * Math.PI * f0 / this.fs;
-          const alpha = Math.sin(w0) / (2.0 * Q);
-          const a0 = 1.0 + alpha;
-          this.bpB0 = alpha / a0;
-          this.bpB1 = 0;
-          this.bpB2 = -alpha / a0;
-          this.bpA1 = (-2.0 * Math.cos(w0)) / a0;
-          this.bpA2 = (1.0 - alpha) / a0;
+        updateTimeConstants() {
+          const attSec = Math.max(0.0005, this.attackMs / 1000.0);
+          const relSec = Math.max(0.010, this.releaseMs / 1000.0);
+          this.attCoeff = 1.0 - Math.exp(-1.0 / (attSec * this.fs));
+          this.relCoeff = 1.0 - Math.exp(-1.0 / (relSec * this.fs));
+          // ゲイン変化そのもののスムージング（プチプチ音防止）
+          this.gainSmoothCoeff = 1.0 - Math.exp(-1.0 / (0.003 * this.fs));
         }
 
         setParam(key, val) {
-          if (key === 'mu') this.mu = val;
-          else if (key === 'predictMs') {
-            this.predictMs = val;
-            this.predictSamples = Math.max(1, Math.min(2048, Math.round((val / 1000) * this.fs)));
-          }
-          else if (key === 'sourceMode') {
+          if (key === 'softBoostDb') this.softBoostDb = val;
+          else if (key === 'compRatio') this.compRatio = val;
+          else if (key === 'compThreshDb') this.compThreshDb = val;
+          else if (key === 'noiseGateDb') this.noiseGateDb = val;
+          else if (key === 'ceilingDb') this.ceilingDb = val;
+          else if (key === 'attackMs') {
+            this.attackMs = val;
+            this.updateTimeConstants();
+          } else if (key === 'releaseMs') {
+            this.releaseMs = val;
+            this.updateTimeConstants();
+          } else if (key === 'sourceMode') {
             this.sourceMode = val;
-            this.resetAllWeights();
-          }
-          else if (key === 'outputMode') this.outputMode = val;
-          else if (key === 'simScene') this.simScene = val;
-          else if (key === 'micBoost') this.micBoost = val;
-          else if (key === 'lpfFreq') {
-            this.lpfFreq = val;
-            this.updateLpfCoeff();
-          }
-          else if (key === 'peakFreq') {
-            this.peakFreq = val;
-            this.updateResonator(val);
-          }
-          else if (key === 'autoMode') {
-            this.autoMode = !!val;
-          }
-          else if (key === 'manualSelectedId') {
-            this.manualSelectedId = val | 0;
-            if (!this.autoMode && this.modelEnabled[this.manualSelectedId]) {
-              this.triggerSwitch(this.manualSelectedId);
-            }
-          }
-          else if (key === 'modelEnabled') {
-            this.modelEnabled = val;
-            // 現在使用中のモデルがOFFにされたら即座に別の有効モデルへ切り替え
-            if (this.activeModelId >= 0 && !this.modelEnabled[this.activeModelId]) {
-              const fallback = this.pickBestEnabledModel(true);
-              this.triggerSwitch(fallback);
-            }
+            this.env = 1e-5;
+            this.smoothedGainDb = 0;
+          } else if (key === 'outputMode') {
+            this.outputMode = val;
           }
         }
 
-        triggerSwitch(nextId) {
-          if (nextId === this.activeModelId) return;
-          this.prevModelId = this.activeModelId;
-          this.activeModelId = nextId;
-          this.crossfadePos = 0;
-          this.switchHoldCounter = 0;
-        }
+        // 入力レベル(dB)に対する目標ゲイン補正量(dB)を計算するWDRC伝達関数
+        computeTargetGainDb(inDb) {
+          const gate = this.noiseGateDb;
+          const kneepointLow = gate + 8.0; // ノイズゲートから弱音ブーストへの滑らかな移行帯
+          const thresh = this.compThreshDb;
+          const ratio = Math.max(1.0, this.compRatio);
+          const boost = this.softBoostDb;
 
-        pickBestEnabledModel(ignoreHysteresis = false) {
-          let bestId = -1;
-          let minErr = Infinity;
-          for (let i = 0; i < 5; i++) {
-            if (!this.modelEnabled[i]) continue;
-            if (this.emaErrPower[i] < minErr) {
-              minErr = this.emaErrPower[i];
-              bestId = i;
-            }
-          }
-          if (bestId === -1) return -1; // 全モデルOFF
+          let targetOutDb = inDb;
 
-          if (!ignoreHysteresis && this.activeModelId >= 0 && this.modelEnabled[this.activeModelId]) {
-            const curErr = this.emaErrPower[this.activeModelId];
-            // 現在のモデルより少なくとも12%以上誤差が小さい場合のみ切り替え（安定化）
-            if (minErr > curErr * 0.88) {
-              return this.activeModelId;
-            }
-          }
-          return bestId;
-        }
-
-        // シナリオ別ノイズ生成
-        generateSimNoise() {
-          const twoPi = 2.0 * Math.PI;
-          const white = Math.random() * 2.0 - 1.0;
-          this.b0 = 0.99765 * this.b0 + white * 0.0990460;
-          this.b1 = 0.96300 * this.b1 + white * 0.2965164;
-          this.b2 = 0.57000 * this.b2 + white * 1.0526913;
-          const pink = (this.b0 + this.b1 + this.b2 + white * 0.1848) * 0.07;
-
-          if (this.simScene === 'ac_hum') {
-            this.p1 = (this.p1 + (twoPi * 60) / this.fs) % twoPi;
-            this.p2 = (this.p2 + (twoPi * 120) / this.fs) % twoPi;
-            this.p3 = (this.p3 + (twoPi * 180) / this.fs) % twoPi;
-            return (0.28 * Math.sin(this.p1) + 0.34 * Math.sin(this.p2 + 0.5) + 0.12 * Math.sin(this.p3) + pink * 0.6) * 0.45;
-          } else if (this.simScene === 'motor_burst') {
-            this.burstTimer++;
-            const mod = 1.0 + 0.15 * Math.sin(this.burstTimer * 0.0004);
-            this.p1 = (this.p1 + (twoPi * 145 * mod) / this.fs) % twoPi;
-            this.p2 = (this.p2 + (twoPi * 290 * mod) / this.fs) % twoPi;
-            const burst = (this.burstTimer % 16000 < 1200) ? (white * 0.22) : 0;
-            return (0.32 * Math.sin(this.p1) + 0.22 * Math.sin(this.p2) + burst + pink * 0.5) * 0.45;
+          if (inDb <= gate) {
+            // 1. フロアノイズゲート領域：超微小ノイズは増幅せずわずかに減衰
+            const atten = Math.min(12.0, (gate - inDb) * 0.6);
+            targetOutDb = inDb - atten;
+          } else if (inDb < kneepointLow) {
+            // 2. ゲート〜ブースト移行ニー（滑らかに増幅を立ち上げる）
+            const t = (inDb - gate) / (kneepointLow - gate);
+            const smoothT = t * t * (3.0 - 2.0 * t);
+            targetOutDb = inDb + boost * smoothT;
+          } else if (inDb <= thresh) {
+            // 3. 弱音ブースト領域：遠くの声や小さな音を +boost dB 持ち上げる
+            //    thresh に近づくにつれて自然にブースト量を減らし、通常の会話レベルへ繋げる
+            const span = Math.max(6.0, thresh - kneepointLow);
+            const pos = (inDb - kneepointLow) / span; // 0.0 -> 1.0
+            // 曲線的にブーストをフェードアウト（小さな音ほど強く持ち上げる）
+            const effectiveBoost = boost * Math.pow(1.0 - pos, 0.75);
+            targetOutDb = inDb + effectiveBoost;
           } else {
-            // wideband
-            this.p1 = (this.p1 + (twoPi * 95) / this.fs) % twoPi;
-            return (0.16 * Math.sin(this.p1) + pink * 1.6 + white * 0.06) * 0.45;
+            // 4. 強音コンプレッション領域：近くの大きな話し声を 1/ratio に圧縮
+            const overDb = inDb - thresh;
+            targetOutDb = thresh + (overDb / ratio);
           }
+
+          // 5. 耳保護ブリックウォール・リミッター（Ceiling dB を絶対に超えさせない）
+          if (targetOutDb > this.ceilingDb) {
+            targetOutDb = this.ceilingDb;
+          }
+
+          return targetOutDb - inDb;
         }
 
-        // 仮想音響空間の伝達関数通過
-        passVirtualPath(x) {
-          this.simPathBuf[this.simPathIdx] = x;
-          const i1 = (this.simPathIdx - this.pathDelay1) & 511;
-          const i2 = (this.simPathIdx - this.pathDelay2) & 511;
-          const i3 = (this.simPathIdx - this.pathDelay3) & 511;
-          this.simPathIdx = (this.simPathIdx + 1) & 511;
-          const multi =
-            this.simPathBuf[i1] * this.pathGain1 +
-            this.simPathBuf[i2] * this.pathGain2 +
-            this.simPathBuf[i3] * this.pathGain3;
-          this.simPathLpf += this.pathLpfAlpha * (multi - this.simPathLpf);
-          return this.simPathLpf;
+        // 声量変化テスト音源ジェネレーター（約9秒周期で3段階の距離・声量をシミュレート）
+        generateTestVoiceSample() {
+          const twoPi = 2.0 * Math.PI;
+          const cycleSamples = this.fs * 9; // 9秒で1サイクル
+          const pos = this.simSampleCounter % cycleSamples;
+          const phaseIdx = Math.floor(pos / (this.fs * 3)); // 0: 遠くの小声, 1: 普通の会話, 2: 近くの大きな声
+          this.simPhaseIndex = phaseIdx;
+          this.simSampleCounter++;
+
+          // 母音フォルマント風の複合倍音＋子音ノイズ＋自然な発話リズム（音節エンベロープ）
+          const syllableFreq = phaseIdx === 0 ? 3.2 : (phaseIdx === 1 ? 4.0 : 4.8);
+          const syllableMod = Math.max(0.08, Math.pow(0.5 + 0.5 * Math.sin(twoPi * syllableFreq * (this.simSampleCounter / this.fs)), 1.6));
+
+          // ピッチの自然な揺らぎ（イントネーション）
+          const pitchBase = phaseIdx === 2 ? 175 : 145;
+          const f0 = pitchBase + 18 * Math.sin(twoPi * 1.3 * (this.simSampleCounter / this.fs));
+
+          this.phase1 = (this.phase1 + (twoPi * f0) / this.fs) % twoPi;
+          this.phase2 = (this.phase2 + (twoPi * f0 * 2.0) / this.fs) % twoPi;
+          this.phase3 = (this.phase3 + (twoPi * f0 * 3.0) / this.fs) % twoPi;
+
+          const white = Math.random() * 2.0 - 1.0;
+          this.pinkB0 = 0.997 * this.pinkB0 + white * 0.029;
+          this.pinkB1 = 0.985 * this.pinkB1 + white * 0.032;
+          const roomNoise = (this.pinkB0 + this.pinkB1) * 0.02; // うっすらした部屋ノイズ (-62dB付近)
+
+          const voiceCore = (
+            0.55 * Math.sin(this.phase1) +
+            0.30 * Math.sin(this.phase2 + 0.4) +
+            0.15 * Math.sin(this.phase3 + 0.9) +
+            white * 0.08
+          ) * syllableMod;
+
+          // フェーズごとの振幅設定
+          // 0: 遠くのささやき (-44 dB 付近)
+          // 1: 普通の会話 (-28 dB 付近)
+          // 2: 近くの大きな声 (-10 dB 付近)
+          let targetAmp = 0.008;
+          if (phaseIdx === 0) targetAmp = 0.009;
+          else if (phaseIdx === 1) targetAmp = 0.055;
+          else targetAmp = 0.42;
+
+          return voiceCore * targetAmp + roomNoise * 0.03;
         }
 
-        processBlock(inChan, outD, outAnti, outErr, outAudio) {
-          const N = outD.length;
-          const mask = this.bufMask;
-          const xBuf = this.xBuf;
-          const eps = 1e-5;
-          const oneMinusLeak = 1.0 - this.leak;
-          const delta = this.predictSamples;
+        processBlock(inChan, outBefore, outAfter, outAudio) {
+          const N = outBefore.length;
           const isSim = (this.sourceMode === 'sim');
-
-          const yModels = [0, 0, 0, 0, 0];
-          const eModels = [0, 0, 0, 0, 0];
+          let blockPeakIn = 1e-6;
+          let blockPeakOut = 1e-6;
+          let blockGainSum = 0;
+          let blockMaxRed = 0;
+          let blockLimited = false;
 
           for (let n = 0; n < N; n++) {
-            let xRaw, d;
-            if (isSim) {
-              xRaw = this.generateSimNoise();
-              d = this.passVirtualPath(xRaw);
+            const x = isSim ? this.generateTestVoiceSample() : (inChan ? inChan[n] : 0);
+            const absX = Math.abs(x);
+
+            // 高速エンベロープ追従（ピーク検出 + アタック/リリース）
+            if (absX > this.env) {
+              this.env += this.attCoeff * (absX - this.env);
             } else {
-              const micIn = inChan ? inChan[n] : 0;
-              xRaw = Math.tanh(micIn * this.micBoost);
-              d = xRaw;
+              this.env += this.relCoeff * (absX - this.env);
             }
 
-            // 低周波ローパスフィルタ
-            this.lpfState += this.lpfAlpha * (xRaw - this.lpfState);
-            const xF = this.lpfFreq >= 3950 ? xRaw : this.lpfState;
+            const safeEnv = Math.max(1e-5, this.env);
+            const inDb = 20.0 * Math.log10(safeEnv);
 
-            xBuf[this.writeIdx] = xF;
-            const cur = this.writeIdx;
-            this.writeIdx = (this.writeIdx + 1) & mask;
+            // WDRC 目標ゲイン計算＆スムージング
+            const rawTargetGainDb = this.computeTargetGainDb(inDb);
+            this.smoothedGainDb += this.gainSmoothCoeff * (rawTargetGainDb - this.smoothedGainDb);
 
-            // ---------------------------------------------------------------
-            // [M1] Simple Phase Invert（単純位相反転）
-            // ---------------------------------------------------------------
-            const y1 = xF;
-            const e1 = d - y1;
-            yModels[0] = y1;
-            eModels[0] = e1;
+            // dB -> リニアゲイン変換
+            const linearGain = Math.pow(10.0, this.smoothedGainDb / 20.0);
+            let y = x * linearGain;
 
-            // ---------------------------------------------------------------
-            // [M2] Adaptive NLMS 64-Tap（適応FIRフィルタ）
-            // ---------------------------------------------------------------
-            const refOffset2 = isSim ? 0 : 2;
-            let y2Learn = 0, norm2 = eps;
-            for (let k = 0; k < 64; k++) {
-              const xk = xBuf[(cur - refOffset2 - k) & mask];
-              y2Learn += this.wM2[k] * xk;
-              norm2 += xk * xk;
-            }
-            const e2Learn = d - y2Learn;
-            const step2 = (this.mu * e2Learn) / norm2;
-            for (let k = 0; k < 64; k++) {
-              const xk = xBuf[(cur - refOffset2 - k) & mask];
-              let wk = this.wM2[k] * oneMinusLeak + step2 * xk;
-              if (wk > 3.5) wk = 3.5; else if (wk < -3.5) wk = -3.5;
-              this.wM2[k] = wk;
-            }
-            let y2Out = y2Learn;
-            if (!isSim) {
-              y2Out = 0;
-              for (let k = 0; k < 64; k++) y2Out += this.wM2[k] * xBuf[(cur - k) & mask];
-            }
-            yModels[1] = y2Out;
-            eModels[1] = e2Learn;
-
-            // ---------------------------------------------------------------
-            // [M3] Predictive AR（線形予測・遅延補償）
-            // ---------------------------------------------------------------
-            let y3Learn = 0, norm3 = eps;
-            for (let k = 0; k < 64; k++) {
-              const xp = xBuf[(cur - delta - k) & mask];
-              y3Learn += this.wM3[k] * xp;
-              norm3 += xp * xp;
-            }
-            const e3Learn = d - y3Learn;
-            const step3 = (this.mu * 1.15 * e3Learn) / norm3;
-            for (let k = 0; k < 64; k++) {
-              const xp = xBuf[(cur - delta - k) & mask];
-              let wk = this.wM3[k] * oneMinusLeak + step3 * xp;
-              if (wk > 3.5) wk = 3.5; else if (wk < -3.5) wk = -3.5;
-              this.wM3[k] = wk;
-            }
-            let y3Pred = 0;
-            for (let k = 0; k < 64; k++) y3Pred += this.wM3[k] * xBuf[(cur - k) & mask];
-            yModels[2] = isSim ? y3Learn : y3Pred;
-            eModels[2] = e3Learn;
-
-            // ---------------------------------------------------------------
-            // [M4] Hybrid Notch + NLMS（周波数追跡複合型）
-            // ---------------------------------------------------------------
-            const bpOut =
-              this.bpB0 * xF + this.bpB1 * this.bpX1 + this.bpB2 * this.bpX2
-              - this.bpA1 * this.bpY1 - this.bpA2 * this.bpY2;
-            this.bpX2 = this.bpX1; this.bpX1 = xF;
-            this.bpY2 = this.bpY1; this.bpY1 = bpOut;
-
-            const refOffset4 = isSim ? 0 : Math.max(1, delta >> 1);
-            let y4Fir = 0, norm4 = eps;
-            for (let k = 0; k < 48; k++) {
-              const xk = xBuf[(cur - refOffset4 - k) & mask];
-              y4Fir += this.wM4[k] * xk;
-              norm4 += xk * xk;
-            }
-            const y4TotalLearn = y4Fir + bpOut * 0.42;
-            const e4Learn = d - y4TotalLearn;
-            const step4 = (this.mu * e4Learn) / norm4;
-            for (let k = 0; k < 48; k++) {
-              const xk = xBuf[(cur - refOffset4 - k) & mask];
-              let wk = this.wM4[k] * oneMinusLeak + step4 * xk;
-              if (wk > 3.5) wk = 3.5; else if (wk < -3.5) wk = -3.5;
-              this.wM4[k] = wk;
-            }
-            let y4Out = y4TotalLearn;
-            if (!isSim) {
-              let firFuture = 0;
-              for (let k = 0; k < 48; k++) firFuture += this.wM4[k] * xBuf[(cur - k) & mask];
-              y4Out = firFuture + bpOut * 0.42;
-            }
-            yModels[3] = y4Out;
-            eModels[3] = e4Learn;
-
-            // ---------------------------------------------------------------
-            // [M5] Fast APA（2段アフィン射影適応フィルタ：急変高速追従）
-            // ---------------------------------------------------------------
-            const refOffset5 = isSim ? 0 : Math.max(1, delta >> 1);
-            let y5Cur = 0, y5Prev = 0, norm5A = eps, norm5B = eps, dotAB = 0;
-            for (let k = 0; k < 48; k++) {
-              const xa = xBuf[(cur - refOffset5 - k) & mask];
-              const xb = xBuf[(cur - refOffset5 - 1 - k) & mask];
-              const wk = this.wM5[k];
-              y5Cur += wk * xa;
-              y5Prev += wk * xb;
-              norm5A += xa * xa;
-              norm5B += xb * xb;
-              dotAB += xa * xb;
-            }
-            const e5A = d - y5Cur;
-            const e5B = (xBuf[(cur - 1) & mask]) - y5Prev;
-            // 2x2グラム行列の正則化逆行列による射影更新
-            const det = norm5A * norm5B - dotAB * dotAB + 1e-4;
-            const muApa = Math.min(0.65, this.mu * 1.8);
-            const gA = muApa * (norm5B * e5A - dotAB * e5B) / det;
-            const gB = muApa * (-dotAB * e5A + norm5A * e5B) / det;
-            for (let k = 0; k < 48; k++) {
-              const xa = xBuf[(cur - refOffset5 - k) & mask];
-              const xb = xBuf[(cur - refOffset5 - 1 - k) & mask];
-              let wk = this.wM5[k] * oneMinusLeak + gA * xa + gB * xb;
-              if (wk > 3.5) wk = 3.5; else if (wk < -3.5) wk = -3.5;
-              this.wM5[k] = wk;
-            }
-            let y5Out = y5Cur;
-            if (!isSim) {
-              y5Out = 0;
-              for (let k = 0; k < 48; k++) y5Out += this.wM5[k] * xBuf[(cur - k) & mask];
-            }
-            yModels[4] = y5Out;
-            eModels[4] = e5A;
-
-            // ---------------------------------------------------------------
-            // 5モデルすべての打ち消し誤差エネルギー(EMA)を同時更新
-            // ---------------------------------------------------------------
-            const a = this.emaAlpha;
-            this.emaPowerD += a * (d * d - this.emaPowerD);
-            for (let m = 0; m < 5; m++) {
-              const em = Number.isFinite(eModels[m]) ? eModels[m] : d;
-              this.emaErrPower[m] += a * (em * em - this.emaErrPower[m]);
+            // 最終ハード・ブリックウォール保護（サンプル単位の突発スパイク防止）
+            const ceilingLin = Math.pow(10.0, this.ceilingDb / 20.0);
+            if (Math.abs(y) > ceilingLin) {
+              y = Math.sign(y) * ceilingLin;
+              blockLimited = true;
             }
 
-            // AUTOモード時の最適モデル判定（ヒステリシス付き）
-            this.switchHoldCounter++;
-            if (this.autoMode && this.switchHoldCounter >= this.minHoldSamples) {
-              this.switchHoldCounter = 0;
-              const best = this.pickBestEnabledModel(false);
-              if (best !== this.activeModelId) {
-                this.triggerSwitch(best);
-              }
-            } else if (!this.autoMode) {
-              const target = this.modelEnabled[this.manualSelectedId] ? this.manualSelectedId : -1;
-              if (target !== this.activeModelId) {
-                this.triggerSwitch(target);
-              }
+            outBefore[n] = x;
+            outAfter[n] = y;
+            outAudio[n] = (this.outputMode === 'mute') ? 0 : y;
+
+            if (absX > blockPeakIn) blockPeakIn = absX;
+            const absY = Math.abs(y);
+            if (absY > blockPeakOut) blockPeakOut = absY;
+            blockGainSum += this.smoothedGainDb;
+            if (this.smoothedGainDb < -blockMaxRed) {
+              blockMaxRed = -this.smoothedGainDb;
             }
-
-            // スムーズクロスフェードによる出力合成（クリックノイズ完全防止）
-            const curY = (this.activeModelId >= 0) ? yModels[this.activeModelId] : 0;
-            const curE = (this.activeModelId >= 0) ? eModels[this.activeModelId] : d;
-            let finalY = curY;
-            let finalE = curE;
-
-            if (this.crossfadePos < this.crossfadeSamples) {
-              const alphaFade = this.crossfadePos / this.crossfadeSamples;
-              const prevY = (this.prevModelId >= 0) ? yModels[this.prevModelId] : 0;
-              const prevE = (this.prevModelId >= 0) ? eModels[this.prevModelId] : d;
-              finalY = prevY * (1.0 - alphaFade) + curY * alphaFade;
-              finalE = prevE * (1.0 - alphaFade) + curE * alphaFade;
-              this.crossfadePos++;
-            }
-
-            const antiSignal = Math.tanh(-finalY);
-            const errSignal = Math.tanh(finalE);
-
-            outD[n] = d;
-            outAnti[n] = antiSignal;
-            outErr[n] = errSignal;
-
-            if (this.outputMode === 'mute' || this.activeModelId < 0) {
-              outAudio[n] = 0;
-            } else if (this.outputMode === 'normal') {
-              outAudio[n] = Math.tanh(d);
-            } else {
-              outAudio[n] = isSim ? errSignal : antiSignal;
-            }
-
-            this.blockPowerD += d * d;
-            this.blockPowerActiveE += finalE * finalE;
           }
 
-          this.blockSamples += N;
+          this.lastInDb = 20.0 * Math.log10(Math.max(1e-5, this.env));
+          this.lastOutDb = 20.0 * Math.log10(Math.max(1e-5, blockPeakOut));
+          this.lastAppliedGainDb = blockGainSum / N;
+          this.maxPeakReductionDb = blockMaxRed;
+          this.limiterTriggered = blockLimited;
         }
 
-        consumeMetrics() {
-          const pD = Math.max(1e-9, this.emaPowerD);
-          const modelNrDbs = [];
-          for (let m = 0; m < 5; m++) {
-            const pE = Math.max(1e-10, this.emaErrPower[m]);
-            const db = Math.max(-15, Math.min(45, 10 * Math.log10(pD / pE)));
-            modelNrDbs.push(db);
-          }
-
-          const activeNrDb = (this.activeModelId >= 0) ? modelNrDbs[this.activeModelId] : 0;
-          const inputDb = this.emaPowerD > 1e-9 ? 10 * Math.log10(this.emaPowerD) : -100;
-
-          this.blockSamples = 0;
-          this.blockPowerD = 0;
-          this.blockPowerActiveE = 0;
-
+        getMetrics() {
           return {
-            activeModelId: this.activeModelId,
-            activeNrDb,
-            modelNrDbs,
-            inputDb,
-            weights: Array.from(this.wM2)
+            inDb: this.lastInDb,
+            outDb: this.lastOutDb,
+            gainDb: this.lastAppliedGainDb,
+            peakReductionDb: this.maxPeakReductionDb,
+            limited: this.limiterTriggered,
+            simPhaseIndex: this.simPhaseIndex
           };
         }
       }
     `;
 
     // =========================================================================
-    // 3. アプリケーション状態 & DOM参照
+    // 2. アプリケーション状態 & DOM参照
     // =========================================================================
     let audioCtx = null;
     let isRunning = false;
@@ -963,240 +745,162 @@
     let fallbackDspCore = null;
     let useWorklet = false;
 
-    let analyserD = null;
-    let analyserAnti = null;
-    let analyserErr = null;
+    // Web Audio EQ & 分析ノード
+    let hpfNode = null;
+    let clarityEqNode = null;
+    let lpfNode = null;
     let masterGainNode = null;
+    let analyserBefore = null;
+    let analyserAfter = null;
     let animId = null;
+
+    const PRESETS = {
+      balanced: {
+        name: 'バランス集音（標準）',
+        softBoostDb: 16.0,
+        compRatio: 6.0,
+        compThreshDb: -28,
+        noiseGateDb: -58,
+        ceilingDb: -6.0,
+        hpfFreq: 140,
+        voiceClarityDb: 4.5,
+        lpfFreq: 6500,
+        attackMs: 5,
+        releaseMs: 140
+      },
+      whisper: {
+        name: '遠くの声・ささやき強調',
+        softBoostDb: 22.5,
+        compRatio: 5.0,
+        compThreshDb: -32,
+        noiseGateDb: -64,
+        ceilingDb: -6.0,
+        hpfFreq: 180,
+        voiceClarityDb: 8.5,
+        lpfFreq: 7500,
+        attackMs: 4,
+        releaseMs: 180
+      },
+      cafe: {
+        name: '騒がしい場所（カフェ・街中）',
+        softBoostDb: 11.0,
+        compRatio: 9.5,
+        compThreshDb: -30,
+        noiseGateDb: -50,
+        ceilingDb: -7.5,
+        hpfFreq: 260,
+        voiceClarityDb: 6.0,
+        lpfFreq: 5200,
+        attackMs: 2,
+        releaseMs: 100
+      },
+      lecture: {
+        name: '講義・テレビ視聴モード',
+        softBoostDb: 19.0,
+        compRatio: 10.0,
+        compThreshDb: -26,
+        noiseGateDb: -60,
+        ceilingDb: -5.0,
+        hpfFreq: 150,
+        voiceClarityDb: 6.5,
+        lpfFreq: 7000,
+        attackMs: 3,
+        releaseMs: 160
+      }
+    };
 
     const state = {
       sourceMode: 'sim',
-      outputMode: 'anc',
-      simScene: 'ac_hum',
+      outputMode: 'on',
       selectedMicId: '',
       selectedOutId: '',
-      autoMode: true,
-      manualSelectedId: 1,
-      activeModelId: 1,
-      modelEnabled: [true, true, true, true, true],
-      modelNrDbs: [0, 0, 0, 0, 0],
-      micBoost: 8.0,
-      autoZoom: true,
-      manualZoom: 10,
-      smoothZoom: 1.0,
-      outGain: 0.35,
-      mu: 0.18,
-      predictMs: 4.0,
-      lpfFreq: 1400,
-      monitorTab: 'weights',
-      latestWeights: new Array(64).fill(0),
-      nrHistory: new Array(120).fill(0),
-      lastPeakFreq: 120,
-      lastPeakUpdate: 0
+      masterVol: 0.65,
+      softBoostDb: 16.0,
+      compRatio: 6.0,
+      compThreshDb: -28,
+      noiseGateDb: -58,
+      ceilingDb: -6.0,
+      hpfFreq: 140,
+      voiceClarityDb: 4.5,
+      lpfFreq: 6500,
+      attackMs: 5,
+      releaseMs: 140,
+      liveMetrics: {
+        inDb: -80,
+        outDb: -80,
+        gainDb: 0,
+        peakReductionDb: 0,
+        limited: false,
+        simPhaseIndex: 0
+      },
+      smoothWaveZoom: 2.0
     };
 
     const el = {
       startBtn: document.getElementById('startBtn'),
       stopBtn: document.getElementById('stopBtn'),
-      resetWeightsBtn: document.getElementById('resetWeightsBtn'),
       refreshDevicesBtn: document.getElementById('refreshDevicesBtn'),
       micDeviceSelect: document.getElementById('micDeviceSelect'),
       outDeviceSelect: document.getElementById('outDeviceSelect'),
       deviceCountBadge: document.getElementById('deviceCountBadge'),
       sinkSupportBadge: document.getElementById('sinkSupportBadge'),
-
-      autoModeToggle: document.getElementById('autoModeToggle'),
-      autoSubText: document.getElementById('autoSubText'),
-      modelsListContainer: document.getElementById('modelsListContainer'),
-      shockPathBtn: document.getElementById('shockPathBtn'),
+      simInfoBox: document.getElementById('simInfoBox'),
+      simPhaseBadge: document.getElementById('simPhaseBadge'),
 
       statusDot: document.getElementById('statusDot'),
       statusPing: document.getElementById('statusPing'),
       engineBadge: document.getElementById('engineBadge'),
       messageBox: document.getElementById('messageBox'),
       waveOverlay: document.getElementById('waveOverlay'),
+      activePresetLabel: document.getElementById('activePresetLabel'),
 
-      metricNR: document.getElementById('metricNR'),
-      metricNRSub: document.getElementById('metricNRSub'),
-      metricActiveModel: document.getElementById('metricActiveModel'),
-      metricModeTag: document.getElementById('metricModeTag'),
-      metricPeakFreq: document.getElementById('metricPeakFreq'),
-      metricLatency: document.getElementById('metricLatency'),
-      metricMAC: document.getElementById('metricMAC'),
-      metricInputDb: document.getElementById('metricInputDb'),
+      metricInDb: document.getElementById('metricInDb'),
+      metricInDesc: document.getElementById('metricInDesc'),
+      inputZoneBadge: document.getElementById('inputZoneBadge'),
+      metricGainDb: document.getElementById('metricGainDb'),
+      gainReduceBar: document.getElementById('gainReduceBar'),
+      gainBoostBar: document.getElementById('gainBoostBar'),
+      metricOutDb: document.getElementById('metricOutDb'),
+      limiterActiveBadge: document.getElementById('limiterActiveBadge'),
+      metricActionState: document.getElementById('metricActionState'),
+      metricActionSub: document.getElementById('metricActionSub'),
+      peakReductionLabel: document.getElementById('peakReductionLabel'),
 
-      autoZoomToggle: document.getElementById('autoZoomToggle'),
-      currentZoomLabel: document.getElementById('currentZoomLabel'),
-      micBoostSlider: document.getElementById('micBoostSlider'),
-      micBoostVal: document.getElementById('micBoostVal'),
-      waveZoomSlider: document.getElementById('waveZoomSlider'),
-      waveZoomVal: document.getElementById('waveZoomVal'),
-      outGainSlider: document.getElementById('outGainSlider'),
-      outGainVal: document.getElementById('outGainVal'),
-      muSlider: document.getElementById('muSlider'),
-      muVal: document.getElementById('muVal'),
-      predictSlider: document.getElementById('predictSlider'),
-      predictVal: document.getElementById('predictVal'),
+      masterVolSlider: document.getElementById('masterVolSlider'),
+      masterVolVal: document.getElementById('masterVolVal'),
+      softBoostSlider: document.getElementById('softBoostSlider'),
+      softBoostVal: document.getElementById('softBoostVal'),
+      compRatioSlider: document.getElementById('compRatioSlider'),
+      compRatioVal: document.getElementById('compRatioVal'),
+      compThreshSlider: document.getElementById('compThreshSlider'),
+      compThreshVal: document.getElementById('compThreshVal'),
+      noiseGateSlider: document.getElementById('noiseGateSlider'),
+      noiseGateVal: document.getElementById('noiseGateVal'),
+      ceilingSlider: document.getElementById('ceilingSlider'),
+      ceilingVal: document.getElementById('ceilingVal'),
+
+      hpfSlider: document.getElementById('hpfSlider'),
+      hpfVal: document.getElementById('hpfVal'),
+      voiceClaritySlider: document.getElementById('voiceClaritySlider'),
+      voiceClarityVal: document.getElementById('voiceClarityVal'),
       lpfSlider: document.getElementById('lpfSlider'),
       lpfVal: document.getElementById('lpfVal'),
+      attackSlider: document.getElementById('attackSlider'),
+      attackVal: document.getElementById('attackVal'),
+      releaseSlider: document.getElementById('releaseSlider'),
+      releaseVal: document.getElementById('releaseVal'),
 
-      tabWeights: document.getElementById('tabWeights'),
-      tabConvergence: document.getElementById('tabConvergence'),
-
+      curveCanvas: document.getElementById('curveCanvas'),
+      curveContainer: document.getElementById('curveContainer'),
       waveCanvas: document.getElementById('waveCanvas'),
-      waveContainer: document.getElementById('waveContainer'),
-      fftCanvas: document.getElementById('fftCanvas'),
-      fftContainer: document.getElementById('fftContainer'),
-      dspMonitorCanvas: document.getElementById('dspMonitorCanvas'),
-      dspMonitorContainer: document.getElementById('dspMonitorContainer')
+      waveContainer: document.getElementById('waveContainer')
     };
 
+    const curveCtx = el.curveCanvas.getContext('2d');
     const waveCtx = el.waveCanvas.getContext('2d');
-    const fftCtx = el.fftCanvas.getContext('2d');
-    const monCtx = el.dspMonitorCanvas.getContext('2d');
 
     // =========================================================================
-    // 4. 5モデル比較UIカードの生成＆動的更新
-    // =========================================================================
-    function renderModelCards() {
-      el.modelsListContainer.innerHTML = '';
-      MODEL_DEFS.forEach((m) => {
-        const enabled = state.modelEnabled[m.id];
-        const isActive = (state.activeModelId === m.id) && enabled;
-        const nr = state.modelNrDbs[m.id] || 0;
-        const barPct = Math.max(0, Math.min(100, ((nr + 5) / 35) * 100));
-
-        const card = document.createElement('div');
-        card.id = `model-card-${m.id}`;
-        card.className = [
-          'relative rounded-xl p-3 border transition-all flex flex-col justify-between gap-2 cursor-pointer select-none',
-          !enabled ? 'bg-slate-950/50 border-slate-800/60 opacity-55' :
-          isActive ? 'bg-emerald-950/35 border-emerald-400 shadow-[0_0_15px_rgba(52,211,153,0.18)]' :
-          'bg-slate-950 border-slate-800 hover:border-slate-700'
-        ].join(' ');
-
-        // カード本体クリックで手動選択（AUTO OFF時は即採用、AUTO ON時は手動モードへ切替して選択）
-        card.addEventListener('click', (e) => {
-          if (e.target.closest('.model-toggle-wrap')) return;
-          if (!state.modelEnabled[m.id]) {
-            state.modelEnabled[m.id] = true;
-            sendDspParam('modelEnabled', [...state.modelEnabled]);
-          }
-          if (state.autoMode) {
-            state.autoMode = false;
-            el.autoModeToggle.checked = false;
-            updateAutoUiState();
-            sendDspParam('autoMode', false);
-          }
-          state.manualSelectedId = m.id;
-          state.activeModelId = m.id;
-          sendDspParam('manualSelectedId', m.id);
-          renderModelCards();
-        });
-
-        card.innerHTML = `
-          <div class="flex items-start justify-between gap-1.5">
-            <div>
-              <div class="flex items-center gap-1.5">
-                <span class="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded ${isActive ? 'bg-emerald-500 text-slate-950' : 'bg-slate-800 text-slate-300'}">${m.code}</span>
-                <span id="model-active-badge-${m.id}" class="${isActive ? 'inline-block' : 'hidden'} text-[10px] font-mono font-bold text-emerald-300 animate-pulse">● ACTIVE</span>
-              </div>
-              <div class="text-xs font-bold text-white mt-1">${m.name}</div>
-              <div class="text-[10px] text-slate-400">${m.jaName}</div>
-            </div>
-
-            <!-- 個別 ON/OFF スイッチ -->
-            <div class="model-toggle-wrap flex flex-col items-end" title="このモデルを使用候補に含める/除外する">
-              <label class="relative inline-flex items-center cursor-pointer">
-                <input type="checkbox" data-model-toggle="${m.id}" ${enabled ? 'checked' : ''} class="sr-only peer">
-                <div class="w-8 h-4 bg-slate-700 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-cyan-500"></div>
-              </label>
-              <span class="text-[9px] font-mono mt-0.5 ${enabled ? 'text-cyan-400' : 'text-slate-500'}">${enabled ? 'ON' : 'OFF'}</span>
-            </div>
-          </div>
-
-          <p class="text-[10px] text-slate-400 leading-relaxed line-clamp-2">${m.desc}</p>
-
-          <div class="space-y-1 pt-1 border-t border-slate-800/80">
-            <div class="flex items-baseline justify-between font-mono">
-              <span class="text-[10px] text-slate-400">仮想打消効果</span>
-              <span id="model-nr-val-${m.id}" class="text-xs font-bold ${nr > 6 ? 'text-emerald-400' : 'text-slate-300'}">
-                ${nr >= 0 ? '-' : '+'}${Math.abs(nr).toFixed(1)} dB
-              </span>
-            </div>
-            <div class="w-full h-1.5 bg-slate-900 rounded-full overflow-hidden border border-slate-800">
-              <div id="model-nr-bar-${m.id}" class="h-full transition-all duration-150 ${isActive ? 'bg-emerald-400' : 'bg-cyan-500/70'}" style="width: ${barPct}%"></div>
-            </div>
-          </div>
-        `;
-
-        // 個別ON/OFFトグルのイベント
-        const checkbox = card.querySelector(`input[data-model-toggle="${m.id}"]`);
-        checkbox.addEventListener('change', (e) => {
-          state.modelEnabled[m.id] = e.target.checked;
-          sendDspParam('modelEnabled', [...state.modelEnabled]);
-
-          const enabledCount = state.modelEnabled.filter(Boolean).length;
-          if (enabledCount === 0) {
-            showMessage('すべてのモデルがOFFになったため、出力バイパス（無音）状態です。いずれかのモデルをONにしてください。', 'warn');
-          } else {
-            hideMessage();
-          }
-          renderModelCards();
-        });
-
-        el.modelsListContainer.appendChild(card);
-      });
-    }
-
-    function updateModelCardsLive() {
-      for (let i = 0; i < 5; i++) {
-        const enabled = state.modelEnabled[i];
-        const isActive = (state.activeModelId === i) && enabled;
-        const nr = state.modelNrDbs[i] || 0;
-        const barPct = Math.max(0, Math.min(100, ((nr + 5) / 35) * 100));
-
-        const card = document.getElementById(`model-card-${i}`);
-        const badge = document.getElementById(`model-active-badge-${i}`);
-        const valEl = document.getElementById(`model-nr-val-${i}`);
-        const barEl = document.getElementById(`model-nr-bar-${i}`);
-        if (!card) continue;
-
-        card.className = [
-          'relative rounded-xl p-3 border transition-all flex flex-col justify-between gap-2 cursor-pointer select-none',
-          !enabled ? 'bg-slate-950/50 border-slate-800/60 opacity-55' :
-          isActive ? 'bg-emerald-950/35 border-emerald-400 shadow-[0_0_15px_rgba(52,211,153,0.18)]' :
-          'bg-slate-950 border-slate-800 hover:border-slate-700'
-        ].join(' ');
-
-        if (badge) badge.className = `${isActive ? 'inline-block' : 'hidden'} text-[10px] font-mono font-bold text-emerald-300 animate-pulse`;
-        if (valEl) {
-          valEl.textContent = `${nr >= 0 ? '-' : '+'}${Math.abs(nr).toFixed(1)} dB`;
-          valEl.className = `text-xs font-bold ${!enabled ? 'text-slate-500' : (nr > 8 ? 'text-emerald-400' : (nr > 2 ? 'text-cyan-300' : 'text-slate-300'))}`;
-        }
-        if (barEl) {
-          barEl.style.width = `${enabled ? barPct : 0}%`;
-          barEl.className = `h-full transition-all duration-150 ${isActive ? 'bg-emerald-400' : 'bg-cyan-500/70'}`;
-        }
-      }
-    }
-
-    function updateAutoUiState() {
-      if (state.autoMode) {
-        el.autoSubText.textContent = '有効モデルから最良を自動選択中';
-        el.autoSubText.className = 'text-[10px] text-emerald-400 font-mono';
-        el.metricModeTag.textContent = 'AUTO';
-        el.metricModeTag.className = 'text-[10px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 shrink-0';
-      } else {
-        el.autoSubText.textContent = '手動固定モード（カードクリックで変更）';
-        el.autoSubText.className = 'text-[10px] text-amber-400 font-mono';
-        el.metricModeTag.textContent = 'MANUAL';
-        el.metricModeTag.className = 'text-[10px] font-mono px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 shrink-0';
-      }
-    }
-
-    // =========================================================================
-    // 5. イヤホンマイク＆オーディオデバイス列挙・ホットプラグ対応
+    // 3. イヤホンマイク＆オーディオデバイス列挙・ホットプラグ対応
     // =========================================================================
     function formatMicDeviceLabel(device, index) {
       const raw = device.label || `マイク入力 ${index + 1}`;
@@ -1215,12 +919,11 @@
 
     async function enumerateAudioDevices(requestPermissionIfNeeded = false) {
       if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) {
-        showMessage('このブラウザはデバイス一覧の取得に対応していません。', 'error');
+        showMessage('このブラウザはオーディオデバイス一覧の取得に対応していません。', 'error');
         return;
       }
 
       try {
-        // ラベルが空の場合は一時的にマイク権限を取得してデバイス名（イヤホン名など）を解放
         let tempDevices = await navigator.mediaDevices.enumerateDevices();
         const hasLabels = tempDevices.some(d => d.kind === 'audioinput' && d.label);
 
@@ -1233,7 +936,6 @@
         const inputs = tempDevices.filter(d => d.kind === 'audioinput');
         const outputs = tempDevices.filter(d => d.kind === 'audiooutput');
 
-        // 入力マイクリスト更新
         const prevMic = state.selectedMicId;
         el.micDeviceSelect.innerHTML = '';
         if (inputs.length === 0) {
@@ -1246,7 +948,6 @@
             el.micDeviceSelect.appendChild(opt);
           });
 
-          // 前回選択デバイスがあれば維持、なければイヤホン系を優先自動選択
           if (inputs.some(d => d.deviceId === prevMic)) {
             el.micDeviceSelect.value = prevMic;
           } else {
@@ -1257,13 +958,12 @@
         }
         el.deviceCountBadge.textContent = `入力 ${inputs.length}件検出`;
 
-        // 出力デバイス選択（setSinkId対応チェック）
         const supportsSinkId = (typeof AudioContext !== 'undefined' && 'setSinkId' in AudioContext.prototype) ||
                                ('setSinkId' in HTMLMediaElement.prototype);
 
         if (supportsSinkId && outputs.length > 0) {
           el.outDeviceSelect.disabled = false;
-          el.outDeviceSelect.className = 'w-full bg-slate-900 border border-slate-700 text-slate-100 text-xs rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-cyan-500';
+          el.outDeviceSelect.className = 'w-full bg-slate-900 border border-slate-700 text-slate-100 text-xs rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-emerald-500';
           el.sinkSupportBadge.textContent = '出力先切替対応';
           el.sinkSupportBadge.className = 'text-[10px] font-mono text-emerald-400';
 
@@ -1289,7 +989,6 @@
       }
     }
 
-    // イヤホン抜き差し（devicechange）リアルタイム検知
     if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) {
       navigator.mediaDevices.addEventListener('devicechange', async () => {
         await enumerateAudioDevices(false);
@@ -1317,14 +1016,12 @@
         try {
           await audioCtx.setSinkId(state.selectedOutId);
           showMessage('音声出力先デバイスを切り替えました。', 'info');
-        } catch (err) {
-          console.warn('setSinkId failed:', err);
-        }
+        } catch (err) {}
       }
     });
 
     // =========================================================================
-    // 6. ユーティリティ & キャンバス描画セットアップ
+    // 4. 通知・キャンバスセットアップ・I/Oカーブ描画
     // =========================================================================
     function showMessage(text, type = 'info') {
       el.messageBox.classList.remove(
@@ -1352,35 +1049,202 @@
     }
 
     function resizeAllCanvases() {
+      setupCanvas(el.curveCanvas, el.curveContainer, curveCtx);
       setupCanvas(el.waveCanvas, el.waveContainer, waveCtx);
-      setupCanvas(el.fftCanvas, el.fftContainer, fftCtx);
-      setupCanvas(el.dspMonitorCanvas, el.dspMonitorContainer, monCtx);
-      if (!isRunning) drawIdleScreens();
+      drawIoCurve();
+      if (!isRunning) drawIdleWave();
     }
 
-    function drawIdleScreens() {
-      const wRect = el.waveContainer.getBoundingClientRect();
-      waveCtx.clearRect(0, 0, wRect.width, wRect.height);
+    function drawIdleWave() {
+      const rect = el.waveContainer.getBoundingClientRect();
+      waveCtx.clearRect(0, 0, rect.width, rect.height);
       waveCtx.strokeStyle = '#1e293b';
       waveCtx.beginPath();
-      waveCtx.moveTo(0, wRect.height / 2);
-      waveCtx.lineTo(wRect.width, wRect.height / 2);
+      waveCtx.moveTo(0, rect.height / 2);
+      waveCtx.lineTo(rect.width, rect.height / 2);
       waveCtx.stroke();
+    }
 
-      const fRect = el.fftContainer.getBoundingClientRect();
-      fftCtx.clearRect(0, 0, fRect.width, fRect.height);
+    // JS側でも現在のスライダー値からI/Oカーブを計算して描画
+    function evalTransferCurveDb(inDb) {
+      const gate = state.noiseGateDb;
+      const kneepointLow = gate + 8.0;
+      const thresh = state.compThreshDb;
+      const ratio = Math.max(1.0, state.compRatio);
+      const boost = state.softBoostDb;
 
-      const mRect = el.dspMonitorContainer.getBoundingClientRect();
-      monCtx.clearRect(0, 0, mRect.width, mRect.height);
+      let targetOutDb = inDb;
+      if (inDb <= gate) {
+        const atten = Math.min(12.0, (gate - inDb) * 0.6);
+        targetOutDb = inDb - atten;
+      } else if (inDb < kneepointLow) {
+        const t = (inDb - gate) / (kneepointLow - gate);
+        const smoothT = t * t * (3.0 - 2.0 * t);
+        targetOutDb = inDb + boost * smoothT;
+      } else if (inDb <= thresh) {
+        const span = Math.max(6.0, thresh - kneepointLow);
+        const pos = (inDb - kneepointLow) / span;
+        const effectiveBoost = boost * Math.pow(1.0 - pos, 0.75);
+        targetOutDb = inDb + effectiveBoost;
+      } else {
+        const overDb = inDb - thresh;
+        targetOutDb = thresh + (overDb / ratio);
+      }
+
+      if (targetOutDb > state.ceilingDb) {
+        targetOutDb = state.ceilingDb;
+      }
+      return targetOutDb;
+    }
+
+    function drawIoCurve() {
+      const rect = el.curveContainer.getBoundingClientRect();
+      const w = rect.width;
+      const h = rect.height;
+      curveCtx.clearRect(0, 0, w, h);
+
+      const padL = 34;
+      const padR = 14;
+      const padT = 14;
+      const padB = 26;
+      const plotW = Math.max(10, w - padL - padR);
+      const plotH = Math.max(10, h - padT - padB);
+
+      const minDb = -75;
+      const maxDb = 0;
+
+      const dbToX = (db) => padL + ((db - minDb) / (maxDb - minDb)) * plotW;
+      const dbToY = (db) => padT + plotH - ((db - minDb) / (maxDb - minDb)) * plotH;
+
+      // 背景ゾーン色分け（ノイズゲート / 弱音ブースト / 強音抑制）
+      const xGate = dbToX(state.noiseGateDb);
+      const xThresh = dbToX(state.compThreshDb);
+
+      curveCtx.fillStyle = 'rgba(100, 116, 139, 0.08)';
+      curveCtx.fillRect(padL, padT, Math.max(0, xGate - padL), plotH);
+
+      curveCtx.fillStyle = 'rgba(16, 185, 129, 0.08)';
+      curveCtx.fillRect(xGate, padT, Math.max(0, xThresh - xGate), plotH);
+
+      curveCtx.fillStyle = 'rgba(245, 158, 11, 0.09)';
+      curveCtx.fillRect(xThresh, padT, Math.max(0, padL + plotW - xThresh), plotH);
+
+      // 目盛りグリッド
+      curveCtx.strokeStyle = 'rgba(51, 65, 85, 0.55)';
+      curveCtx.lineWidth = 1;
+      curveCtx.fillStyle = '#64748b';
+      curveCtx.font = '9px JetBrains Mono';
+
+      [-60, -45, -30, -15, 0].forEach(db => {
+        const x = dbToX(db);
+        const y = dbToY(db);
+        curveCtx.beginPath();
+        curveCtx.moveTo(x, padT);
+        curveCtx.lineTo(x, padT + plotH);
+        curveCtx.stroke();
+
+        curveCtx.beginPath();
+        curveCtx.moveTo(padL, y);
+        curveCtx.lineTo(padL + plotW, y);
+        curveCtx.stroke();
+
+        curveCtx.fillText(`${db}`, x - 9, padT + plotH + 14);
+        curveCtx.fillText(`${db}`, 4, y + 3);
+      });
+
+      // 1:1 基準線（点線）
+      curveCtx.save();
+      curveCtx.strokeStyle = 'rgba(148, 163, 184, 0.45)';
+      curveCtx.setLineDash([4, 4]);
+      curveCtx.lineWidth = 1.2;
+      curveCtx.beginPath();
+      curveCtx.moveTo(dbToX(minDb), dbToY(minDb));
+      curveCtx.lineTo(dbToX(maxDb), dbToY(maxDb));
+      curveCtx.stroke();
+      curveCtx.restore();
+
+      // 耳保護 Ceiling ライン
+      const yCeil = dbToY(state.ceilingDb);
+      curveCtx.save();
+      curveCtx.strokeStyle = 'rgba(244, 63, 94, 0.5)';
+      curveCtx.setLineDash([2, 3]);
+      curveCtx.beginPath();
+      curveCtx.moveTo(padL, yCeil);
+      curveCtx.lineTo(padL + plotW, yCeil);
+      curveCtx.stroke();
+      curveCtx.restore();
+
+      // WDRC 伝達カーブ描画（区間ごとに色分け）
+      const steps = 120;
+      for (let i = 0; i < steps; i++) {
+        const d1 = minDb + (i / steps) * (maxDb - minDb);
+        const d2 = minDb + ((i + 1) / steps) * (maxDb - minDb);
+        const o1 = evalTransferCurveDb(d1);
+        const o2 = evalTransferCurveDb(d2);
+
+        let strokeCol = '#10b981'; // 弱音ブースト
+        if (d1 <= state.noiseGateDb) strokeCol = '#64748b'; // ゲート
+        else if (d1 > state.compThreshDb) strokeCol = '#f59e0b'; // 強音抑制
+
+        curveCtx.strokeStyle = strokeCol;
+        curveCtx.lineWidth = 2.8;
+        curveCtx.beginPath();
+        curveCtx.moveTo(dbToX(d1), dbToY(o1));
+        curveCtx.lineTo(dbToX(d2), dbToY(o2));
+        curveCtx.stroke();
+      }
+
+      // リアルタイム動作ドット（現在の入力dB → 出力dB）
+      if (isRunning) {
+        const curIn = Math.max(minDb, Math.min(maxDb, state.liveMetrics.inDb));
+        const curOut = Math.max(minDb, Math.min(maxDb, evalTransferCurveDb(curIn)));
+        const px = dbToX(curIn);
+        const py = dbToY(curOut);
+
+        // 補助クロスヘア
+        curveCtx.strokeStyle = 'rgba(255, 255, 255, 0.25)';
+        curveCtx.lineWidth = 1;
+        curveCtx.beginPath();
+        curveCtx.moveTo(px, padT + plotH);
+        curveCtx.lineTo(px, py);
+        curveCtx.lineTo(padL, py);
+        curveCtx.stroke();
+
+        // 光るドット
+        const isBoosting = (curOut - curIn) > 0.5;
+        const isReducing = (curOut - curIn) < -0.5;
+        const dotColor = isReducing ? '#fbbf24' : (isBoosting ? '#34d399' : '#22d3ee');
+
+        curveCtx.beginPath();
+        curveCtx.arc(px, py, 8, 0, Math.PI * 2);
+        curveCtx.fillStyle = isReducing ? 'rgba(251, 191, 36, 0.28)' : 'rgba(52, 211, 153, 0.28)';
+        curveCtx.fill();
+
+        curveCtx.beginPath();
+        curveCtx.arc(px, py, 4.5, 0, Math.PI * 2);
+        curveCtx.fillStyle = dotColor;
+        curveCtx.fill();
+        curveCtx.strokeStyle = '#0f172a';
+        curveCtx.lineWidth = 1.5;
+        curveCtx.stroke();
+      }
+
+      // 軸ラベル
+      curveCtx.fillStyle = '#94a3b8';
+      curveCtx.font = '10px Inter';
+      curveCtx.fillText('入力 (dB) →', padL + plotW - 56, h - 4);
+      curveCtx.fillText('出力', 4, 11);
     }
 
     window.addEventListener('resize', resizeAllCanvases);
     window.addEventListener('load', () => {
-      renderModelCards();
       resizeAllCanvases();
       enumerateAudioDevices(false);
     });
 
+    // =========================================================================
+    // 5. パラメータ送信 & プリセット適用
+    // =========================================================================
     function sendDspParam(key, value) {
       if (!isRunning) return;
       if (useWorklet && dspNode && dspNode.port) {
@@ -1390,26 +1254,90 @@
       }
     }
 
-    function sendDspCommand(cmd) {
-      if (!isRunning) return;
-      if (useWorklet && dspNode && dspNode.port) {
-        dspNode.port.postMessage({ type: cmd });
-      } else if (fallbackDspCore) {
-        if (cmd === 'reset') fallbackDspCore.resetAllWeights();
-        if (cmd === 'randomizePath') fallbackDspCore.randomizeAcousticPath();
-      }
+    function updateEqNodes() {
+      if (!audioCtx) return;
+      const now = audioCtx.currentTime;
+      if (hpfNode) hpfNode.frequency.setTargetAtTime(state.hpfFreq, now, 0.02);
+      if (clarityEqNode) clarityEqNode.gain.setTargetAtTime(state.voiceClarityDb, now, 0.02);
+      if (lpfNode) lpfNode.frequency.setTargetAtTime(state.lpfFreq, now, 0.02);
+      if (masterGainNode) masterGainNode.gain.setTargetAtTime(state.masterVol, now, 0.02);
     }
 
-    // =========================================================================
-    // 7. コントロールイベントバインディング
-    // =========================================================================
-    el.autoModeToggle.addEventListener('change', (e) => {
-      state.autoMode = e.target.checked;
-      updateAutoUiState();
-      sendDspParam('autoMode', state.autoMode);
-      renderModelCards();
+    function applyPreset(presetKey) {
+      const p = PRESETS[presetKey];
+      if (!p) return;
+
+      state.softBoostDb = p.softBoostDb;
+      state.compRatio = p.compRatio;
+      state.compThreshDb = p.compThreshDb;
+      state.noiseGateDb = p.noiseGateDb;
+      state.ceilingDb = p.ceilingDb;
+      state.hpfFreq = p.hpfFreq;
+      state.voiceClarityDb = p.voiceClarityDb;
+      state.lpfFreq = p.lpfFreq;
+      state.attackMs = p.attackMs;
+      state.releaseMs = p.releaseMs;
+
+      // スライダーUI同期
+      el.softBoostSlider.value = p.softBoostDb;
+      el.softBoostVal.textContent = `+${p.softBoostDb.toFixed(1)} dB`;
+
+      el.compRatioSlider.value = p.compRatio;
+      el.compRatioVal.textContent = `${p.compRatio.toFixed(1)} : 1`;
+
+      el.compThreshSlider.value = p.compThreshDb;
+      el.compThreshVal.textContent = `${p.compThreshDb} dB`;
+
+      el.noiseGateSlider.value = p.noiseGateDb;
+      el.noiseGateVal.textContent = `${p.noiseGateDb} dB`;
+
+      el.ceilingSlider.value = p.ceilingDb;
+      el.ceilingVal.textContent = `${p.ceilingDb.toFixed(1)} dB`;
+
+      el.hpfSlider.value = p.hpfFreq;
+      el.hpfVal.textContent = `${p.hpfFreq} Hz`;
+
+      el.voiceClaritySlider.value = p.voiceClarityDb;
+      el.voiceClarityVal.textContent = `${p.voiceClarityDb >= 0 ? '+' : ''}${p.voiceClarityDb.toFixed(1)} dB`;
+
+      el.lpfSlider.value = p.lpfFreq;
+      el.lpfVal.textContent = `${p.lpfFreq} Hz`;
+
+      el.attackSlider.value = p.attackMs;
+      el.attackVal.textContent = `${p.attackMs} ms`;
+
+      el.releaseSlider.value = p.releaseMs;
+      el.releaseVal.textContent = `${p.releaseMs} ms`;
+
+      el.activePresetLabel.textContent = `現在: ${p.name}`;
+
+      // ボタンのアクティブスタイル更新
+      document.querySelectorAll('.preset-btn').forEach(btn => {
+        const active = btn.dataset.preset === presetKey;
+        btn.className = active
+          ? 'preset-btn text-left p-3 rounded-xl border transition bg-emerald-500/15 border-emerald-500 text-white shadow'
+          : 'preset-btn text-left p-3 rounded-xl border transition bg-slate-950 border-slate-800 text-slate-300 hover:border-slate-700';
+      });
+
+      // DSP & EQへ反映
+      sendDspParam('softBoostDb', state.softBoostDb);
+      sendDspParam('compRatio', state.compRatio);
+      sendDspParam('compThreshDb', state.compThreshDb);
+      sendDspParam('noiseGateDb', state.noiseGateDb);
+      sendDspParam('ceilingDb', state.ceilingDb);
+      sendDspParam('attackMs', state.attackMs);
+      sendDspParam('releaseMs', state.releaseMs);
+      updateEqNodes();
+      drawIoCurve();
+    }
+
+    document.querySelectorAll('.preset-btn').forEach(btn => {
+      btn.addEventListener('click', () => applyPreset(btn.dataset.preset));
     });
 
+    // =========================================================================
+    // 6. コントロールイベントバインディング
+    // =========================================================================
     document.querySelectorAll('.source-btn').forEach(btn => {
       btn.addEventListener('click', async () => {
         const nextSource = btn.dataset.source;
@@ -1419,16 +1347,19 @@
         document.querySelectorAll('.source-btn').forEach(b => {
           const active = b.dataset.source === nextSource;
           b.className = active
-            ? 'source-btn py-2 px-3 rounded-xl text-xs font-bold border transition bg-cyan-500/15 border-cyan-500 text-cyan-300'
-            : 'source-btn py-2 px-3 rounded-xl text-xs font-bold border transition bg-slate-950 border-slate-800 text-slate-400 hover:text-white';
+            ? 'source-btn py-2 px-2.5 rounded-xl text-xs font-bold border transition bg-emerald-500/15 border-emerald-500 text-emerald-300'
+            : 'source-btn py-2 px-2.5 rounded-xl text-xs font-bold border transition bg-slate-950 border-slate-800 text-slate-400 hover:text-white';
         });
 
         if (nextSource === 'mic') {
+          el.simInfoBox.classList.add('hidden');
           await enumerateAudioDevices(true);
+          // ライブマイク切替時はハウリング防止のため最初はミュートから開始
           setOutputMode('mute');
-          showMessage('🎧 ライブマイクモードに切り替えました。上のリストからイヤホンマイクを選択できます。安全のため最初は「波形観察(ミュート)」に設定しています。', 'warn');
+          showMessage('🎧 ライブマイクモードに切り替えました。ハウリング防止のため最初は「モニターのみ(ミュート)」に設定しています。有線イヤホンを装着してから「集音出力 ON」にしてください。', 'warn');
         } else {
-          setOutputMode('anc');
+          el.simInfoBox.classList.remove('hidden');
+          setOutputMode('on');
           hideMessage();
         }
 
@@ -1444,10 +1375,10 @@
       document.querySelectorAll('.out-btn').forEach(b => {
         const active = b.dataset.out === mode;
         if (active) {
-          const color = mode === 'anc' ? 'bg-emerald-500 text-slate-950' : (mode === 'mute' ? 'bg-slate-700 text-white' : 'bg-cyan-500 text-slate-950');
-          b.className = `out-btn py-1.5 px-2 rounded-lg text-[11px] font-bold transition shadow ${color}`;
+          const color = mode === 'on' ? 'bg-emerald-500 text-slate-950' : 'bg-slate-700 text-white';
+          b.className = `out-btn py-2 px-2 rounded-lg text-xs font-bold transition shadow ${color}`;
         } else {
-          b.className = 'out-btn py-1.5 px-2 rounded-lg text-[11px] font-bold transition text-slate-400 hover:text-white';
+          b.className = 'out-btn py-2 px-2 rounded-lg text-xs font-bold transition text-slate-400 hover:text-white';
         }
       });
       sendDspParam('outputMode', mode);
@@ -1457,157 +1388,196 @@
       btn.addEventListener('click', () => setOutputMode(btn.dataset.out));
     });
 
-    document.querySelectorAll('.scene-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        state.simScene = btn.dataset.scene;
-        document.querySelectorAll('.scene-btn').forEach(b => {
-          const active = b.dataset.scene === state.simScene;
-          b.className = active
-            ? 'scene-btn py-1.5 px-2 rounded-lg text-[11px] font-bold border transition bg-fuchsia-500/15 border-fuchsia-500 text-fuchsia-200'
-            : 'scene-btn py-1.5 px-2 rounded-lg text-[11px] font-bold border transition bg-slate-950 border-slate-800 text-slate-400 hover:text-white';
-        });
-        sendDspParam('simScene', state.simScene);
-      });
-    });
-
-    el.shockPathBtn.addEventListener('click', () => {
-      sendDspCommand('randomizePath');
-      showMessage('⚡ 仮想音響経路（壁の反射・遅延時間）を急変させました！AUTOモードが最も追従性の高いモデルへ自動切替する様子を観察してください。', 'info');
-    });
-
-    el.autoZoomToggle.addEventListener('change', (e) => {
-      state.autoZoom = e.target.checked;
-      el.waveZoomSlider.disabled = state.autoZoom;
-    });
-
-    el.waveZoomSlider.addEventListener('input', (e) => {
-      state.manualZoom = parseInt(e.target.value, 10);
-      el.waveZoomVal.textContent = `${state.manualZoom}x`;
-    });
-
-    el.micBoostSlider.addEventListener('input', (e) => {
-      state.micBoost = parseFloat(e.target.value);
-      el.micBoostVal.textContent = `${state.micBoost.toFixed(1)}x`;
-      sendDspParam('micBoost', state.micBoost);
-    });
-
-    el.outGainSlider.addEventListener('input', (e) => {
+    // スライダー群
+    el.masterVolSlider.addEventListener('input', (e) => {
       const pct = parseInt(e.target.value, 10);
-      state.outGain = pct / 100;
-      el.outGainVal.textContent = `${pct}%`;
-      if (masterGainNode && audioCtx) {
-        masterGainNode.gain.setTargetAtTime(state.outGain, audioCtx.currentTime, 0.02);
-      }
+      state.masterVol = pct / 100;
+      el.masterVolVal.textContent = `${pct}%`;
+      updateEqNodes();
     });
 
-    el.muSlider.addEventListener('input', (e) => {
-      state.mu = parseFloat(e.target.value);
-      el.muVal.textContent = state.mu.toFixed(2);
-      sendDspParam('mu', state.mu);
+    el.softBoostSlider.addEventListener('input', (e) => {
+      state.softBoostDb = parseFloat(e.target.value);
+      el.softBoostVal.textContent = `+${state.softBoostDb.toFixed(1)} dB`;
+      sendDspParam('softBoostDb', state.softBoostDb);
+      drawIoCurve();
     });
 
-    el.predictSlider.addEventListener('input', (e) => {
-      state.predictMs = parseFloat(e.target.value);
-      el.predictVal.textContent = `${state.predictMs.toFixed(1)} ms`;
-      el.metricLatency.textContent = `Δ ${state.predictMs.toFixed(1)} ms`;
-      sendDspParam('predictMs', state.predictMs);
+    el.compRatioSlider.addEventListener('input', (e) => {
+      state.compRatio = parseFloat(e.target.value);
+      el.compRatioVal.textContent = `${state.compRatio.toFixed(1)} : 1`;
+      sendDspParam('compRatio', state.compRatio);
+      drawIoCurve();
+    });
+
+    el.compThreshSlider.addEventListener('input', (e) => {
+      state.compThreshDb = parseInt(e.target.value, 10);
+      el.compThreshVal.textContent = `${state.compThreshDb} dB`;
+      sendDspParam('compThreshDb', state.compThreshDb);
+      drawIoCurve();
+    });
+
+    el.noiseGateSlider.addEventListener('input', (e) => {
+      state.noiseGateDb = parseInt(e.target.value, 10);
+      el.noiseGateVal.textContent = `${state.noiseGateDb} dB`;
+      sendDspParam('noiseGateDb', state.noiseGateDb);
+      drawIoCurve();
+    });
+
+    el.ceilingSlider.addEventListener('input', (e) => {
+      state.ceilingDb = parseFloat(e.target.value);
+      el.ceilingVal.textContent = `${state.ceilingDb.toFixed(1)} dB`;
+      sendDspParam('ceilingDb', state.ceilingDb);
+      drawIoCurve();
+    });
+
+    el.hpfSlider.addEventListener('input', (e) => {
+      state.hpfFreq = parseInt(e.target.value, 10);
+      el.hpfVal.textContent = `${state.hpfFreq} Hz`;
+      updateEqNodes();
+    });
+
+    el.voiceClaritySlider.addEventListener('input', (e) => {
+      state.voiceClarityDb = parseFloat(e.target.value);
+      el.voiceClarityVal.textContent = `${state.voiceClarityDb >= 0 ? '+' : ''}${state.voiceClarityDb.toFixed(1)} dB`;
+      updateEqNodes();
     });
 
     el.lpfSlider.addEventListener('input', (e) => {
       state.lpfFreq = parseInt(e.target.value, 10);
-      el.lpfVal.textContent = state.lpfFreq >= 4000 ? '全帯域' : `${state.lpfFreq} Hz`;
-      sendDspParam('lpfFreq', state.lpfFreq);
+      el.lpfVal.textContent = `${state.lpfFreq} Hz`;
+      updateEqNodes();
     });
 
-    el.resetWeightsBtn.addEventListener('click', () => {
-      sendDspCommand('reset');
-      state.nrHistory.fill(0);
-      showMessage('5モデルすべての適応フィルタ重みをリセットしました。再学習を開始します。', 'info');
+    el.attackSlider.addEventListener('input', (e) => {
+      state.attackMs = parseInt(e.target.value, 10);
+      el.attackVal.textContent = `${state.attackMs} ms`;
+      sendDspParam('attackMs', state.attackMs);
     });
 
-    el.tabWeights.addEventListener('click', () => {
-      state.monitorTab = 'weights';
-      el.tabWeights.className = 'px-2.5 py-1 rounded-md bg-amber-500/20 text-amber-300 font-semibold transition';
-      el.tabConvergence.className = 'px-2.5 py-1 rounded-md text-slate-400 hover:text-white transition';
-    });
-
-    el.tabConvergence.addEventListener('click', () => {
-      state.monitorTab = 'convergence';
-      el.tabConvergence.className = 'px-2.5 py-1 rounded-md bg-emerald-500/20 text-emerald-300 font-semibold transition';
-      el.tabWeights.className = 'px-2.5 py-1 rounded-md text-slate-400 hover:text-white transition';
+    el.releaseSlider.addEventListener('input', (e) => {
+      state.releaseMs = parseInt(e.target.value, 10);
+      el.releaseVal.textContent = `${state.releaseMs} ms`;
+      sendDspParam('releaseMs', state.releaseMs);
     });
 
     // =========================================================================
-    // 8. Web Audio API & 5モデル並列DSPエンジン起動
+    // 7. Web Audio API & WDRC DSPエンジン起動
     // =========================================================================
     function handleDspMetrics(data) {
-      state.activeModelId = data.activeModelId;
-      state.modelNrDbs = data.modelNrDbs;
+      state.liveMetrics = data;
 
-      const nr = data.activeNrDb;
-      el.metricNR.textContent = `${nr >= 0 ? '-' : '+'}${Math.abs(nr).toFixed(1)} dB`;
-      el.metricNR.className = `text-xl sm:text-2xl font-mono font-bold ${nr > 8 ? 'text-emerald-400' : (nr > 2 ? 'text-cyan-400' : 'text-amber-400')}`;
-      el.metricNRSub.textContent = state.activeModelId < 0 ? '全モデルOFF' : (nr > 12 ? '高効率打消' : '適応動作中');
+      const inDb = data.inDb;
+      const outDb = data.outDb;
+      const gainDb = data.gainDb;
 
-      if (state.activeModelId >= 0 && MODEL_DEFS[state.activeModelId]) {
-        const m = MODEL_DEFS[state.activeModelId];
-        el.metricActiveModel.textContent = `${m.code}: ${m.name}`;
+      el.metricInDb.textContent = inDb > -85 ? `${inDb.toFixed(1)} dB` : '-∞ dB';
+      el.metricOutDb.textContent = outDb > -85 ? `${outDb.toFixed(1)} dB` : '-∞ dB';
+
+      // 入力レベルのゾーン判定表示
+      if (inDb <= state.noiseGateDb) {
+        el.inputZoneBadge.textContent = '無音 / 背景ノイズ';
+        el.inputZoneBadge.className = 'text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-800 text-slate-400';
+        el.metricInDesc.textContent = 'ノイズ抑制中';
+      } else if (inDb <= state.compThreshDb) {
+        el.inputZoneBadge.textContent = '小さな音・遠くの声';
+        el.inputZoneBadge.className = 'text-[10px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300';
+        el.metricInDesc.textContent = '持ち上げ対象';
       } else {
-        el.metricActiveModel.textContent = 'BYPASS (OFF)';
+        el.inputZoneBadge.textContent = '大きな音・近くの声';
+        el.inputZoneBadge.className = 'text-[10px] font-mono px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300';
+        el.metricInDesc.textContent = '抑制対象';
       }
 
-      el.metricInputDb.textContent = data.inputDb > -90 ? `${data.inputDb.toFixed(1)} dB` : '-∞ dB';
-
-      if (data.weights && data.weights.length > 0) {
-        state.latestWeights = data.weights;
+      // 双方向ゲインメーター更新
+      const sign = gainDb >= 0 ? '+' : '';
+      el.metricGainDb.textContent = `${sign}${gainDb.toFixed(1)} dB`;
+      if (gainDb > 0.4) {
+        el.metricGainDb.className = 'text-sm font-mono font-bold text-emerald-400';
+        const pct = Math.min(50, (gainDb / 24.0) * 50);
+        el.gainBoostBar.style.width = `${pct}%`;
+        el.gainReduceBar.style.width = '0%';
+        el.metricActionState.textContent = `小さな音を増幅中 (${sign}${gainDb.toFixed(1)} dB)`;
+        el.metricActionState.className = 'text-sm sm:text-base font-bold text-emerald-400 truncate';
+        el.metricActionSub.textContent = '遠くの声や細かい物音を引き上げています';
+      } else if (gainDb < -0.4) {
+        el.metricGainDb.className = 'text-sm font-mono font-bold text-amber-400';
+        const pct = Math.min(50, (Math.abs(gainDb) / 24.0) * 50);
+        el.gainReduceBar.style.width = `${pct}%`;
+        el.gainBoostBar.style.width = '0%';
+        el.metricActionState.textContent = `大きな音を抑制中 (${gainDb.toFixed(1)} dB)`;
+        el.metricActionState.className = 'text-sm sm:text-base font-bold text-amber-400 truncate';
+        el.metricActionSub.textContent = '近くの声・大音量を聞きやすい音量に抑えています';
+      } else {
+        el.metricGainDb.className = 'text-sm font-mono font-bold text-cyan-400';
+        el.gainBoostBar.style.width = '0%';
+        el.gainReduceBar.style.width = '0%';
+        el.metricActionState.textContent = '自然な音量バランスを維持中';
+        el.metricActionState.className = 'text-sm sm:text-base font-bold text-cyan-300 truncate';
+        el.metricActionSub.textContent = '適切な会話ボリュームのため等倍付近で出力';
       }
-      state.nrHistory.push(nr);
-      if (state.nrHistory.length > 120) state.nrHistory.shift();
 
-      updateModelCardsLive();
+      // リミッター保護表示
+      if (data.limited) {
+        el.limiterActiveBadge.textContent = 'LIMITER 保護作動';
+        el.limiterActiveBadge.className = 'text-[10px] font-mono px-1.5 py-0.5 rounded bg-rose-500/25 text-rose-300 animate-pulse';
+      } else {
+        el.limiterActiveBadge.textContent = 'SAFE';
+        el.limiterActiveBadge.className = 'text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-800 text-slate-400';
+      }
+
+      el.peakReductionLabel.textContent = `ピーク抑制: ${data.peakReductionDb.toFixed(1)} dB`;
+
+      // テスト音源のフェーズ表示更新
+      if (state.sourceMode === 'sim') {
+        const phases = [
+          '① 遠くのささやき声 (-44dB付近 → 増幅中)',
+          '② 普通の距離の会話 (-28dB付近 → 自然調整)',
+          '③ 近くでの大きな話し声 (-10dB付近 → 抑制中)'
+        ];
+        el.simPhaseBadge.textContent = phases[data.simPhaseIndex] || phases[0];
+      }
     }
 
     async function createWorkletNode(ctx) {
       const workletCode = `
-        ${DSP_CORE_SOURCE}
-        class MultiAncWorkletProcessor extends AudioWorkletProcessor {
+        ${WDRC_DSP_SOURCE}
+        class WdrcWorkletProcessor extends AudioWorkletProcessor {
           constructor() {
             super();
-            this.core = new MultiModelAncDspCore(sampleRate);
+            this.core = new WdrcHearingDspCore(sampleRate);
             this.reportCounter = 0;
             this.port.onmessage = (e) => {
               const msg = e.data;
               if (msg.type === 'param') this.core.setParam(msg.key, msg.value);
-              else if (msg.type === 'reset') this.core.resetAllWeights();
-              else if (msg.type === 'randomizePath') this.core.randomizeAcousticPath();
             };
           }
           process(inputs, outputs) {
             const input = inputs[0];
             const output = outputs[0];
-            if (!output || output.length < 4) return true;
+            if (!output || output.length < 3) return true;
             const inChan = (input && input[0]) ? input[0] : null;
-            this.core.processBlock(inChan, output[0], output[1], output[2], output[3]);
+            this.core.processBlock(inChan, output[0], output[1], output[2]);
 
             this.reportCounter += output[0].length;
-            if (this.reportCounter >= 2048) {
+            if (this.reportCounter >= 1024) {
               this.reportCounter = 0;
-              this.port.postMessage({ type: 'metrics', data: this.core.consumeMetrics() });
+              this.port.postMessage({ type: 'metrics', data: this.core.getMetrics() });
             }
             return true;
           }
         }
-        registerProcessor('multi-anc-worklet', MultiAncWorkletProcessor);
+        registerProcessor('wdrc-hearing-worklet', WdrcWorkletProcessor);
       `;
 
       const blob = new Blob([workletCode], { type: 'application/javascript' });
       const url = URL.createObjectURL(blob);
       try {
         await ctx.audioWorklet.addModule(url);
-        const node = new AudioWorkletNode(ctx, 'multi-anc-worklet', {
+        const node = new AudioWorkletNode(ctx, 'wdrc-hearing-worklet', {
           numberOfInputs: 1,
           numberOfOutputs: 1,
-          outputChannelCount: [4]
+          outputChannelCount: [3]
         });
         node.port.onmessage = (e) => {
           if (e.data && e.data.type === 'metrics') {
@@ -1621,21 +1591,20 @@
     }
 
     function createFallbackScriptNode(ctx) {
-      const CoreClass = new Function(`${DSP_CORE_SOURCE}; return MultiModelAncDspCore;`)();
+      const CoreClass = new Function(`${WDRC_DSP_SOURCE}; return WdrcHearingDspCore;`)();
       fallbackDspCore = new CoreClass(ctx.sampleRate);
-      const node = ctx.createScriptProcessor(512, 1, 4);
+      const node = ctx.createScriptProcessor(512, 1, 3);
       let reportCounter = 0;
       node.onaudioprocess = (ev) => {
         const inChan = ev.inputBuffer.getChannelData(0);
-        const outD = ev.outputBuffer.getChannelData(0);
-        const outAnti = ev.outputBuffer.getChannelData(1);
-        const outErr = ev.outputBuffer.getChannelData(2);
-        const outAudio = ev.outputBuffer.getChannelData(3);
-        fallbackDspCore.processBlock(inChan, outD, outAnti, outErr, outAudio);
-        reportCounter += outD.length;
-        if (reportCounter >= 2048) {
+        const outBefore = ev.outputBuffer.getChannelData(0);
+        const outAfter = ev.outputBuffer.getChannelData(1);
+        const outAudio = ev.outputBuffer.getChannelData(2);
+        fallbackDspCore.processBlock(inChan, outBefore, outAfter, outAudio);
+        reportCounter += outBefore.length;
+        if (reportCounter >= 1024) {
           reportCounter = 0;
-          handleDspMetrics(fallbackDspCore.consumeMetrics());
+          handleDspMetrics(fallbackDspCore.getMetrics());
         }
       };
       return node;
@@ -1651,26 +1620,22 @@
           try { await audioCtx.setSinkId(state.selectedOutId); } catch (e) {}
         }
 
-        // 5並列DSPの積和演算数（約290 MAC/sample）
-        const macPerSec = (audioCtx.sampleRate * 290) / 1e6;
-        el.metricMAC.textContent = `${macPerSec.toFixed(2)} M`;
-
         useWorklet = false;
         if (audioCtx.audioWorklet) {
           try {
             dspNode = await createWorkletNode(audioCtx);
             useWorklet = true;
-            el.engineBadge.textContent = 'DSP: AudioWorklet 5並列稼働中';
+            el.engineBadge.textContent = 'WDRC DSP: AudioWorklet 稼働中';
           } catch (workletErr) {
             dspNode = createFallbackScriptNode(audioCtx);
-            el.engineBadge.textContent = 'DSP: ScriptProcessor 5並列稼働中';
+            el.engineBadge.textContent = 'WDRC DSP: ScriptProcessor 稼働中';
           }
         } else {
           dspNode = createFallbackScriptNode(audioCtx);
-          el.engineBadge.textContent = 'DSP: ScriptProcessor 5並列稼働中';
+          el.engineBadge.textContent = 'WDRC DSP: ScriptProcessor 稼働中';
         }
 
-        // ライブマイク取得（指定されたイヤホンマイク deviceId を厳密に適用）
+        // ライブマイク入力（OS標準の自動ゲインやノイズ抑制をOFFにしてWDRCの精度を最大化）
         if (state.sourceMode === 'mic') {
           const audioConstraints = {
             echoCancellation: false,
@@ -1687,49 +1652,55 @@
           micSource.connect(dspNode);
         }
 
-        const splitter = audioCtx.createChannelSplitter(4);
+        // 3チャンネル出力（0: Before波形, 1: After波形, 2: 実音声出力）
+        const splitter = audioCtx.createChannelSplitter(3);
         dspNode.connect(splitter);
 
-        analyserD = audioCtx.createAnalyser();
-        analyserAnti = audioCtx.createAnalyser();
-        analyserErr = audioCtx.createAnalyser();
-        analyserD.fftSize = 2048;
-        analyserAnti.fftSize = 2048;
-        analyserErr.fftSize = 2048;
-        analyserD.smoothingTimeConstant = 0.75;
-        analyserErr.smoothingTimeConstant = 0.75;
+        analyserBefore = audioCtx.createAnalyser();
+        analyserAfter = audioCtx.createAnalyser();
+        analyserBefore.fftSize = 2048;
+        analyserAfter.fftSize = 2048;
 
-        splitter.connect(analyserD, 0);
-        splitter.connect(analyserAnti, 1);
-        splitter.connect(analyserErr, 2);
+        splitter.connect(analyserBefore, 0);
+        splitter.connect(analyserAfter, 1);
 
-        // 耳保護ハードリミッター
-        const limiter = audioCtx.createDynamicsCompressor();
-        limiter.threshold.value = -6;
-        limiter.knee.value = 6;
-        limiter.ratio.value = 20;
-        limiter.attack.value = 0.002;
-        limiter.release.value = 0.08;
+        // 音声明瞭化イコライザー（BiquadFilter 直列チェーン）
+        hpfNode = audioCtx.createBiquadFilter();
+        hpfNode.type = 'highpass';
+        hpfNode.frequency.value = state.hpfFreq;
+        hpfNode.Q.value = 0.707;
+
+        clarityEqNode = audioCtx.createBiquadFilter();
+        clarityEqNode.type = 'peaking';
+        clarityEqNode.frequency.value = 2200; // 人の声の子音帯域
+        clarityEqNode.Q.value = 1.4;
+        clarityEqNode.gain.value = state.voiceClarityDb;
+
+        lpfNode = audioCtx.createBiquadFilter();
+        lpfNode.type = 'lowpass';
+        lpfNode.frequency.value = state.lpfFreq;
+        lpfNode.Q.value = 0.707;
 
         masterGainNode = audioCtx.createGain();
-        masterGainNode.gain.value = state.outGain;
+        masterGainNode.gain.value = state.masterVol;
 
-        splitter.connect(masterGainNode, 3);
-        masterGainNode.connect(limiter);
-        limiter.connect(audioCtx.destination);
+        splitter.connect(hpfNode, 2);
+        hpfNode.connect(clarityEqNode);
+        clarityEqNode.connect(lpfNode);
+        lpfNode.connect(masterGainNode);
+        masterGainNode.connect(audioCtx.destination);
 
         // 初期パラメータ一括送信
         isRunning = true;
         sendDspParam('sourceMode', state.sourceMode);
         sendDspParam('outputMode', state.outputMode);
-        sendDspParam('simScene', state.simScene);
-        sendDspParam('autoMode', state.autoMode);
-        sendDspParam('manualSelectedId', state.manualSelectedId);
-        sendDspParam('modelEnabled', [...state.modelEnabled]);
-        sendDspParam('micBoost', state.micBoost);
-        sendDspParam('mu', state.mu);
-        sendDspParam('predictMs', state.predictMs);
-        sendDspParam('lpfFreq', state.lpfFreq);
+        sendDspParam('softBoostDb', state.softBoostDb);
+        sendDspParam('compRatio', state.compRatio);
+        sendDspParam('compThreshDb', state.compThreshDb);
+        sendDspParam('noiseGateDb', state.noiseGateDb);
+        sendDspParam('ceilingDb', state.ceilingDb);
+        sendDspParam('attackMs', state.attackMs);
+        sendDspParam('releaseMs', state.releaseMs);
 
         el.startBtn.disabled = true;
         el.stopBtn.disabled = false;
@@ -1740,7 +1711,7 @@
         renderLoop();
       } catch (err) {
         console.error(err);
-        showMessage(`DSPエンジンの起動に失敗しました: ${err.message || err}`, 'error');
+        showMessage(`集音エンジンの起動に失敗しました: ${err.message || err}`, 'error');
         await stopEngine();
       }
     }
@@ -1770,9 +1741,13 @@
       el.waveOverlay.classList.remove('hidden');
       el.statusDot.className = 'w-3.5 h-3.5 rounded-full bg-slate-500';
       el.statusPing.classList.add('hidden');
-      el.engineBadge.textContent = 'DSP: 5-Model Parallel 待機中';
-      el.metricMAC.textContent = '0.00 M';
-      drawIdleScreens();
+      el.engineBadge.textContent = 'WDRC DSP: 待機中';
+      el.metricActionState.textContent = 'エンジン停止中';
+      el.metricActionState.className = 'text-sm sm:text-base font-bold text-white truncate';
+      el.gainBoostBar.style.width = '0%';
+      el.gainReduceBar.style.width = '0%';
+      drawIdleWave();
+      drawIoCurve();
     }
 
     el.startBtn.addEventListener('click', startEngine);
@@ -1782,58 +1757,67 @@
     });
 
     // =========================================================================
-    // 9. 60fps リアルタイム波形・FFT・FIR重み可視化
+    // 8. 60fps リアルタイム波形＆I/Oカーブ描画ループ
     // =========================================================================
-    const timeBufD = new Float32Array(2048);
-    const timeBufAnti = new Float32Array(2048);
-    const timeBufErr = new Float32Array(2048);
-    const freqBufD = new Uint8Array(1024);
-    const freqBufErr = new Uint8Array(1024);
+    const timeBufBefore = new Float32Array(2048);
+    const timeBufAfter = new Float32Array(2048);
 
     function renderLoop() {
-      if (!isRunning || !analyserD) return;
+      if (!isRunning || !analyserBefore) return;
 
-      analyserD.getFloatTimeDomainData(timeBufD);
-      analyserAnti.getFloatTimeDomainData(timeBufAnti);
-      analyserErr.getFloatTimeDomainData(timeBufErr);
-      analyserD.getByteFrequencyData(freqBufD);
-      analyserErr.getByteFrequencyData(freqBufErr);
+      analyserBefore.getFloatTimeDomainData(timeBufBefore);
+      analyserAfter.getFloatTimeDomainData(timeBufAfter);
 
-      drawWaveform();
-      drawFftSpectrum();
-      drawDspMonitor();
+      drawIoCurve();
+      drawBeforeAfterWave();
 
       animId = requestAnimationFrame(renderLoop);
     }
 
-    function drawWaveform() {
+    function drawBeforeAfterWave() {
       const rect = el.waveContainer.getBoundingClientRect();
       const w = rect.width;
       const h = rect.height;
 
-      let peak = 0.0005;
       const sliceCount = 512;
+      let maxPeak = 0.01;
       for (let i = 0; i < sliceCount; i++) {
-        const a = Math.abs(timeBufD[i]);
-        if (a > peak) peak = a;
+        const a = Math.max(Math.abs(timeBufBefore[i]), Math.abs(timeBufAfter[i]));
+        if (a > maxPeak) maxPeak = a;
       }
 
-      let targetZoom = state.manualZoom;
-      if (state.autoZoom) {
-        targetZoom = Math.min(100, Math.max(1.0, 0.72 / peak));
-      }
-      state.smoothZoom += (targetZoom - state.smoothZoom) * 0.12;
-      el.currentZoomLabel.textContent = `${state.smoothZoom.toFixed(1)}x`;
+      // 小さい波の拡大変化も大きい波の圧縮変化も両方見やすい緩やかなオートズーム
+      const targetZoom = Math.min(18.0, Math.max(1.2, 0.78 / maxPeak));
+      state.smoothWaveZoom += (targetZoom - state.smoothWaveZoom) * 0.08;
 
       waveCtx.clearRect(0, 0, w, h);
-      waveCtx.strokeStyle = 'rgba(51, 65, 85, 0.7)';
+
+      // 中央ゼロライン
+      waveCtx.strokeStyle = 'rgba(51, 65, 85, 0.75)';
       waveCtx.lineWidth = 1;
       waveCtx.beginPath();
       waveCtx.moveTo(0, h / 2);
       waveCtx.lineTo(w, h / 2);
       waveCtx.stroke();
 
-      const drawLine = (buf, color, lineWidth, alpha) => {
+      // Ceiling（上限リミッター）目安ライン
+      const ceilAmp = Math.pow(10, state.ceilingDb / 20) * state.smoothWaveZoom;
+      if (ceilAmp < 0.95) {
+        const yTop = (h / 2) - ceilAmp * (h * 0.45);
+        const yBot = (h / 2) + ceilAmp * (h * 0.45);
+        waveCtx.save();
+        waveCtx.strokeStyle = 'rgba(244, 63, 94, 0.35)';
+        waveCtx.setLineDash([4, 4]);
+        waveCtx.beginPath();
+        waveCtx.moveTo(0, yTop);
+        waveCtx.lineTo(w, yTop);
+        waveCtx.moveTo(0, yBot);
+        waveCtx.lineTo(w, yBot);
+        waveCtx.stroke();
+        waveCtx.restore();
+      }
+
+      const drawWave = (buf, color, lineWidth, alpha, fillAlpha) => {
         waveCtx.save();
         waveCtx.strokeStyle = color;
         waveCtx.lineWidth = lineWidth;
@@ -1841,142 +1825,29 @@
         waveCtx.beginPath();
         const stepX = w / (sliceCount - 1);
         for (let i = 0; i < sliceCount; i++) {
-          const val = Math.max(-1, Math.min(1, buf[i] * state.smoothZoom));
+          const val = Math.max(-1, Math.min(1, buf[i] * state.smoothWaveZoom));
           const x = i * stepX;
-          const y = (h / 2) - val * (h * 0.44);
+          const y = (h / 2) - val * (h * 0.45);
           if (i === 0) waveCtx.moveTo(x, y);
           else waveCtx.lineTo(x, y);
         }
         waveCtx.stroke();
+
+        if (fillAlpha > 0) {
+          waveCtx.lineTo(w, h / 2);
+          waveCtx.lineTo(0, h / 2);
+          waveCtx.closePath();
+          waveCtx.fillStyle = color;
+          waveCtx.globalAlpha = fillAlpha;
+          waveCtx.fill();
+        }
         waveCtx.restore();
       };
 
-      drawLine(timeBufD, '#22d3ee', 2.0, 0.92);
-      drawLine(timeBufAnti, '#e879f9', 1.8, 0.85);
-      drawLine(timeBufErr, '#34d399', 2.4, 1.0);
-    }
-
-    function drawFftSpectrum() {
-      const rect = el.fftContainer.getBoundingClientRect();
-      const w = rect.width;
-      const h = rect.height;
-      fftCtx.clearRect(0, 0, w, h);
-
-      const nyquist = audioCtx ? audioCtx.sampleRate / 2 : 24000;
-      const maxDisplayHz = 2400;
-      const maxBin = Math.min(freqBufD.length - 1, Math.floor((maxDisplayHz / nyquist) * freqBufD.length));
-
-      let peakBin = 1;
-      let peakVal = 0;
-      const minBin = Math.max(1, Math.floor((35 / nyquist) * freqBufD.length));
-      for (let i = minBin; i <= maxBin; i++) {
-        if (freqBufD[i] > peakVal) {
-          peakVal = freqBufD[i];
-          peakBin = i;
-        }
-      }
-      const detectedHz = Math.round((peakBin / freqBufD.length) * nyquist);
-      if (peakVal > 20) {
-        el.metricPeakFreq.textContent = `${detectedHz} Hz`;
-        const now = performance.now();
-        if (Math.abs(detectedHz - state.lastPeakFreq) >= 5 && now - state.lastPeakUpdate > 250) {
-          state.lastPeakFreq = detectedHz;
-          state.lastPeakUpdate = now;
-          sendDspParam('peakFreq', detectedHz);
-        }
-      }
-
-      const drawSpec = (buf, strokeColor, fillColor) => {
-        fftCtx.beginPath();
-        fftCtx.moveTo(0, h);
-        for (let i = 0; i <= maxBin; i++) {
-          const x = (i / maxBin) * w;
-          const y = h - (buf[i] / 255) * (h - 16);
-          fftCtx.lineTo(x, y);
-        }
-        fftCtx.lineTo(w, h);
-        fftCtx.closePath();
-        fftCtx.fillStyle = fillColor;
-        fftCtx.fill();
-        fftCtx.strokeStyle = strokeColor;
-        fftCtx.lineWidth = 1.6;
-        fftCtx.stroke();
-      };
-
-      drawSpec(freqBufD, '#22d3ee', 'rgba(34, 211, 238, 0.18)');
-      drawSpec(freqBufErr, '#34d399', 'rgba(52, 211, 153, 0.28)');
-
-      fftCtx.fillStyle = '#64748b';
-      fftCtx.font = '10px JetBrains Mono';
-      [100, 500, 1000, 1500, 2000].forEach(hz => {
-        const x = (hz / maxDisplayHz) * w;
-        fftCtx.fillText(`${hz}Hz`, x + 2, h - 4);
-      });
-    }
-
-    function drawDspMonitor() {
-      const rect = el.dspMonitorContainer.getBoundingClientRect();
-      const w = rect.width;
-      const h = rect.height;
-      monCtx.clearRect(0, 0, w, h);
-
-      if (state.monitorTab === 'weights') {
-        const weights = state.latestWeights;
-        const len = weights.length || 1;
-        let maxAbs = 0.25;
-        for (let i = 0; i < len; i++) {
-          const a = Math.abs(weights[i]);
-          if (a > maxAbs) maxAbs = a;
-        }
-
-        monCtx.strokeStyle = '#334155';
-        monCtx.beginPath();
-        monCtx.moveTo(0, h / 2);
-        monCtx.lineTo(w, h / 2);
-        monCtx.stroke();
-
-        const barW = Math.max(2, (w - 16) / len - 1);
-        for (let i = 0; i < len; i++) {
-          const norm = weights[i] / maxAbs;
-          const barH = norm * (h * 0.42);
-          const x = 8 + i * ((w - 16) / len);
-          monCtx.fillStyle = weights[i] >= 0 ? '#fbbf24' : '#38bdf8';
-          monCtx.fillRect(x, h / 2 - (barH > 0 ? barH : 0), barW, Math.abs(barH));
-        }
-
-        monCtx.fillStyle = '#94a3b8';
-        monCtx.font = '10px JetBrains Mono';
-        monCtx.fillText(`FIR Impulse Response w[0..${len - 1}] (max: ±${maxAbs.toFixed(2)})`, 8, 14);
-      } else {
-        const hist = state.nrHistory;
-        const maxDb = 35;
-        const minDb = -5;
-
-        const zeroY = h - ((0 - minDb) / (maxDb - minDb)) * (h - 20) - 10;
-        monCtx.strokeStyle = '#334155';
-        monCtx.setLineDash([4, 4]);
-        monCtx.beginPath();
-        monCtx.moveTo(0, zeroY);
-        monCtx.lineTo(w, zeroY);
-        monCtx.stroke();
-        monCtx.setLineDash([]);
-
-        monCtx.beginPath();
-        for (let i = 0; i < hist.length; i++) {
-          const x = (i / (hist.length - 1)) * w;
-          const clamped = Math.max(minDb, Math.min(maxDb, hist[i]));
-          const y = h - ((clamped - minDb) / (maxDb - minDb)) * (h - 20) - 10;
-          if (i === 0) monCtx.moveTo(x, y);
-          else monCtx.lineTo(x, y);
-        }
-        monCtx.strokeStyle = '#34d399';
-        monCtx.lineWidth = 2.2;
-        monCtx.stroke();
-
-        monCtx.fillStyle = '#94a3b8';
-        monCtx.font = '10px JetBrains Mono';
-        monCtx.fillText('採用モデルの消音効果履歴 (+35dB 〜 -5dB)', 8, 14);
-      }
+      // 元の音（水色・半透明）を背面に描画
+      drawWave(timeBufBefore, '#22d3ee', 1.6, 0.65, 0.08);
+      // WDRC処理後の音（エメラルドグリーン）を前面に描画
+      drawWave(timeBufAfter, '#34d399', 2.3, 1.0, 0.14);
     }
   </script>
 </body>
