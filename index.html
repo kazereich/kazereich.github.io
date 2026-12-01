@@ -63,7 +63,7 @@
             box-shadow: 0 0 12px rgba(250, 204, 21, 0.55);
         }
 
-        /* Exclusive Full-Screen Modal Layering (Prevents any grid/viewer overlap!) */
+        /* Exclusive Full-Screen Modal Layering (Prevents any grid/viewer overlap) */
         .gallery-modal {
             display: none;
             position: fixed;
@@ -303,8 +303,9 @@
             </button>
         </div>
 
-        <!-- MOON MODE HUD: Wide-Angle PiP + Continuous Background AF + AR Sky Moon Finder -->
+        <!-- MOON MODE HUD: Wide-Angle PiP + Continuous Background AF + Above-Horizon Direction Arrow -->
         <div id="moonHudLayer" class="hidden pointer-events-none absolute inset-0 z-20">
+            <!-- Top-Left Wide-Angle Alignment Finder -->
             <div class="absolute top-3 left-3 w-28 h-28 sm:w-32 sm:h-32 rounded-2xl overflow-hidden border-2 border-amber-400/85 shadow-2xl bg-black">
                 <canvas id="moonPipCanvas" width="128" height="128" class="w-full h-full object-cover"></canvas>
                 <div class="absolute bottom-1 left-1.5 right-1.5 flex justify-between items-center text-[10px] font-mono text-amber-300 bg-black/80 px-1.5 py-0.5 rounded">
@@ -313,7 +314,8 @@
                 </div>
             </div>
 
-            <div class="absolute top-3 right-3 fast-panel rounded-2xl p-2.5 max-w-[215px] flex flex-col gap-1.5 shadow-2xl pointer-events-auto">
+            <!-- Top-Right Astronomical Telemetry & Continuous AF Status Card -->
+            <div class="absolute top-3 right-3 fast-panel rounded-2xl p-2.5 max-w-[225px] flex flex-col gap-1.5 shadow-2xl pointer-events-auto">
                 <div class="flex items-center justify-between gap-2 border-b border-white/10 pb-1">
                     <div class="flex items-center gap-1.5">
                         <span id="moonAfDot" class="w-2 h-2 rounded-full bg-amber-400 animate-ping"></span>
@@ -347,12 +349,30 @@
                 </button>
             </div>
 
-            <div id="arMoonVectorRing" class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-44 h-44 rounded-full border border-dashed border-amber-400/35 flex items-center justify-center">
-                <div id="arMoonPointer" class="w-full h-full flex items-start justify-center">
-                    <div class="-mt-3 bg-amber-400 text-black w-6 h-6 rounded-full flex items-center justify-center shadow-[0_0_12px_#facc15]">
-                        <i class="fa-solid fa-moon text-xs"></i>
+            <!-- Center Directional Guidance HUD (Shown ONLY when Moon is above horizon; camera image itself stays locked) -->
+            <div id="moonAboveHorizonArrowHud" class="hidden absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 flex flex-col items-center justify-center">
+                <div class="relative w-44 h-44 rounded-full border border-amber-400/30 flex items-center justify-center">
+                    <!-- Crosshair center target -->
+                    <div class="w-4 h-4 rounded-full border border-white/40 flex items-center justify-center">
+                        <div class="w-1 h-1 rounded-full bg-amber-400"></div>
+                    </div>
+                    <!-- Rotating Directional Arrow Ring -->
+                    <div id="moonArrowRotator" class="absolute inset-0 flex items-start justify-center transition-transform duration-150 ease-out">
+                        <div id="moonArrowBadge" class="-mt-4 bg-amber-400 text-black px-2 py-1 rounded-full shadow-[0_0_15px_rgba(250,204,21,0.85)] flex items-center gap-1 font-bold text-[11px]">
+                            <i class="fa-solid fa-arrow-up"></i>
+                            <i class="fa-solid fa-moon text-[10px]"></i>
+                        </div>
                     </div>
                 </div>
+                <div id="moonArrowPromptPill" class="mt-2 fast-panel border border-amber-400/50 text-amber-200 px-3 py-1 rounded-full text-[11px] font-bold shadow-lg whitespace-nowrap">
+                    月方向へカメラを向けてください
+                </div>
+            </div>
+
+            <!-- Below Horizon Status Pill -->
+            <div id="moonBelowHorizonPill" class="hidden absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 fast-panel border border-white/20 text-gray-300 px-4 py-2 rounded-2xl text-xs font-semibold shadow-xl text-center">
+                <i class="fa-solid fa-moon text-amber-400 mr-1.5"></i>
+                <span id="moonBelowHorizonText">現在、月は地平線の下にあります</span>
             </div>
         </div>
 
@@ -551,9 +571,13 @@
                 <button id="toggleMultiSelectBtn" class="bg-white/10 hover:bg-white/20 text-white font-semibold text-xs px-3 py-1.5 rounded-full transition">
                     選択
                 </button>
+                <button id="batchSavePhotosBtn" class="hidden bg-amber-400 hover:bg-amber-300 text-black font-bold text-xs px-3 py-1.5 rounded-full items-center gap-1 shadow">
+                    <i class="fa-solid fa-arrow-up-from-bracket"></i>
+                    <span id="batchSaveCountText">写真へ保存</span>
+                </button>
                 <button id="batchDeleteBtn" class="hidden bg-red-600 hover:bg-red-500 text-white font-bold text-xs px-3 py-1.5 rounded-full items-center gap-1 shadow">
                     <i class="fa-solid fa-trash"></i>
-                    <span id="batchDeleteCountText">削除 (0)</span>
+                    <span id="batchDeleteCountText">削除</span>
                 </button>
                 <button id="closeGalleryBtn" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white">
                     <i class="fa-solid fa-xmark"></i>
@@ -565,7 +589,7 @@
             <div id="emptyGalleryMsg" class="h-full flex flex-col items-center justify-center text-center text-gray-500 p-6">
                 <i class="fa-regular fa-images text-4xl mb-3 text-gray-600"></i>
                 <p class="text-sm font-semibold text-gray-400 mb-1">まだ写真・動画がありません</p>
-                <p class="text-xs text-gray-500">撮影したすべての写真・動画はブラウザのIndexedDBに自動保存されます</p>
+                <p class="text-xs text-gray-500">撮影した写真・動画はブラウザ内に自動保存され、いつでもiPhoneの「写真」アプリへ書き出せます</p>
             </div>
             <div id="galleryGridContainer" class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-1.5 pb-12"></div>
         </div>
@@ -573,7 +597,6 @@
 
     <!-- =========================================================================
          EXCLUSIVE MODAL 2: FULL-SCREEN VIEWER & DIRECT-OVERWRITE EDITOR (.viewer-modal)
-         Layered cleanly at z-index: 2500 with zero overlap from grid or other items!
          ========================================================================= -->
     <div id="viewerModal" class="viewer-modal">
         <!-- Viewer Top Bar -->
@@ -606,7 +629,7 @@
             <video id="previewVideo" class="hidden max-h-[64dvh] max-w-full w-auto h-auto object-contain rounded-xl shadow-2xl border border-white/10 bg-black" controls playsinline webkit-playsinline preload="auto"></video>
         </div>
 
-        <!-- Dedicated Bottom Metadata & Action Bar -->
+        <!-- Dedicated Bottom Metadata & Save-to-Photos Action Bar -->
         <div id="previewActions" class="px-3 py-2 bg-neutral-950 border-t border-white/10 flex items-center justify-between gap-2 z-10 shrink-0">
             <div class="flex items-center gap-1.5 min-w-0">
                 <span id="editedStatusPill" class="hidden bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0">
@@ -615,13 +638,12 @@
                 <span id="previewMetaBadge" class="text-[11px] bg-white/10 px-2.5 py-1 rounded-full text-gray-200 truncate"></span>
             </div>
             <div class="flex items-center gap-1.5 shrink-0">
-                <a id="downloadMediaBtn" href="#" download="silent_capture.jpg" class="bg-white/15 hover:bg-white/25 text-white font-bold text-xs px-3 py-1.5 rounded-full flex items-center gap-1">
-                    <i class="fa-solid fa-download"></i>
-                    <span>端末保存</span>
-                </a>
-                <button id="deleteMediaBtn" class="bg-red-500/20 hover:bg-red-500/40 text-red-300 border border-red-500/30 text-xs px-3 py-1.5 rounded-full flex items-center gap-1" title="削除">
+                <button id="saveToPhotosAppBtn" class="bg-amber-400 hover:bg-amber-300 text-black font-bold text-xs px-3 py-1.5 rounded-full flex items-center gap-1.5 shadow active:scale-95 transition">
+                    <i class="fa-solid fa-arrow-up-from-bracket"></i>
+                    <span>写真アプリへ保存</span>
+                </button>
+                <button id="deleteMediaBtn" class="bg-red-500/20 hover:bg-red-500/40 text-red-300 border border-red-500/30 text-xs px-2.5 py-1.5 rounded-full flex items-center gap-1" title="削除">
                     <i class="fa-solid fa-trash"></i>
-                    <span>削除</span>
                 </button>
             </div>
         </div>
@@ -682,10 +704,10 @@
          * ============================================================================
          * SILENT PRO CAMERA STUDIO — COMPLETE PRODUCTION ENGINE
          * 1. Zero-Lag Native GPU Video Layer + Hybrid Gyro & Optical-Flow EIS Stabilization
-         * 2. Exclusive Full-Screen Grid Library & Direct-Overwrite Viewer/Editor
-         * 3. Zero-Black-Border 1.0x–100.0x Hybrid Zoom + 1-Finger Pan
-         * 4. Multi-Stage Tap-to-Focus + AI Distance-Adaptive Auto-Tracking
-         * 5. Long Exposure & Lunar Photography (Continuous AF/AE + Meeus AR Sky Finder)
+         * 2. Moon Mode Camera Framing Lock + Above-Horizon Directional Arrow HUD
+         * 3. iOS Photos App Direct Save (Web Share API Files + Desktop Download Fallback)
+         * 4. Exclusive Full-Screen Grid Library & Direct-Overwrite Viewer/Editor
+         * 5. Zero-Black-Border 1.0x–100.0x Hybrid Zoom + 1-Finger Pan + AI Auto-Tracking
          * ============================================================================
          */
 
@@ -748,9 +770,9 @@
 
             // Hybrid Gyroscope + Optical-Flow Image Stabilization (手振れ補正)
             eisEnabled: true,
-            eisOffsetX: 0,       // Compensated horizontal shift in percent (-5.0..+5.0)
-            eisOffsetY: 0,       // Compensated vertical shift in percent (-5.0..+5.0)
-            eisAngleDeg: 0,      // Compensated roll angle in degrees (-2.2..+2.2)
+            eisOffsetX: 0,
+            eisOffsetY: 0,
+            eisAngleDeg: 0,
             gyroTargetX: 0,
             gyroTargetY: 0,
             gyroTargetRoll: 0,
@@ -1068,14 +1090,19 @@
 
         // ============================================================================
         // 3. HYBRID GYROSCOPE + OPTICAL-FLOW IMAGE STABILIZATION ENGINE (手振れ補正)
+        //    (Automatically locked in Moon mode so moving the phone never moves the image)
         // ============================================================================
+        function isStabilizationActiveForCurrentMode() {
+            return state.eisEnabled && state.mode !== 'moon';
+        }
+
         function updateOpticalFlowStabilization(timestamp) {
-            if (!state.eisEnabled || !state.isCameraReady || rawVideo.videoWidth === 0) {
+            if (!isStabilizationActiveForCurrentMode() || !state.isCameraReady || rawVideo.videoWidth === 0) {
                 state.flowAccumX *= 0.8;
                 state.flowAccumY *= 0.8;
                 return;
             }
-            if (timestamp - state.lastFlowTime < 32) return; // ~30Hz lightweight 64x36 frame-shift estimator
+            if (timestamp - state.lastFlowTime < 32) return;
             state.lastFlowTime = timestamp;
 
             const fw = 64;
@@ -1088,7 +1115,6 @@
             }
 
             if (state.prevFlowLuma) {
-                // Fast SAD (Sum of Absolute Differences) block search over [-4..+4] pixels
                 let bestDx = 0;
                 let bestDy = 0;
                 let bestSad = Infinity;
@@ -1113,7 +1139,6 @@
                     }
                 }
 
-                // High-pass shake filter: cancels rapid hand tremors while allowing intentional camera pans
                 const shiftPctX = (bestDx / fw) * 100;
                 const shiftPctY = (bestDy / fh) * 100;
                 state.flowAccumX = Math.max(-4.5, Math.min(4.5, state.flowAccumX * 0.78 - shiftPctX * 0.75));
@@ -1124,14 +1149,16 @@
         }
 
         function stepStabilizationSpring() {
-            if (!state.eisEnabled) {
-                state.eisOffsetX += (0 - state.eisOffsetX) * 0.25;
-                state.eisOffsetY += (0 - state.eisOffsetY) * 0.25;
-                state.eisAngleDeg += (0 - state.eisAngleDeg) * 0.25;
+            if (!isStabilizationActiveForCurrentMode()) {
+                state.eisOffsetX = 0;
+                state.eisOffsetY = 0;
+                state.eisAngleDeg = 0;
+                state.gyroTargetX = 0;
+                state.gyroTargetY = 0;
+                state.gyroTargetRoll = 0;
                 return;
             }
 
-            // Combine Gyroscope high-frequency tremor cancellation + Optical-Flow frame shift cancellation
             const combinedTargetX = Math.max(-5.2, Math.min(5.2, state.gyroTargetX + state.flowAccumX));
             const combinedTargetY = Math.max(-5.2, Math.min(5.2, state.gyroTargetY + state.flowAccumY));
 
@@ -1139,7 +1166,6 @@
             state.eisOffsetY += (combinedTargetY - state.eisOffsetY) * 0.42;
             state.eisAngleDeg += (state.gyroTargetRoll - state.eisAngleDeg) * 0.38;
 
-            // Decay gyro targets smoothly back toward center so intentional turns don't saturate
             state.gyroTargetX *= 0.84;
             state.gyroTargetY *= 0.84;
             state.gyroTargetRoll *= 0.82;
@@ -1169,9 +1195,9 @@
                 }
             }
 
-            // 1.12x overscan margin when Stabilization is ON ensures compensated shifts & roll never reveal black borders!
+            const activeStab = isStabilizationActiveForCurrentMode();
             const baseGpuScale = Math.max(1.0, state.currentZoom / (state.hasHardwareZoom ? state.appliedHwZoom : 1.0));
-            const stabOverscan = state.eisEnabled ? 1.12 : 1.0;
+            const stabOverscan = activeStab ? 1.12 : 1.0;
             const totalGpuScale = baseGpuScale * stabOverscan;
 
             const maxPanNorm = Math.max(0, (baseGpuScale - 1) / (2 * baseGpuScale));
@@ -1195,9 +1221,9 @@
                 resetPanBtn.classList.remove('flex');
             }
 
-            const eisShiftX = state.eisEnabled ? state.eisOffsetX : 0;
-            const eisShiftY = state.eisEnabled ? state.eisOffsetY : 0;
-            const eisRot = state.eisEnabled ? state.eisAngleDeg : 0;
+            const eisShiftX = activeStab ? state.eisOffsetX : 0;
+            const eisShiftY = activeStab ? state.eisOffsetY : 0;
+            const eisRot = activeStab ? state.eisAngleDeg : 0;
             const panXPercent = state.panNormX * 100 + eisShiftX;
             const panYPercent = state.panNormY * 100 + eisShiftY;
 
@@ -1217,12 +1243,13 @@
             const vh = rawVideo.videoHeight;
             if (!vw || !vh) return;
 
+            const activeStab = isStabilizationActiveForCurrentMode();
             const baseGpuScale = Math.max(1.0, state.currentZoom / (state.hasHardwareZoom ? state.appliedHwZoom : 1.0));
-            const stabOverscan = state.eisEnabled ? 1.12 : 1.0;
+            const stabOverscan = activeStab ? 1.12 : 1.0;
             const effectiveScale = baseGpuScale * stabOverscan;
 
-            const eisNormX = state.eisEnabled ? (state.eisOffsetX / 100) : 0;
-            const eisNormY = state.eisEnabled ? (state.eisOffsetY / 100) : 0;
+            const eisNormX = activeStab ? (state.eisOffsetX / 100) : 0;
+            const eisNormY = activeStab ? (state.eisOffsetY / 100) : 0;
 
             const centerX = state.mode === 'tracking'
                 ? state.smoothCamX
@@ -1649,7 +1676,7 @@
         }
 
         // ============================================================================
-        // 7. MOON MODE: CONTINUOUS BACKGROUND AF + AUTO-EXPOSURE + MEEUS EPHEMERIS
+        // 7. MOON MODE: LOCKED CAMERA FEED + CONTINUOUS AF/AE + ABOVE-HORIZON ARROW HUD
         // ============================================================================
         function runBackgroundMoonOptimization(timestamp) {
             if (state.mode !== 'moon' || !state.isCameraReady || rawVideo.videoWidth === 0) return;
@@ -1817,35 +1844,64 @@
             const info = computeLunarEphemeris(new Date(), state.userLat, state.userLon);
             state.moonCoords = info;
 
+            const isAboveHorizon = info.altitude > 0;
             document.getElementById('moonAzimuthText').textContent = `${getCompassCardinal(info.azimuth)} ${info.azimuth.toFixed(1)}°`;
-            document.getElementById('moonAltitudeText').textContent = `${info.altitude.toFixed(1)}° ${info.altitude < 0 ? '(地平線下)' : ''}`;
+            document.getElementById('moonAltitudeText').textContent = `${info.altitude.toFixed(1)}° ${isAboveHorizon ? '(地平線上)' : '(地平線下)'}`;
             document.getElementById('moonPhaseText').textContent = `${info.phaseName} (${info.illumination}%)`;
 
             const guideBox = document.getElementById('moonDirectionGuide');
             const guideText = document.getElementById('moonGuideText');
-            const pointer = document.getElementById('arMoonPointer');
+            const arrowHud = document.getElementById('moonAboveHorizonArrowHud');
+            const arrowRotator = document.getElementById('moonArrowRotator');
+            const arrowBadge = document.getElementById('moonArrowBadge');
+            const arrowPromptPill = document.getElementById('moonArrowPromptPill');
+            const belowPill = document.getElementById('moonBelowHorizonPill');
+            const belowText = document.getElementById('moonBelowHorizonText');
 
-            if (info.altitude < -2) {
-                guideText.textContent = '現在月は地平線の下にあります';
+            if (!isAboveHorizon) {
+                arrowHud.classList.add('hidden');
+                belowPill.classList.remove('hidden');
+                belowText.textContent = `現在、月は地平線の下にあります (高度 ${info.altitude.toFixed(1)}°)`;
+                guideText.textContent = '現在月は地平線の下です';
+                guideBox.className = 'mt-0.5 bg-white/10 border border-white/20 rounded-lg px-2 py-1 text-[10px] font-bold text-gray-300 flex items-center justify-between gap-1';
                 return;
             }
+
+            // Moon is ABOVE the horizon: Show clear directional arrow HUD
+            belowPill.classList.add('hidden');
+            arrowHud.classList.remove('hidden');
+
             if (state.deviceHeading === null) {
-                guideText.textContent = `${getCompassCardinal(info.azimuth)} 高さ${Math.round(info.altitude)}°へ`;
+                const defaultAngle = info.azimuth;
+                arrowRotator.style.transform = `rotate(${defaultAngle}deg)`;
+                const hint = `${getCompassCardinal(info.azimuth)} (${Math.round(info.azimuth)}°) 高さ ${Math.round(info.altitude)}°`;
+                guideText.textContent = hint;
+                arrowPromptPill.textContent = `月方向: ${hint} へカメラを向けてください`;
                 return;
             }
 
             let dAz = ((info.azimuth - state.deviceHeading + 540) % 360) - 180;
             let dAlt = info.altitude - state.devicePitch;
-            pointer.style.transform = `rotate(${Math.atan2(dAz, dAlt) * (180 / Math.PI)}deg)`;
+            const arrowAngleDeg = Math.atan2(dAz, dAlt) * (180 / Math.PI);
+            arrowRotator.style.transform = `rotate(${arrowAngleDeg.toFixed(1)}deg)`;
 
             if (Math.hypot(dAz, dAlt) < 7.5) {
                 guideText.textContent = '🎯 月を捕捉圏内に捉えました！';
                 guideBox.className = 'mt-0.5 bg-emerald-500/30 border border-emerald-400 rounded-lg px-2 py-1 text-[10px] font-bold text-emerald-200 flex items-center justify-between gap-1';
+                arrowBadge.className = '-mt-4 bg-emerald-400 text-black px-2.5 py-1 rounded-full shadow-[0_0_16px_#34d399] flex items-center gap-1 font-bold text-[11px]';
+                arrowBadge.innerHTML = '<i class="fa-solid fa-check"></i><i class="fa-solid fa-moon text-[10px]"></i>';
+                arrowPromptPill.textContent = '🎯 月を捕捉圏内に捉えました！そのまま撮影できます';
+                arrowPromptPill.className = 'mt-2 fast-panel border border-emerald-400 text-emerald-300 px-3 py-1 rounded-full text-[11px] font-bold shadow-lg whitespace-nowrap';
             } else {
-                const lr = Math.abs(dAz) < 4 ? '' : (dAz > 0 ? `右へ${Math.round(dAz)}° ` : `左へ${Math.round(Math.abs(dAz))}° `);
-                const ud = Math.abs(dAlt) < 4 ? '' : (dAlt > 0 ? `上へ${Math.round(dAlt)}°` : `下へ${Math.round(Math.abs(dAlt))}°`);
-                guideText.textContent = `${lr}${ud}`.trim();
+                const lr = Math.abs(dAz) < 4 ? '' : (dAz > 0 ? `右へ ${Math.round(dAz)}° ` : `左へ ${Math.round(Math.abs(dAz))}° `);
+                const ud = Math.abs(dAlt) < 4 ? '' : (dAlt > 0 ? `上へ ${Math.round(dAlt)}°` : `下へ ${Math.round(Math.abs(dAlt))}°`);
+                const dirInstruction = `${lr}${ud}`.trim();
+                guideText.textContent = dirInstruction;
                 guideBox.className = 'mt-0.5 bg-amber-400/20 border border-amber-400/40 rounded-lg px-2 py-1 text-[10px] font-bold text-amber-200 flex items-center justify-between gap-1';
+                arrowBadge.className = '-mt-4 bg-amber-400 text-black px-2 py-1 rounded-full shadow-[0_0_15px_rgba(250,204,21,0.85)] flex items-center gap-1 font-bold text-[11px]';
+                arrowBadge.innerHTML = '<i class="fa-solid fa-arrow-up"></i><i class="fa-solid fa-moon text-[10px]"></i>';
+                arrowPromptPill.textContent = `矢印の方向 (${dirInstruction}) へカメラを移動`;
+                arrowPromptPill.className = 'mt-2 fast-panel border border-amber-400/50 text-amber-200 px-3 py-1 rounded-full text-[11px] font-bold shadow-lg whitespace-nowrap';
             }
         }
 
@@ -1877,11 +1933,14 @@
                 line.style.transform = `rotate(${-tilt}deg)`;
                 line.style.backgroundColor = Math.abs(tilt) < 1.5 ? '#34d399' : '#facc15';
             }
+            if (state.mode === 'moon') {
+                updateAstronomicalMoonHud();
+            }
         }
 
-        // High-Sensitivity Gyroscope Micro-Shake Counter-Compensation (Action Mode EIS)
+        // High-Sensitivity Gyroscope Micro-Shake Counter-Compensation (Locked during Moon mode)
         window.addEventListener('devicemotion', (e) => {
-            if (!state.eisEnabled) {
+            if (!isStabilizationActiveForCurrentMode()) {
                 state.gyroTargetX = 0;
                 state.gyroTargetY = 0;
                 state.gyroTargetRoll = 0;
@@ -1916,7 +1975,7 @@
 
         document.getElementById('enableCompassBtn').addEventListener('click', async () => {
             await requestMotionAndOrientationPermissions();
-            showToast('コンパス・手振れ補正ジャイロを有効化しました');
+            showToast('コンパス・方位センサーを有効化しました');
         });
 
         // ============================================================================
@@ -1951,13 +2010,12 @@
                     state.smoothCamY += (targetY - state.smoothCamY) * 0.18;
                 }
 
-                // Hybrid Optical-Flow + Gyroscope Stabilization Update
-                if (state.eisEnabled) {
+                if (isStabilizationActiveForCurrentMode()) {
                     updateOpticalFlowStabilization(timestamp);
                 }
                 stepStabilizationSpring();
 
-                if (Math.abs(state.currentZoom - prevZoom) > 0.0005 || state.mode === 'tracking' || state.mode === 'moon' || state.eisEnabled) {
+                if (Math.abs(state.currentZoom - prevZoom) > 0.0005 || state.mode === 'tracking' || state.mode === 'moon' || isStabilizationActiveForCurrentMode()) {
                     applyLiveVideoGpuTransformAndFilter(false);
                 }
 
@@ -2137,7 +2195,7 @@
         }
 
         // ============================================================================
-        // 9. PERSISTENT INDEXEDDB + EXCLUSIVE GRID LIBRARY + DIRECT OVERWRITE EDITOR
+        // 9. PERSISTENT INDEXEDDB + IOS PHOTOS APP EXPORT (WEB SHARE API) + EDITOR
         // ============================================================================
         function generateThumbnailDataUrl(sourceCanvasOrVideo, maxDim = 360) {
             try {
@@ -2301,6 +2359,68 @@
             const tx = state.db.transaction('media', 'readwrite');
             tx.objectStore('media').delete(id);
         }
+
+        /**
+         * Export directly to iPhone Photos App via iOS Web Share Sheet (`navigator.share({ files })`),
+         * falling back seamlessly to standard file download on desktop browsers.
+         */
+        async function exportItemsToiPhonePhotosApp(items) {
+            if (!items || items.length === 0) return;
+
+            const files = [];
+            for (const item of items) {
+                let blob = item.blob;
+                if (!(blob instanceof Blob) && item.buffer) {
+                    blob = new Blob([item.buffer], { type: item.mimeType || (item.type === 'video' ? 'video/mp4' : 'image/jpeg') });
+                }
+                if (!blob) continue;
+
+                const cleanExt = item.type === 'image' ? 'jpg' : (item.ext === 'mp4' ? 'mp4' : 'webm');
+                const cleanMime = item.type === 'image' ? 'image/jpeg' : (cleanExt === 'mp4' ? 'video/mp4' : 'video/webm');
+                const fileName = `SilentCam_${Math.floor(item.id)}.${cleanExt}`;
+                files.push(new File([blob], fileName, { type: cleanMime }));
+            }
+
+            if (files.length === 0) return;
+
+            // iOS Safari / Mobile Web Share API -> Tapping "画像を保存" / "ビデオを保存" saves directly into iPhone Photos
+            if (navigator.share && navigator.canShare && navigator.canShare({ files })) {
+                try {
+                    await navigator.share({
+                        files,
+                        title: '写真アプリへ保存'
+                    });
+                    showToast('共有シートで「画像を保存」を選ぶと写真アプリに入ります');
+                    return;
+                } catch (err) {
+                    if (err && err.name === 'AbortError') return;
+                }
+            }
+
+            // Desktop / Non-Share Fallback: Direct File Download
+            for (const item of items) {
+                const a = document.createElement('a');
+                a.href = item.dataUrl || item.url;
+                a.download = `silent_cam_${Math.floor(item.id)}.${item.ext}`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+            }
+            showToast(`${items.length}件のファイルを端末へ保存しました`);
+        }
+
+        document.getElementById('saveToPhotosAppBtn').addEventListener('click', () => {
+            if (state.selectedMediaIndex >= 0 && state.mediaItems[state.selectedMediaIndex]) {
+                exportItemsToiPhonePhotosApp([state.mediaItems[state.selectedMediaIndex]]);
+            }
+        });
+
+        document.getElementById('batchSavePhotosBtn').addEventListener('click', () => {
+            const selectedItems = state.mediaItems.filter(item => state.selectedIdsSet.has(item.id));
+            if (selectedItems.length > 0) {
+                exportItemsToiPhonePhotosApp(selectedItems);
+            }
+        });
 
         const IPHONE_ADJUST_PARAMS = [
             { key: 'exposure',    name: '露出',             icon: 'fa-sun', min: -100, max: 100 },
@@ -2494,7 +2614,6 @@
             bakeCanvas.toBlob((blob) => callback(blob, thumbUrl), 'image/jpeg', 0.98);
         }
 
-        // Photo Stage Pinch-to-Zoom, Pan & Double-Tap Zoom Inspection (No before/after comparison)
         const photoStage = document.getElementById('photoStageWrapper');
         const photoTransformBox = document.getElementById('photoTransformBox');
         let stagePinchDist = 0;
@@ -2771,7 +2890,7 @@
                 isBursting = false;
                 document.getElementById('statusBadge').classList.add('hidden');
                 document.getElementById('statusBadge').classList.remove('flex');
-                showToast(`高速無音連写で ${state.burstCount}枚 ローカル保存しました`);
+                showToast(`高速無音連写で ${state.burstCount}枚 保存しました`);
                 return true;
             }
             return false;
@@ -2812,7 +2931,7 @@
             const targetFps = Math.round(settings.frameRate || state.desiredFps || 60);
             const gpuScale = Math.max(1.0, state.currentZoom / (state.hasHardwareZoom ? state.appliedHwZoom : 1.0));
             const needsCanvasPipeline = (
-                state.eisEnabled ||
+                isStabilizationActiveForCurrentMode() ||
                 state.mode === 'tracking' ||
                 gpuScale > 1.02 ||
                 state.colorFilter !== 'natural' ||
@@ -2836,10 +2955,10 @@
             state.recordedChunks = [];
             const mimeTypes = [
                 'video/mp4;codecs=avc1',
+                'video/mp4',
                 'video/webm;codecs=vp9',
                 'video/webm;codecs=vp8',
-                'video/webm',
-                'video/mp4'
+                'video/webm'
             ];
             let selectedMime = '';
             for (const mt of mimeTypes) {
@@ -2859,11 +2978,11 @@
             state.mediaRecorder.ondataavailable = (e) => { if (e.data && e.data.size > 0) state.recordedChunks.push(e.data); };
             state.mediaRecorder.onstop = () => {
                 const durationSec = Math.max(1, (performance.now() - state.recordStartTime) / 1000);
-                const blob = new Blob(state.recordedChunks, { type: selectedMime || 'video/webm' });
-                const ext = (selectedMime && selectedMime.includes('mp4')) ? 'mp4' : 'webm';
+                const blob = new Blob(state.recordedChunks, { type: selectedMime || 'video/mp4' });
+                const ext = (selectedMime && selectedMime.includes('webm')) ? 'webm' : 'mp4';
                 const label = state.mode === 'tracking' ? `AI追尾 ${targetFps}fps` : `動画 ${targetFps}fps`;
                 saveMediaBlobToDB(blob, ext, label, videoThumbDataUrl, durationSec);
-                showToast(`${label}をローカル保存しました`);
+                showToast(`${label}を保存しました`);
             };
 
             state.mediaRecorder.start(250);
@@ -2938,7 +3057,7 @@
             updateShutterProgress(0);
             document.getElementById('statusBadge').classList.add('hidden');
             document.getElementById('statusBadge').classList.remove('flex');
-            showToast(`${modeName}をローカル保存しました`);
+            showToast(`${modeName}を保存しました`);
         }
 
         // UI & Mode Switching
@@ -2990,7 +3109,7 @@
             clearTimeout(state.toastTimer);
             state.toastTimer = setTimeout(() => {
                 banner.classList.add('opacity-0');
-            }, 1800);
+            }, 1900);
         }
 
         function switchMode(newMode) {
@@ -3016,6 +3135,9 @@
 
             if (newMode === 'moon') {
                 state.moonPeakSharpness = 0;
+                state.eisOffsetX = 0;
+                state.eisOffsetY = 0;
+                state.eisAngleDeg = 0;
                 if (state.targetZoom < 5) setTargetZoom(15.0, false);
                 updateAstronomicalMoonHud();
             } else {
@@ -3235,8 +3357,7 @@
         function openExclusiveDetailViewer(index) {
             state.isMultiSelectMode = false;
             state.selectedIdsSet.clear();
-            document.getElementById('batchDeleteBtn').classList.add('hidden');
-            document.getElementById('batchDeleteBtn').classList.remove('flex');
+            updateBatchActionUI();
             document.getElementById('toggleMultiSelectBtn').textContent = '選択';
 
             galleryModalEl.classList.remove('open');
@@ -3337,7 +3458,7 @@
                     if (state.isMultiSelectMode) {
                         if (state.selectedIdsSet.has(item.id)) state.selectedIdsSet.delete(item.id);
                         else state.selectedIdsSet.add(item.id);
-                        updateBatchDeleteUI();
+                        updateBatchActionUI();
                         renderLibraryGrid();
                     } else {
                         openExclusiveDetailViewer(idx);
@@ -3347,16 +3468,23 @@
             });
         }
 
-        function updateBatchDeleteUI() {
+        function updateBatchActionUI() {
             const count = state.selectedIdsSet.size;
-            const btn = document.getElementById('batchDeleteBtn');
+            const delBtn = document.getElementById('batchDeleteBtn');
+            const saveBtn = document.getElementById('batchSavePhotosBtn');
             document.getElementById('batchDeleteCountText').textContent = `削除 (${count})`;
+            document.getElementById('batchSaveCountText').textContent = `写真へ保存 (${count})`;
+
             if (state.isMultiSelectMode && count > 0) {
-                btn.classList.remove('hidden');
-                btn.classList.add('flex');
+                delBtn.classList.remove('hidden');
+                delBtn.classList.add('flex');
+                saveBtn.classList.remove('hidden');
+                saveBtn.classList.add('flex');
             } else {
-                btn.classList.add('hidden');
-                btn.classList.remove('flex');
+                delBtn.classList.add('hidden');
+                delBtn.classList.remove('flex');
+                saveBtn.classList.add('hidden');
+                saveBtn.classList.remove('flex');
             }
         }
 
@@ -3364,7 +3492,7 @@
             state.isMultiSelectMode = false;
             state.selectedIdsSet.clear();
             document.getElementById('toggleMultiSelectBtn').textContent = '選択';
-            updateBatchDeleteUI();
+            updateBatchActionUI();
             openExclusiveGridLibrary();
         });
 
@@ -3376,7 +3504,7 @@
             state.isMultiSelectMode = !state.isMultiSelectMode;
             state.selectedIdsSet.clear();
             document.getElementById('toggleMultiSelectBtn').textContent = state.isMultiSelectMode ? 'キャンセル' : '選択';
-            updateBatchDeleteUI();
+            updateBatchActionUI();
             renderLibraryGrid();
         });
 
@@ -3388,7 +3516,7 @@
             state.selectedIdsSet.clear();
             state.isMultiSelectMode = false;
             document.getElementById('toggleMultiSelectBtn').textContent = '選択';
-            updateBatchDeleteUI();
+            updateBatchActionUI();
             updateGalleryThumbnail();
             renderLibraryGrid();
             showToast(`${toDelete.length}件のメディアを削除しました`);
@@ -3433,7 +3561,6 @@
         document.getElementById('flipHorizontalBtn').addEventListener('click', () => { editorState.flipH = !editorState.flipH; applyInstantGpuEditorPreview(); });
         document.getElementById('resetEditsBtn').addEventListener('click', () => { resetEditorValues(); applyInstantGpuEditorPreview(); });
 
-        // Direct Overwrite Save: Replaces existing image in-place with "修正済み" status
         document.getElementById('saveEditedPhotoBtn').addEventListener('click', () => {
             const targetIdx = state.selectedMediaIndex;
             if (targetIdx < 0) return;
@@ -3519,9 +3646,6 @@
             }
 
             document.getElementById('previewMetaBadge').textContent = `${current.label} • ${current.dateStr || ''} ${current.timestamp}`;
-            const dlBtn = document.getElementById('downloadMediaBtn');
-            dlBtn.href = current.dataUrl || current.url;
-            dlBtn.download = `silent_cam_${Math.floor(current.id)}.${current.ext}`;
 
             const strip = document.getElementById('galleryStrip');
             strip.innerHTML = '';
