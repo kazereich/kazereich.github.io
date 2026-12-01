@@ -3,14 +3,14 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Silent Pro Camera Studio | 完全無音・ゼロ遅延プロカメラ</title>
+    <title>Silent Pro Camera Studio | 完全無音・手振れ補正プロカメラ</title>
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- FontAwesome Icons -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     <!-- Google Fonts: Inter & Noto Sans JP -->
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
-    <!-- TensorFlow.js & Fast COCO-SSD (Loaded asynchronously without blocking GPU video preview) -->
+    <!-- TensorFlow.js & Fast COCO-SSD -->
     <script defer src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.17.0/dist/tf.min.js"></script>
     <script defer src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js"></script>
 
@@ -28,13 +28,11 @@
         .no-scrollbar::-webkit-scrollbar { display: none; }
         .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
 
-        /* Lightweight GPU-friendly dark surfaces (zero backdrop-filter lag) */
         .fast-panel {
-            background-color: rgba(12, 13, 17, 0.90);
+            background-color: rgba(12, 13, 17, 0.92);
             border: 1px solid rgba(255, 255, 255, 0.14);
         }
 
-        /* Hardware-accelerated direct video layer */
         #rawVideo {
             will-change: transform, filter;
             transform-origin: center center;
@@ -42,8 +40,8 @@
         }
 
         @keyframes focusPulse {
-            0% { transform: translate(-50%, -50%) scale(1.5); opacity: 0.3; }
-            60% { transform: translate(-50%, -50%) scale(0.94); opacity: 1; }
+            0% { transform: translate(-50%, -50%) scale(1.45); opacity: 0.3; }
+            60% { transform: translate(-50%, -50%) scale(0.95); opacity: 1; }
             100% { transform: translate(-50%, -50%) scale(1.0); opacity: 1; }
         }
         .focus-reticle {
@@ -65,17 +63,41 @@
             box-shadow: 0 0 12px rgba(250, 204, 21, 0.55);
         }
 
-        /* iOS Safari safe viewer stage sizing so image/video never collapses to 0px */
+        /* Exclusive Full-Screen Modal Layering (Prevents any grid/viewer overlap!) */
+        .gallery-modal {
+            display: none;
+            position: fixed;
+            inset: 0;
+            z-index: 2000;
+            background-color: #000000;
+            flex-direction: column;
+        }
+        .gallery-modal.open {
+            display: flex;
+        }
+
+        .viewer-modal {
+            display: none;
+            position: fixed;
+            inset: 0;
+            z-index: 2500;
+            background-color: #000000;
+            flex-direction: column;
+        }
+        .viewer-modal.open {
+            display: flex;
+        }
+
         .viewer-stage {
             position: relative;
             flex: 1 1 auto;
             width: 100%;
-            height: calc(100dvh - 148px);
-            min-height: 280px;
+            min-height: 220px;
             display: flex;
             align-items: center;
             justify-content: center;
             overflow: hidden;
+            background-color: #000000;
         }
 
         input[type=range] {
@@ -105,16 +127,16 @@
 </head>
 <body class="h-[100dvh] w-screen flex flex-col justify-between relative bg-black">
 
-    <!-- Offscreen Capture / AI / Focus / Analysis Canvases (Never copied on idle preview frames) -->
+    <!-- Offscreen Capture / AI / Focus / Optical-Flow Stabilization Canvases -->
     <canvas id="captureCanvas" class="hidden"></canvas>
     <canvas id="aiWorkCanvas" width="256" height="192" class="hidden"></canvas>
     <canvas id="analysisCanvas" width="128" height="128" class="hidden"></canvas>
+    <canvas id="flowCanvas" width="64" height="36" class="hidden"></canvas>
 
     <!-- =========================================================================
-         IPHONE PRO MAX STYLE TOP-LEFT DYNAMIC PILL & PRO HUD BAR
+         IPHONE PRO MAX TOP-LEFT DYNAMIC PILL & PRO HUD BAR
          ========================================================================= -->
     <header class="z-30 w-full px-3 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2 flex items-center justify-between fast-panel border-x-0 border-t-0 gap-1.5">
-        <!-- iPhone Pro Max Style Top-Left Dynamic Telemetry & Action Stabilization Pill -->
         <div class="flex items-center gap-1.5 min-w-0">
             <div class="flex items-center bg-neutral-900/95 border border-white/15 rounded-full p-0.5 shadow-lg">
                 <!-- Silent Badge -->
@@ -131,10 +153,11 @@
                     <span id="hwZoomBadge" class="hidden text-cyan-300 text-[9px]">OPT</span>
                 </button>
 
-                <!-- Action Mode Image Stabilization (手振れ補正) Toggle -->
-                <button id="eisToggleBtn" class="flex items-center gap-1 px-2 py-1 rounded-full text-[10px] font-bold bg-amber-400 text-black active:scale-95 transition" title="手振れ補正 (アクションモード) ON/OFF">
+                <!-- Hybrid Gyro + Optical-Flow Image Stabilization (手振れ補正) Toggle -->
+                <button id="eisToggleBtn" class="flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-400 text-black active:scale-95 transition" title="手振れ補正 (アクションモード) ON/OFF">
                     <i class="fa-solid fa-hand-sparkles text-[10px]"></i>
-                    <span id="eisBtnLabel">手振れ補正</span>
+                    <span id="eisBtnLabel">手振れ補正 ON</span>
+                    <span id="eisActiveDot" class="w-1.5 h-1.5 rounded-full bg-emerald-700"></span>
                 </button>
             </div>
         </div>
@@ -205,13 +228,8 @@
          ========================================================================= -->
     <main id="viewportOuter" class="relative flex-1 w-full overflow-hidden flex items-center justify-center bg-black">
         <div id="viewfinderFrame" class="relative w-full h-full flex items-center justify-center overflow-hidden bg-black shadow-2xl">
-            <!-- Direct GPU-Composited Native Hardware Camera Video -->
             <video id="rawVideo" class="w-full h-full object-cover block" playsinline muted autoplay></video>
-
-            <!-- Long Exposure Accumulation Canvas (Shown ONLY during active Long Exposure) -->
             <canvas id="longExposureCanvas" class="hidden absolute inset-0 w-full h-full object-cover pointer-events-none"></canvas>
-
-            <!-- Lightweight Interactive Overlay Canvas (Tap-to-Focus + AI Bounding Boxes) -->
             <canvas id="overlayCanvas" class="absolute inset-0 w-full h-full pointer-events-auto cursor-crosshair touch-none"></canvas>
 
             <!-- Rule of Thirds 3x3 Grid Overlay -->
@@ -287,7 +305,6 @@
 
         <!-- MOON MODE HUD: Wide-Angle PiP + Continuous Background AF + AR Sky Moon Finder -->
         <div id="moonHudLayer" class="hidden pointer-events-none absolute inset-0 z-20">
-            <!-- Top-Left Wide-Angle Alignment Guide (PiP) -->
             <div class="absolute top-3 left-3 w-28 h-28 sm:w-32 sm:h-32 rounded-2xl overflow-hidden border-2 border-amber-400/85 shadow-2xl bg-black">
                 <canvas id="moonPipCanvas" width="128" height="128" class="w-full h-full object-cover"></canvas>
                 <div class="absolute bottom-1 left-1.5 right-1.5 flex justify-between items-center text-[10px] font-mono text-amber-300 bg-black/80 px-1.5 py-0.5 rounded">
@@ -296,7 +313,6 @@
                 </div>
             </div>
 
-            <!-- Top-Right Continuous Background AF & Astronomical Moon Ephemeris HUD -->
             <div class="absolute top-3 right-3 fast-panel rounded-2xl p-2.5 max-w-[215px] flex flex-col gap-1.5 shadow-2xl pointer-events-auto">
                 <div class="flex items-center justify-between gap-2 border-b border-white/10 pb-1">
                     <div class="flex items-center gap-1.5">
@@ -331,7 +347,6 @@
                 </button>
             </div>
 
-            <!-- Center AR Moon Vector Ring -->
             <div id="arMoonVectorRing" class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-44 h-44 rounded-full border border-dashed border-amber-400/35 flex items-center justify-center">
                 <div id="arMoonPointer" class="w-full h-full flex items-start justify-center">
                     <div class="-mt-3 bg-amber-400 text-black w-6 h-6 rounded-full flex items-center justify-center shadow-[0_0_12px_#facc15]">
@@ -353,17 +368,14 @@
             </button>
         </div>
 
-        <!-- 1-FINGER PAN RESET PILL (Shown when zoomed > 1.0x and panned off-center) -->
+        <!-- 1-FINGER PAN RESET PILL -->
         <button id="resetPanPillBtn" class="hidden absolute top-3 left-3 z-20 fast-panel border border-amber-400/50 text-amber-300 px-3 py-1 rounded-full text-[11px] font-bold shadow-lg flex items-center gap-1.5 active:scale-95 transition">
             <i class="fa-solid fa-arrows-to-dot"></i>
             <span>中央リセット</span>
         </button>
 
-        <!-- =====================================================================
-             ZERO-BLACK-BORDER IPHONE-STYLE 1.0x–100.0x PRECISION ZOOM DECK
-             ===================================================================== -->
+        <!-- ZERO-BLACK-BORDER IPHONE-STYLE 1.0x–100.0x PRECISION ZOOM DECK -->
         <div id="iphoneZoomDeck" class="absolute bottom-2.5 left-1/2 -translate-x-1/2 z-30 flex flex-col items-center gap-2 w-full max-w-md px-3">
-            <!-- Expandable Tactile Inertia Tick-Mark Zoom Wheel -->
             <div id="zoomWheelContainer" class="hidden w-full fast-panel rounded-2xl px-3 py-2.5 shadow-2xl border border-amber-400/45">
                 <div class="flex items-center justify-between text-[11px] font-mono mb-1.5">
                     <span id="focalLengthReadout" class="text-cyan-300 font-bold">24mm 広角</span>
@@ -382,7 +394,6 @@
                 </div>
             </div>
 
-            <!-- Quick Optical/Sensor Zoom Pills (0.6x only shown if hardware ultra-wide exists -> 0 black bars!) -->
             <div id="zoomPillsBar" class="flex items-center gap-1 fast-panel px-2 py-1 rounded-full shadow-xl">
                 <button id="ultraWideLensBtn" data-zoom="0.6" class="hidden iphone-zoom-pill w-7 h-7 sm:w-8 sm:h-8 rounded-full text-[11px] font-bold text-gray-200 hover:text-white transition-transform items-center justify-center">.6</button>
                 <button data-zoom="1.0" class="iphone-zoom-pill zoom-pill-active w-7 h-7 sm:w-8 sm:h-8 rounded-full text-[11px] font-bold transition-transform flex items-center justify-center">1x</button>
@@ -398,7 +409,7 @@
             </div>
         </div>
 
-        <!-- Singleton Toast Notification (Never duplicates or stacks on rapid taps) -->
+        <!-- Singleton Toast Notification -->
         <div id="singletonToast" class="pointer-events-none opacity-0 transition-opacity duration-150 absolute top-14 left-1/2 -translate-x-1/2 z-30 fast-panel px-4 py-1.5 rounded-full text-xs font-medium text-white shadow-xl flex items-center gap-2 whitespace-nowrap">
             <i class="fa-solid fa-circle-check text-emerald-400 shrink-0"></i>
             <span id="toastText">保存しました</span>
@@ -410,7 +421,6 @@
          ========================================================================= -->
     <section id="modeControlsPanel" class="z-30 w-full px-3.5 py-2 fast-panel border-x-0 border-b-0 flex flex-col gap-2">
         <div class="flex items-center justify-between gap-2">
-            <!-- 5 Color Profiles -->
             <div class="flex items-center gap-1 overflow-x-auto no-scrollbar">
                 <button data-filter="natural" class="filter-chip px-2 py-0.5 rounded-md text-[11px] font-bold bg-amber-400 text-black whitespace-nowrap">標準</button>
                 <button data-filter="vivid" class="filter-chip px-2 py-0.5 rounded-md text-[11px] font-medium bg-white/10 text-gray-300 hover:text-white whitespace-nowrap">鮮やか</button>
@@ -419,7 +429,6 @@
                 <button data-filter="cinema" class="filter-chip px-2 py-0.5 rounded-md text-[11px] font-medium bg-white/10 text-gray-300 hover:text-white whitespace-nowrap">シネマ</button>
             </div>
 
-            <!-- Live EV Exposure Compensation Slider -->
             <div class="flex items-center gap-1.5 min-w-[130px] max-w-[170px]">
                 <i class="fa-solid fa-sun text-amber-400 text-[11px]"></i>
                 <input id="exposureSlider" type="range" min="-60" max="60" value="0" class="w-full">
@@ -500,14 +509,12 @@
         </div>
 
         <div class="w-full max-w-md flex items-center justify-between px-4">
-            <!-- Persistent Local IndexedDB Gallery Thumbnail Preview (Opens iPhone Photos Grid Library) -->
             <button id="openGalleryBtn" class="relative w-[50px] h-[50px] rounded-2xl bg-neutral-800 border-2 border-white/25 overflow-hidden flex items-center justify-center active:scale-90 transition shadow-lg group" title="iPhone風写真ライブラリを開く">
                 <img id="galleryThumbImg" class="hidden w-full h-full object-cover" alt="最新メディア">
                 <i id="galleryPlaceholderIcon" class="fa-solid fa-images text-gray-400 text-lg group-hover:text-white"></i>
                 <span id="mediaCountBadge" class="hidden absolute -top-1 -right-1 bg-amber-400 text-black text-[10px] font-bold w-5 h-5 rounded-full flex items-center justify-center shadow">0</span>
             </button>
 
-            <!-- Multi-Function Silent Shutter Button (Tap = Photo / Start-Stop, Hold = Silent Burst) -->
             <div class="relative flex items-center justify-center">
                 <svg class="w-[76px] h-[76px] -rotate-90 pointer-events-none" viewBox="0 0 80 80">
                     <circle cx="40" cy="40" r="36" stroke="rgba(255,255,255,0.2)" stroke-width="4" fill="none" />
@@ -522,7 +529,6 @@
                 </button>
             </div>
 
-            <!-- Right AI Subject Filter Button -->
             <button id="rightActionBtn" class="w-[50px] h-[50px] rounded-2xl bg-white/10 hover:bg-white/20 border border-white/15 flex flex-col items-center justify-center text-gray-200 active:scale-90 transition" title="検出対象切替">
                 <i id="rightActionIcon" class="fa-solid fa-paw text-base text-amber-300"></i>
                 <span id="rightActionLabel" class="text-[9px] mt-0.5 text-gray-300">動物/人</span>
@@ -531,48 +537,31 @@
     </footer>
 
     <!-- =========================================================================
-         IPHONE PHOTOS-STYLE GRID LIBRARY + FULL-SCREEN VIEWER + 15-PARAM EDITOR
+         EXCLUSIVE MODAL 1: IPHONE PHOTOS-STYLE GRID LIBRARY (.gallery-modal)
          ========================================================================= -->
-    <div id="galleryModal" class="hidden fixed inset-0 z-50 bg-black flex flex-col">
-        <!-- Top Bar (Responsive iPhone width layout: never clips or overlaps) -->
+    <div id="galleryModal" class="gallery-modal">
         <div class="px-3 pt-[max(0.6rem,env(safe-area-inset-top))] pb-2 border-b border-white/10 flex items-center justify-between bg-neutral-950 shrink-0 gap-2">
-            <div class="flex items-center gap-1.5 min-w-0">
-                <!-- Back to Grid Library Button (Shown when viewing a single item) -->
-                <button id="backToGridBtn" class="hidden items-center gap-1 text-amber-400 hover:text-amber-300 font-bold text-xs px-2.5 py-1.5 rounded-full bg-white/10 active:scale-95 transition shrink-0">
-                    <i class="fa-solid fa-chevron-left"></i>
-                    <span>一覧へ</span>
-                </button>
-                <div id="gridHeaderTitle" class="flex items-center gap-1.5 truncate">
-                    <i class="fa-solid fa-photo-film text-amber-400 text-sm shrink-0"></i>
-                    <h2 class="font-bold text-sm truncate">写真ライブラリ</h2>
-                    <span id="galleryTotalText" class="text-xs text-gray-400 shrink-0">(0件)</span>
-                </div>
+            <div class="flex items-center gap-1.5 truncate">
+                <i class="fa-solid fa-photo-film text-amber-400 text-sm shrink-0"></i>
+                <h2 class="font-bold text-sm truncate">写真ライブラリ</h2>
+                <span id="galleryTotalText" class="text-xs text-gray-400 shrink-0">(0件)</span>
             </div>
 
             <div class="flex items-center gap-1.5 shrink-0">
-                <!-- Multi-Select Toggle in Grid View -->
                 <button id="toggleMultiSelectBtn" class="bg-white/10 hover:bg-white/20 text-white font-semibold text-xs px-3 py-1.5 rounded-full transition">
                     選択
                 </button>
-                <!-- Batch Delete Selected Items -->
                 <button id="batchDeleteBtn" class="hidden bg-red-600 hover:bg-red-500 text-white font-bold text-xs px-3 py-1.5 rounded-full items-center gap-1 shadow">
                     <i class="fa-solid fa-trash"></i>
                     <span id="batchDeleteCountText">削除 (0)</span>
                 </button>
-                <!-- Open 15-Parameter iPhone Photo Editor (Shown in single photo detail view) -->
-                <button id="togglePhotoEditorBtn" class="hidden bg-amber-400 hover:bg-amber-300 text-black font-bold text-xs px-3 py-1.5 rounded-full items-center gap-1 shadow">
-                    <i class="fa-solid fa-sliders"></i>
-                    <span>編集</span>
-                </button>
-                <!-- Close Library Modal -->
                 <button id="closeGalleryBtn" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white">
                     <i class="fa-solid fa-xmark"></i>
                 </button>
             </div>
         </div>
 
-        <!-- VIEW 1: IPHONE PHOTOS-STYLE GRID LIBRARY -->
-        <div id="galleryGridView" class="flex-1 overflow-y-auto p-2 bg-black">
+        <div class="flex-1 overflow-y-auto p-2 bg-black">
             <div id="emptyGalleryMsg" class="h-full flex flex-col items-center justify-center text-center text-gray-500 p-6">
                 <i class="fa-regular fa-images text-4xl mb-3 text-gray-600"></i>
                 <p class="text-sm font-semibold text-gray-400 mb-1">まだ写真・動画がありません</p>
@@ -580,106 +569,123 @@
             </div>
             <div id="galleryGridContainer" class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-1.5 pb-12"></div>
         </div>
+    </div>
 
-        <!-- VIEW 2: FULL-SCREEN ZOOMABLE DETAIL VIEWER & 15-PARAMETER EDITOR -->
-        <div id="galleryDetailView" class="hidden flex-1 flex flex-col overflow-hidden bg-black">
-            <div id="galleryPreviewArea" class="viewer-stage p-2 bg-black">
-                <!-- Interactive Pinch / Double-Tap Zoomable Photo Stage -->
-                <div id="photoStageWrapper" class="hidden relative w-full h-full flex items-center justify-center overflow-hidden touch-none">
-                    <div id="photoTransformBox" class="relative flex items-center justify-center max-w-full max-h-full" style="will-change: transform;">
-                        <img id="photoPreviewImg" class="max-w-full max-h-[64dvh] w-auto h-auto object-contain shadow-2xl block opacity-100 visible" alt="プレビュー" style="will-change: filter, transform;">
-                        <div id="photoVignetteOverlay" class="pointer-events-none absolute inset-0" style="background: radial-gradient(circle, rgba(0,0,0,0) 45%, rgba(0,0,0,0) 100%);"></div>
-                    </div>
-                    <div class="absolute top-2 left-2 bg-black/75 px-2.5 py-1 rounded-full text-[10px] text-gray-300 pointer-events-none">
-                        ピンチ / ダブルタップで拡大・長押しでオリジナル比較
-                    </div>
-                </div>
+    <!-- =========================================================================
+         EXCLUSIVE MODAL 2: FULL-SCREEN VIEWER & DIRECT-OVERWRITE EDITOR (.viewer-modal)
+         Layered cleanly at z-index: 2500 with zero overlap from grid or other items!
+         ========================================================================= -->
+    <div id="viewerModal" class="viewer-modal">
+        <!-- Viewer Top Bar -->
+        <div class="px-3 pt-[max(0.6rem,env(safe-area-inset-top))] pb-2 border-b border-white/10 flex items-center justify-between bg-neutral-950 shrink-0 gap-2">
+            <button id="backToGridBtn" class="flex items-center gap-1 text-amber-400 hover:text-amber-300 font-bold text-xs px-2.5 py-1.5 rounded-full bg-white/10 active:scale-95 transition shrink-0">
+                <i class="fa-solid fa-chevron-left"></i>
+                <span>一覧へ</span>
+            </button>
 
-                <video id="previewVideo" class="hidden max-h-[64dvh] max-w-full w-auto h-auto object-contain rounded-xl shadow-2xl border border-white/10 opacity-100 visible bg-black" controls playsinline webkit-playsinline preload="auto"></video>
+            <div class="flex items-center gap-1.5 shrink-0">
+                <button id="togglePhotoEditorBtn" class="hidden bg-amber-400 hover:bg-amber-300 text-black font-bold text-xs px-3 py-1.5 rounded-full items-center gap-1 shadow">
+                    <i class="fa-solid fa-sliders"></i>
+                    <span>編集</span>
+                </button>
+                <button id="closeViewerAllBtn" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white" title="閉じる">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
             </div>
-
-            <!-- Dedicated Bottom Action Bar (Never overlaps header or clips on iPhone!) -->
-            <div id="previewActions" class="px-3 py-1.5 bg-neutral-950/90 border-t border-white/10 flex items-center justify-between gap-2 z-10 shrink-0">
-                <span id="previewMetaBadge" class="text-[11px] bg-white/10 px-2.5 py-1 rounded-full text-gray-200 truncate"></span>
-                <div class="flex items-center gap-1.5 shrink-0">
-                    <a id="downloadMediaBtn" href="#" download="silent_capture.jpg" class="bg-white/15 hover:bg-white/25 text-white font-bold text-xs px-3 py-1.5 rounded-full flex items-center gap-1">
-                        <i class="fa-solid fa-download"></i>
-                        <span>保存</span>
-                    </a>
-                    <button id="deleteMediaBtn" class="bg-red-500/20 hover:bg-red-500/40 text-red-300 border border-red-500/30 text-xs px-3 py-1.5 rounded-full flex items-center gap-1" title="削除">
-                        <i class="fa-solid fa-trash"></i>
-                        <span>削除</span>
-                    </button>
-                </div>
-            </div>
-
-            <!-- IPHONE PHOTOS-STYLE ADJUSTMENT SUITE (15 Parameters + 8 Presets + Transform) -->
-            <div id="iphonePhotoEditorDeck" class="hidden bg-neutral-950 border-t border-white/15 px-4 py-3 flex flex-col gap-2.5 z-20 shrink-0">
-                <div class="flex items-center justify-between">
-                    <div class="flex items-center gap-1.5">
-                        <button data-edittab="adjust" class="edit-tab-btn px-3 py-1 rounded-full text-xs font-bold bg-amber-400 text-black">調整 (15項目)</button>
-                        <button data-edittab="filters" class="edit-tab-btn px-3 py-1 rounded-full text-xs font-semibold bg-white/10 text-gray-300">フィルタ</button>
-                        <button data-edittab="crop" class="edit-tab-btn px-3 py-1 rounded-full text-xs font-semibold bg-white/10 text-gray-300">回転・反転</button>
-                    </div>
-                    <div class="flex items-center gap-1.5">
-                        <button id="resetEditsBtn" class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-white/10 hover:bg-white/20 text-gray-300">リセット</button>
-                        <button id="saveEditedPhotoBtn" class="px-3 py-1 rounded-full text-xs font-bold bg-emerald-400 hover:bg-emerald-300 text-black shadow">完了・保存</button>
-                    </div>
-                </div>
-
-                <!-- Tab 1: iPhone 15-Parameter Adjustment Strip & Zero-Lag GPU Slider -->
-                <div id="editPanelAdjust" class="flex flex-col gap-2">
-                    <div id="adjustParamStrip" class="flex items-center gap-2 overflow-x-auto no-scrollbar py-1"></div>
-
-                    <div class="flex items-center gap-3 bg-white/5 px-3 py-2 rounded-xl border border-white/10">
-                        <span id="activeAdjustName" class="text-xs font-bold text-amber-300 w-24 shrink-0">露出</span>
-                        <input id="activeAdjustSlider" type="range" min="-100" max="100" value="0" class="w-full">
-                        <span id="activeAdjustValue" class="text-xs font-mono text-white w-9 text-right">0</span>
-                    </div>
-                </div>
-
-                <!-- Tab 2: iPhone Built-in Filter Presets (8 Filters) -->
-                <div id="editPanelFilters" class="hidden flex items-center gap-2 overflow-x-auto no-scrollbar py-1.5">
-                    <button data-epreset="original" class="epreset-btn px-3 py-2 rounded-xl text-xs font-bold bg-amber-400 text-black shrink-0">オリジナル</button>
-                    <button data-epreset="vivid" class="epreset-btn px-3 py-2 rounded-xl text-xs font-semibold bg-white/10 text-gray-200 shrink-0">ビビッド</button>
-                    <button data-epreset="vividWarm" class="epreset-btn px-3 py-2 rounded-xl text-xs font-semibold bg-white/10 text-gray-200 shrink-0">ビビッド(暖かい)</button>
-                    <button data-epreset="vividCool" class="epreset-btn px-3 py-2 rounded-xl text-xs font-semibold bg-white/10 text-gray-200 shrink-0">ビビッド(冷たい)</button>
-                    <button data-epreset="dramatic" class="epreset-btn px-3 py-2 rounded-xl text-xs font-semibold bg-white/10 text-gray-200 shrink-0">ドラマチック</button>
-                    <button data-epreset="mono" class="epreset-btn px-3 py-2 rounded-xl text-xs font-semibold bg-white/10 text-gray-200 shrink-0">モノ</button>
-                    <button data-epreset="silvertone" class="epreset-btn px-3 py-2 rounded-xl text-xs font-semibold bg-white/10 text-gray-200 shrink-0">シルバートーン</button>
-                    <button data-epreset="noir" class="epreset-btn px-3 py-2 rounded-xl text-xs font-semibold bg-white/10 text-gray-200 shrink-0">ノアール</button>
-                </div>
-
-                <!-- Tab 3: Rotate & Flip -->
-                <div id="editPanelCrop" class="hidden flex items-center justify-center gap-3 py-1.5">
-                    <button id="rotateLeftBtn" class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-semibold flex items-center gap-1.5">
-                        <i class="fa-solid fa-rotate-left"></i><span>左90°回転</span>
-                    </button>
-                    <button id="rotateRightBtn" class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-semibold flex items-center gap-1.5">
-                        <i class="fa-solid fa-rotate-right"></i><span>右90°回転</span>
-                    </button>
-                    <button id="flipHorizontalBtn" class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-semibold flex items-center gap-1.5">
-                        <i class="fa-solid fa-left-right"></i><span>左右反転</span>
-                    </button>
-                </div>
-            </div>
-
-            <!-- Thumbnail Filmstrip at Bottom of Detail View -->
-            <div id="galleryStrip" class="h-18 border-t border-white/10 px-4 py-2 flex items-center gap-2 overflow-x-auto bg-neutral-950 shrink-0"></div>
         </div>
+
+        <!-- Exclusive Media Stage -->
+        <div class="viewer-stage p-2">
+            <div id="photoStageWrapper" class="hidden relative w-full h-full flex items-center justify-center overflow-hidden touch-none">
+                <div id="photoTransformBox" class="relative flex items-center justify-center max-w-full max-h-full" style="will-change: transform;">
+                    <img id="photoPreviewImg" class="max-w-full max-h-[64dvh] w-auto h-auto object-contain shadow-2xl block" alt="プレビュー" style="will-change: filter, transform;">
+                    <div id="photoVignetteOverlay" class="pointer-events-none absolute inset-0" style="background: none;"></div>
+                </div>
+            </div>
+
+            <video id="previewVideo" class="hidden max-h-[64dvh] max-w-full w-auto h-auto object-contain rounded-xl shadow-2xl border border-white/10 bg-black" controls playsinline webkit-playsinline preload="auto"></video>
+        </div>
+
+        <!-- Dedicated Bottom Metadata & Action Bar -->
+        <div id="previewActions" class="px-3 py-2 bg-neutral-950 border-t border-white/10 flex items-center justify-between gap-2 z-10 shrink-0">
+            <div class="flex items-center gap-1.5 min-w-0">
+                <span id="editedStatusPill" class="hidden bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0">
+                    修正済み
+                </span>
+                <span id="previewMetaBadge" class="text-[11px] bg-white/10 px-2.5 py-1 rounded-full text-gray-200 truncate"></span>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+                <a id="downloadMediaBtn" href="#" download="silent_capture.jpg" class="bg-white/15 hover:bg-white/25 text-white font-bold text-xs px-3 py-1.5 rounded-full flex items-center gap-1">
+                    <i class="fa-solid fa-download"></i>
+                    <span>端末保存</span>
+                </a>
+                <button id="deleteMediaBtn" class="bg-red-500/20 hover:bg-red-500/40 text-red-300 border border-red-500/30 text-xs px-3 py-1.5 rounded-full flex items-center gap-1" title="削除">
+                    <i class="fa-solid fa-trash"></i>
+                    <span>削除</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Direct-Overwrite 15-Parameter iPhone Photo Editor Deck -->
+        <div id="iphonePhotoEditorDeck" class="hidden bg-neutral-950 border-t border-white/15 px-4 py-3 flex flex-col gap-2.5 z-20 shrink-0">
+            <div class="flex items-center justify-between gap-1">
+                <div class="flex items-center gap-1">
+                    <button data-edittab="adjust" class="edit-tab-btn px-2.5 py-1 rounded-full text-xs font-bold bg-amber-400 text-black">調整 (15項目)</button>
+                    <button data-edittab="filters" class="edit-tab-btn px-2.5 py-1 rounded-full text-xs font-semibold bg-white/10 text-gray-300">フィルタ</button>
+                    <button data-edittab="crop" class="edit-tab-btn px-2.5 py-1 rounded-full text-xs font-semibold bg-white/10 text-gray-300">回転・反転</button>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                    <button id="resetEditsBtn" class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-white/10 hover:bg-white/20 text-gray-300">リセット</button>
+                    <button id="saveEditedPhotoBtn" class="px-3 py-1 rounded-full text-xs font-bold bg-emerald-400 hover:bg-emerald-300 text-black shadow">完了・上書き保存</button>
+                </div>
+            </div>
+
+            <div id="editPanelAdjust" class="flex flex-col gap-2">
+                <div id="adjustParamStrip" class="flex items-center gap-2 overflow-x-auto no-scrollbar py-1"></div>
+                <div class="flex items-center gap-3 bg-white/5 px-3 py-2 rounded-xl border border-white/10">
+                    <span id="activeAdjustName" class="text-xs font-bold text-amber-300 w-24 shrink-0">露出</span>
+                    <input id="activeAdjustSlider" type="range" min="-100" max="100" value="0" class="w-full">
+                    <span id="activeAdjustValue" class="text-xs font-mono text-white w-9 text-right">0</span>
+                </div>
+            </div>
+
+            <div id="editPanelFilters" class="hidden flex items-center gap-2 overflow-x-auto no-scrollbar py-1.5">
+                <button data-epreset="original" class="epreset-btn px-3 py-2 rounded-xl text-xs font-bold bg-amber-400 text-black shrink-0">オリジナル</button>
+                <button data-epreset="vivid" class="epreset-btn px-3 py-2 rounded-xl text-xs font-semibold bg-white/10 text-gray-200 shrink-0">ビビッド</button>
+                <button data-epreset="vividWarm" class="epreset-btn px-3 py-2 rounded-xl text-xs font-semibold bg-white/10 text-gray-200 shrink-0">ビビッド(暖かい)</button>
+                <button data-epreset="vividCool" class="epreset-btn px-3 py-2 rounded-xl text-xs font-semibold bg-white/10 text-gray-200 shrink-0">ビビッド(冷たい)</button>
+                <button data-epreset="dramatic" class="epreset-btn px-3 py-2 rounded-xl text-xs font-semibold bg-white/10 text-gray-200 shrink-0">ドラマチック</button>
+                <button data-epreset="mono" class="epreset-btn px-3 py-2 rounded-xl text-xs font-semibold bg-white/10 text-gray-200 shrink-0">モノ</button>
+                <button data-epreset="silvertone" class="epreset-btn px-3 py-2 rounded-xl text-xs font-semibold bg-white/10 text-gray-200 shrink-0">シルバートーン</button>
+                <button data-epreset="noir" class="epreset-btn px-3 py-2 rounded-xl text-xs font-semibold bg-white/10 text-gray-200 shrink-0">ノアール</button>
+            </div>
+
+            <div id="editPanelCrop" class="hidden flex items-center justify-center gap-3 py-1.5">
+                <button id="rotateLeftBtn" class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-semibold flex items-center gap-1.5">
+                    <i class="fa-solid fa-rotate-left"></i><span>左90°回転</span>
+                </button>
+                <button id="rotateRightBtn" class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-semibold flex items-center gap-1.5">
+                    <i class="fa-solid fa-rotate-right"></i><span>右90°回転</span>
+                </button>
+                <button id="flipHorizontalBtn" class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-semibold flex items-center gap-1.5">
+                    <i class="fa-solid fa-left-right"></i><span>左右反転</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Filmstrip -->
+        <div id="galleryStrip" class="h-18 border-t border-white/10 px-4 py-2 flex items-center gap-2 overflow-x-auto bg-neutral-950 shrink-0"></div>
     </div>
 
     <script>
         /**
          * ============================================================================
          * SILENT PRO CAMERA STUDIO — COMPLETE PRODUCTION ENGINE
-         * 1. Zero-Lag Native GPU Video Layer (60–120fps preview, zero CPU frame copy)
-         * 2. Zero-Black-Border 1.0x–100.0x Hybrid Optical + Lossless Sensor Crop Zoom
-         * 3. Multi-Stage Tap-to-Focus (pointsOfInterest + Single-Shot AF + Contrast Peak Sweep)
-         * 4. AI Auto-Tracking Video with Real-Time Distance-Adaptive Auto-Zoom (1x–100x)
-         * 5. Long Exposure (Light Trails / Silky / Star Trails)
-         * 6. Lunar Photography Mode (Wide PiP + Continuous AF/AE + Meeus AR Sky Finder)
-         * 7. iPhone Photos-Style Grid Library + 15-Parameter GPU Photo Editor + IndexedDB
+         * 1. Zero-Lag Native GPU Video Layer + Hybrid Gyro & Optical-Flow EIS Stabilization
+         * 2. Exclusive Full-Screen Grid Library & Direct-Overwrite Viewer/Editor
+         * 3. Zero-Black-Border 1.0x–100.0x Hybrid Zoom + 1-Finger Pan
+         * 4. Multi-Stage Tap-to-Focus + AI Distance-Adaptive Auto-Tracking
+         * 5. Long Exposure & Lunar Photography (Continuous AF/AE + Meeus AR Sky Finder)
          * ============================================================================
          */
 
@@ -694,6 +700,8 @@
         const aiWorkCtx = aiWorkCanvas.getContext('2d', { alpha: false });
         const analysisCanvas = document.getElementById('analysisCanvas');
         const analysisCtx = analysisCanvas.getContext('2d', { willReadFrequently: true, alpha: false });
+        const flowCanvas = document.getElementById('flowCanvas');
+        const flowCtx = flowCanvas.getContext('2d', { willReadFrequently: true, alpha: false });
         const moonPipCanvas = document.getElementById('moonPipCanvas');
         const moonPipCtx = moonPipCanvas.getContext('2d');
         const zoomRulerCanvas = document.getElementById('zoomRulerCanvas');
@@ -715,52 +723,59 @@
             isCameraReady: false,
             isSwitchingCamera: false,
 
-            // Hardware Resolution & FPS
             desiredHeight: 2160,
             desiredFps: 60,
             sensorAspectRatio: 4 / 3,
             fitExactSensorAspect: false,
-            // Zero-Black-Border Zoom & 1-Finger Pan State
+
+            hasHardwareZoom: false,
+            hasHardwareUltraWide: false,
+            hwZoomMin: 1.0,
+            hwZoomMax: 1.0,
+            appliedHwZoom: 1.0,
+            lastHwZoomTime: 0,
+
             targetZoom: 1.0,
             currentZoom: 1.0,
             minZoom: 1.0,
             maxZoom: 100.0,
-            panNormX: 0, // Normalized pan offset from center (-0.5..+0.5)
+            panNormX: 0,
             panNormY: 0,
             isZoomWheelOpen: false,
             wheelVelocity: 0,
             lastRenderedZoomLabel: '',
             lastRulerDrawnZoom: -1,
 
-            // Action Mode Optical/Electronic Image Stabilization (手振れ補正)
+            // Hybrid Gyroscope + Optical-Flow Image Stabilization (手振れ補正)
             eisEnabled: true,
-            eisOffsetX: 0,
-            eisOffsetY: 0,
-            eisVelX: 0,
-            eisVelY: 0,
+            eisOffsetX: 0,       // Compensated horizontal shift in percent (-5.0..+5.0)
+            eisOffsetY: 0,       // Compensated vertical shift in percent (-5.0..+5.0)
+            eisAngleDeg: 0,      // Compensated roll angle in degrees (-2.2..+2.2)
+            gyroTargetX: 0,
+            gyroTargetY: 0,
+            gyroTargetRoll: 0,
+            prevFlowLuma: null,
+            flowAccumX: 0,
+            flowAccumY: 0,
+            lastFlowTime: 0,
 
-            // Image & Pro Controls
             exposure: 0,
             colorFilter: 'natural',
             showGrid: false,
             showHistogram: false,
             showLevel: false,
 
-            // Multi-Stage Tap-to-Focus State
             focusPointNorm: { x: 0.5, y: 0.5 },
             isRunningTapAfSweep: false,
 
-            // Video & Silent High-Speed Burst
             isRecording: false,
             mediaRecorder: null,
             recordedChunks: [],
             recordStartTime: 0,
             timerInterval: null,
-            recordLoopId: null,
             burstInterval: null,
             burstCount: 0,
 
-            // AI Auto-Tracking + Real-Time Physical Distance Auto-Zoom
             cocoModel: null,
             isModelLoading: false,
             detections: [],
@@ -772,7 +787,6 @@
             filterAnimalsOnly: false,
             aiLoopRunning: false,
 
-            // Long Exposure
             isLongExposing: false,
             leBlendMode: 'lighten',
             leDurationSec: 4,
@@ -780,7 +794,6 @@
             leFrameCount: 0,
             leAccumData: null,
 
-            // Moon Mode
             moonAutoAe: true,
             moonDynamicGain: 1.0,
             moonSharpnessScore: 0,
@@ -795,16 +808,13 @@
             devicePitch: 45,
             moonCoords: { azimuth: 180, altitude: 35, illumination: 0.5, phaseName: '月齢計算中' },
 
-            // Persistent IndexedDB + iPhone Grid Library
             db: null,
             mediaItems: [],
             selectedMediaIndex: -1,
-            libraryViewMode: 'grid', // 'grid' | 'detail'
             isMultiSelectMode: false,
             selectedIdsSet: new Set()
         };
 
-        // Pre-warm AI model asynchronously in background right after page load
         window.addEventListener('load', () => {
             setTimeout(() => {
                 if (!state.cocoModel && !state.isModelLoading) loadAiModel(true);
@@ -812,7 +822,7 @@
         });
 
         // ============================================================================
-        // 1. EXACT CAMERA SENSOR ASPECT RATIO & FULL-SCREEN FIT VIEWFINDER SIZING
+        // 1. VIEWFINDER ASPECT RATIO & FULL-SCREEN FIT LAYOUT
         // ============================================================================
         function updateViewfinderAspectLayout() {
             const outer = document.getElementById('viewportOuter');
@@ -846,12 +856,13 @@
         window.addEventListener('resize', updateViewfinderAspectLayout);
 
         // ============================================================================
-        // 2. HARDWARE CAMERA INITIALIZATION + OPTICAL / ULTRA-WIDE CAPABILITY DETECTION
+        // 2. CAMERA INITIALIZATION + HARDWARE OIS & ZOOM CAPABILITY DETECTION
         // ============================================================================
         async function initCamera() {
             if (state.isSwitchingCamera) return;
             state.isSwitchingCamera = true;
             state.isCameraReady = false;
+            state.prevFlowLuma = null;
 
             const veil = document.getElementById('cameraSwitchVeil');
             const errOverlay = document.getElementById('cameraErrorOverlay');
@@ -871,7 +882,7 @@
 
             try {
                 const constraints = {
-                    audio: false, // Strictly 100% silent
+                    audio: false,
                     video: {
                         facingMode: { ideal: state.facingMode },
                         width: { ideal: targetW, min: 640 },
@@ -902,13 +913,11 @@
 
                 state.sensorAspectRatio = rawVideo.videoWidth / rawVideo.videoHeight;
                 updateViewfinderAspectLayout();
-
                 applyLiveVideoGpuTransformAndFilter(true);
 
                 state.isCameraReady = true;
                 state.isSwitchingCamera = false;
                 veil.classList.add('opacity-0');
-
                 updateSensorSpecBadges();
 
             } catch (err) {
@@ -934,7 +943,6 @@
                 const maxFps = Math.round(caps.frameRate?.max || 60);
                 document.getElementById('hwMaxCapabilityText').textContent = `上限: ${maxW}×${maxH} @${maxFps}fps`;
 
-                // Detect hardware optical/sensor zoom AND physical ultra-wide lens support (< 1.0x)
                 const uwBtn = document.getElementById('ultraWideLensBtn');
                 if (caps.zoom && typeof caps.zoom.max === 'number' && caps.zoom.max > 1.0) {
                     state.hasHardwareZoom = true;
@@ -960,7 +968,7 @@
                     state.hasHardwareUltraWide = false;
                     state.hwZoomMin = 1.0;
                     state.hwZoomMax = 1.0;
-                    state.minZoom = 1.0; // Strictly >= 1.0 so zero black borders ever appear!
+                    state.minZoom = 1.0;
                     state.appliedHwZoom = 1.0;
                     document.getElementById('hwZoomBadge').classList.add('hidden');
                     uwBtn.classList.add('hidden');
@@ -987,6 +995,8 @@
                 if (caps.focusMode?.includes('continuous')) advanced.push({ focusMode: 'continuous' });
                 if (caps.exposureMode?.includes('continuous')) advanced.push({ exposureMode: 'continuous' });
                 if (caps.whiteBalanceMode?.includes('continuous')) advanced.push({ whiteBalanceMode: 'continuous' });
+                if (caps.imageStabilization) advanced.push({ imageStabilization: state.eisEnabled });
+                if (caps.opticalImageStabilization) advanced.push({ opticalImageStabilization: state.eisEnabled });
                 if (advanced.length > 0) {
                     await track.applyConstraints({ advanced });
                 }
@@ -1012,7 +1022,6 @@
                 `実センサー: ${vw}×${vh} @${actualFps}fps${optText}`;
         }
 
-        // Resolution & FPS Popover Controls
         document.getElementById('resFpsToggleBtn').addEventListener('click', (e) => {
             e.stopPropagation();
             document.getElementById('resFpsPopover').classList.toggle('hidden');
@@ -1058,8 +1067,84 @@
         });
 
         // ============================================================================
-        // 3. ZERO-LAG GPU DIRECT VIDEO COMPOSITING & HYBRID 1.0x–100.0x ZOOM
+        // 3. HYBRID GYROSCOPE + OPTICAL-FLOW IMAGE STABILIZATION ENGINE (手振れ補正)
         // ============================================================================
+        function updateOpticalFlowStabilization(timestamp) {
+            if (!state.eisEnabled || !state.isCameraReady || rawVideo.videoWidth === 0) {
+                state.flowAccumX *= 0.8;
+                state.flowAccumY *= 0.8;
+                return;
+            }
+            if (timestamp - state.lastFlowTime < 32) return; // ~30Hz lightweight 64x36 frame-shift estimator
+            state.lastFlowTime = timestamp;
+
+            const fw = 64;
+            const fh = 36;
+            flowCtx.drawImage(rawVideo, 0, 0, rawVideo.videoWidth, rawVideo.videoHeight, 0, 0, fw, fh);
+            const rgba = flowCtx.getImageData(0, 0, fw, fh).data;
+            const currLuma = new Uint8Array(fw * fh);
+            for (let i = 0, p = 0; i < rgba.length; i += 4, p++) {
+                currLuma[p] = (rgba[i] * 77 + rgba[i + 1] * 150 + rgba[i + 2] * 29) >> 8;
+            }
+
+            if (state.prevFlowLuma) {
+                // Fast SAD (Sum of Absolute Differences) block search over [-4..+4] pixels
+                let bestDx = 0;
+                let bestDy = 0;
+                let bestSad = Infinity;
+                const margin = 6;
+
+                for (let dy = -4; dy <= 4; dy++) {
+                    for (let dx = -4; dx <= 4; dx++) {
+                        let sad = 0;
+                        for (let y = margin; y < fh - margin; y += 2) {
+                            const rowCurr = y * fw;
+                            const rowPrev = (y + dy) * fw;
+                            for (let x = margin; x < fw - margin; x += 2) {
+                                const diff = currLuma[rowCurr + x] - state.prevFlowLuma[rowPrev + x + dx];
+                                sad += diff < 0 ? -diff : diff;
+                            }
+                        }
+                        if (sad < bestSad) {
+                            bestSad = sad;
+                            bestDx = dx;
+                            bestDy = dy;
+                        }
+                    }
+                }
+
+                // High-pass shake filter: cancels rapid hand tremors while allowing intentional camera pans
+                const shiftPctX = (bestDx / fw) * 100;
+                const shiftPctY = (bestDy / fh) * 100;
+                state.flowAccumX = Math.max(-4.5, Math.min(4.5, state.flowAccumX * 0.78 - shiftPctX * 0.75));
+                state.flowAccumY = Math.max(-4.5, Math.min(4.5, state.flowAccumY * 0.78 - shiftPctY * 0.75));
+            }
+
+            state.prevFlowLuma = currLuma;
+        }
+
+        function stepStabilizationSpring() {
+            if (!state.eisEnabled) {
+                state.eisOffsetX += (0 - state.eisOffsetX) * 0.25;
+                state.eisOffsetY += (0 - state.eisOffsetY) * 0.25;
+                state.eisAngleDeg += (0 - state.eisAngleDeg) * 0.25;
+                return;
+            }
+
+            // Combine Gyroscope high-frequency tremor cancellation + Optical-Flow frame shift cancellation
+            const combinedTargetX = Math.max(-5.2, Math.min(5.2, state.gyroTargetX + state.flowAccumX));
+            const combinedTargetY = Math.max(-5.2, Math.min(5.2, state.gyroTargetY + state.flowAccumY));
+
+            state.eisOffsetX += (combinedTargetX - state.eisOffsetX) * 0.42;
+            state.eisOffsetY += (combinedTargetY - state.eisOffsetY) * 0.42;
+            state.eisAngleDeg += (state.gyroTargetRoll - state.eisAngleDeg) * 0.38;
+
+            // Decay gyro targets smoothly back toward center so intentional turns don't saturate
+            state.gyroTargetX *= 0.84;
+            state.gyroTargetY *= 0.84;
+            state.gyroTargetRoll *= 0.82;
+        }
+
         function buildActiveCssFilter(extraFilter = '') {
             const brightness = 100 + Number(state.exposure);
             let profile = '';
@@ -1073,7 +1158,6 @@
         }
 
         function applyLiveVideoGpuTransformAndFilter(forceHardwareSync = false) {
-            // 1. Hardware Optical/Sensor Zoom (Zero-loss native lens zoom when supported)
             let hwZoom = 1.0;
             if (state.hasHardwareZoom && state.videoTrack) {
                 hwZoom = Math.max(state.hwZoomMin, Math.min(state.hwZoomMax, state.currentZoom));
@@ -1085,12 +1169,11 @@
                 }
             }
 
-            // 2. Remaining GPU Scale + 1.06x Action Mode Stabilization Margin (Zero black borders!)
+            // 1.12x overscan margin when Stabilization is ON ensures compensated shifts & roll never reveal black borders!
             const baseGpuScale = Math.max(1.0, state.currentZoom / (state.hasHardwareZoom ? state.appliedHwZoom : 1.0));
-            const eisMargin = state.eisEnabled ? 1.06 : 1.0;
-            const totalGpuScale = baseGpuScale * eisMargin;
+            const stabOverscan = state.eisEnabled ? 1.12 : 1.0;
+            const totalGpuScale = baseGpuScale * stabOverscan;
 
-            // Clamp 1-finger pan or AI tracking center strictly within available zoomed sensor bounds
             const maxPanNorm = Math.max(0, (baseGpuScale - 1) / (2 * baseGpuScale));
             let targetPanNormX = state.panNormX;
             let targetPanNormY = state.panNormY;
@@ -1114,13 +1197,13 @@
 
             const eisShiftX = state.eisEnabled ? state.eisOffsetX : 0;
             const eisShiftY = state.eisEnabled ? state.eisOffsetY : 0;
+            const eisRot = state.eisEnabled ? state.eisAngleDeg : 0;
             const panXPercent = state.panNormX * 100 + eisShiftX;
             const panYPercent = state.panNormY * 100 + eisShiftY;
 
             const mirrorX = state.facingMode === 'user' ? -1 : 1;
-            rawVideo.style.transform = `scale(${mirrorX * totalGpuScale}, ${totalGpuScale}) translate3d(${mirrorX * panXPercent}%, ${panYPercent}%, 0)`;
+            rawVideo.style.transform = `scale(${mirrorX * totalGpuScale}, ${totalGpuScale}) rotate(${eisRot.toFixed(2)}deg) translate3d(${(mirrorX * panXPercent).toFixed(2)}%, ${panYPercent.toFixed(2)}%, 0)`;
 
-            // 3. Hardware GPU CSS Filter
             if (state.mode === 'moon') {
                 const autoBrightnessPct = Math.round(state.moonDynamicGain * 86);
                 rawVideo.style.filter = buildActiveCssFilter(`brightness(${autoBrightnessPct}%) contrast(144%) saturate(88%)`);
@@ -1134,16 +1217,22 @@
             const vh = rawVideo.videoHeight;
             if (!vw || !vh) return;
 
-            const gpuScale = Math.max(1.0, state.currentZoom / (state.hasHardwareZoom ? state.appliedHwZoom : 1.0));
+            const baseGpuScale = Math.max(1.0, state.currentZoom / (state.hasHardwareZoom ? state.appliedHwZoom : 1.0));
+            const stabOverscan = state.eisEnabled ? 1.12 : 1.0;
+            const effectiveScale = baseGpuScale * stabOverscan;
+
+            const eisNormX = state.eisEnabled ? (state.eisOffsetX / 100) : 0;
+            const eisNormY = state.eisEnabled ? (state.eisOffsetY / 100) : 0;
+
             const centerX = state.mode === 'tracking'
                 ? state.smoothCamX
-                : Math.max(0.5 / gpuScale, Math.min(1 - 0.5 / gpuScale, 0.5 - state.panNormX));
+                : Math.max(0.5 / effectiveScale, Math.min(1 - 0.5 / effectiveScale, 0.5 - state.panNormX - eisNormX));
             const centerY = state.mode === 'tracking'
                 ? state.smoothCamY
-                : Math.max(0.5 / gpuScale, Math.min(1 - 0.5 / gpuScale, 0.5 - state.panNormY));
+                : Math.max(0.5 / effectiveScale, Math.min(1 - 0.5 / effectiveScale, 0.5 - state.panNormY - eisNormY));
 
-            const sw = vw / gpuScale;
-            const sh = vh / gpuScale;
+            const sw = vw / effectiveScale;
+            const sh = vh / effectiveScale;
             const sx = Math.max(0, Math.min(vw - sw, centerX * vw - sw / 2));
             const sy = Math.max(0, Math.min(vh - sh, centerY * vh - sh / 2));
 
@@ -1172,7 +1261,7 @@
             targetCtx.drawImage(rawVideo, sx, sy, sw, sh, 0, 0, outW, outH);
             targetCtx.restore();
 
-            if (applySharpen && gpuScale > 2.0) {
+            if (applySharpen && baseGpuScale > 2.0) {
                 applyFastUnsharpMask(targetCtx, targetCanvas.width, targetCanvas.height, 0.36);
             }
         }
@@ -1197,7 +1286,7 @@
         }
 
         // ============================================================================
-        // 4. ZERO-LAG IPHONE-STYLE 1.0x–100.0x ZOOM ENGINE
+        // 4. IPHONE-STYLE 1.0x–100.0x ZOOM ENGINE
         // ============================================================================
         function setTargetZoom(newZoom, openWheelTemporarily = false) {
             state.targetZoom = Math.max(state.minZoom, Math.min(state.maxZoom, Number(newZoom)));
@@ -1314,7 +1403,7 @@
         document.getElementById('zoomStepPlusBtn').addEventListener('click', () => setTargetZoom(Math.min(state.maxZoom, Number((state.targetZoom + (state.targetZoom >= 10 ? 1.0 : 0.1)).toFixed(1))), true));
 
         // ============================================================================
-        // 5. MULTI-STAGE TAP-TO-FOCUS (pointsOfInterest + Single-Shot AF + Contrast Peak Sweep)
+        // 5. MULTI-STAGE TAP-TO-FOCUS
         // ============================================================================
         function measureTapRegionSharpness(sensorNormX, sensorNormY) {
             const vw = rawVideo.videoWidth;
@@ -1339,10 +1428,9 @@
         }
 
         async function triggerTapToFocus(normX, normY, screenX, screenY) {
-            // Convert screen tap coordinates into exact zoomed sensor coordinates
             const gpuScale = Math.max(1.0, state.currentZoom / (state.hasHardwareZoom ? state.appliedHwZoom : 1.0));
-            const centerX = state.mode === 'tracking' ? state.smoothCamX : 0.5;
-            const centerY = state.mode === 'tracking' ? state.smoothCamY : 0.5;
+            const centerX = state.mode === 'tracking' ? state.smoothCamX : (0.5 - state.panNormX);
+            const centerY = state.mode === 'tracking' ? state.smoothCamY : (0.5 - state.panNormY);
             const sw = 1 / gpuScale;
             const sh = 1 / gpuScale;
             const sx = Math.max(0, Math.min(1 - sw, centerX - sw / 2));
@@ -1367,11 +1455,9 @@
                 const caps = state.trackCapabilities;
                 const adv = [];
 
-                // Stage 1: Hardware pointsOfInterest coordinate focus
                 if (caps.pointsOfInterest) {
                     adv.push({ pointsOfInterest: [{ x: sensorX, y: sensorY }] });
                 }
-                // Stage 2: Trigger single-shot AF cycle then return to continuous lock
                 if (caps.focusMode?.includes('single-shot')) {
                     adv.push({ focusMode: 'single-shot' });
                 } else if (caps.focusMode?.includes('continuous')) {
@@ -1382,7 +1468,6 @@
                     await state.videoTrack.applyConstraints({ advanced: adv }).catch(() => {});
                 }
 
-                // Stage 3: Contrast-peaking focusDistance micro-sweep on devices without pointsOfInterest
                 if (!caps.pointsOfInterest && caps.focusDistance && !state.isRunningTapAfSweep) {
                     state.isRunningTapAfSweep = true;
                     const fdMin = caps.focusDistance.min || 0;
@@ -1417,7 +1502,7 @@
         }
 
         // ============================================================================
-        // 6. FAST NON-BLOCKING AI DETECTION & DISTANCE-ADAPTIVE AUTO-ZOOM (1x–100x)
+        // 6. FAST AI DETECTION & REAL-TIME DISTANCE-ADAPTIVE AUTO-ZOOM
         // ============================================================================
         async function loadAiModel(silentBackground = false) {
             if (state.cocoModel || state.isModelLoading) return;
@@ -1534,11 +1619,9 @@
                     state.lockedTarget.normBbox = bestMatch.normBbox;
 
                     if (bestMatch.nh > 0.01) {
-                        // Real-time physical distance estimation from calibrated subject height & sensor vertical FOV (~52 deg)
                         const realH = realHeightMetersMap[state.lockedTarget.class] || 1.65;
                         const estMeters = Math.max(0.4, (realH / (2 * Math.tan(26 * Math.PI / 180) * bestMatch.nh)));
 
-                        // Exact real-time target zoom to keep subject at desiredFramingHeight (e.g. 55% of frame)
                         const rawIdealZoom = state.desiredFramingHeight / bestMatch.nh;
                         const clampedZoom = Math.max(state.minZoom, Math.min(state.maxZoom, rawIdealZoom));
 
@@ -1649,7 +1732,6 @@
                 state.moonDynamicGain = 1.0;
             }
 
-            // Update Top-Left Wide-Angle Alignment Guide (PiP)
             const pw = moonPipCanvas.width;
             const ph = moonPipCanvas.height;
             moonPipCtx.drawImage(rawVideo, 0, 0, vw, vh, 0, 0, pw, ph);
@@ -1797,35 +1879,44 @@
             }
         }
 
-        // Real-Time Gyroscope Micro-Shake Counter-Compensation (Action Mode EIS)
+        // High-Sensitivity Gyroscope Micro-Shake Counter-Compensation (Action Mode EIS)
         window.addEventListener('devicemotion', (e) => {
             if (!state.eisEnabled) {
-                state.eisOffsetX = 0;
-                state.eisOffsetY = 0;
+                state.gyroTargetX = 0;
+                state.gyroTargetY = 0;
+                state.gyroTargetRoll = 0;
                 return;
             }
             const rot = e.rotationRate;
             if (rot && (typeof rot.alpha === 'number' || typeof rot.beta === 'number')) {
-                const gx = Math.max(-35, Math.min(35, rot.beta || 0));
-                const gy = Math.max(-35, Math.min(35, rot.alpha || 0));
-                // Counter-shift up to ±2.4% (safely within the 1.06x EIS crop margin so 0 black edges ever show)
-                state.eisOffsetX = Math.max(-2.4, Math.min(2.4, state.eisOffsetX * 0.72 - gx * 0.045));
-                state.eisOffsetY = Math.max(-2.4, Math.min(2.4, state.eisOffsetY * 0.72 + gy * 0.045));
+                const gx = Math.max(-50, Math.min(50, rot.beta || 0));
+                const gy = Math.max(-50, Math.min(50, rot.alpha || 0));
+                const gz = Math.max(-50, Math.min(50, rot.gamma || 0));
+
+                state.gyroTargetX = Math.max(-4.5, Math.min(4.5, state.gyroTargetX - gx * 0.085));
+                state.gyroTargetY = Math.max(-4.5, Math.min(4.5, state.gyroTargetY + gy * 0.085));
+                state.gyroTargetRoll = Math.max(-2.2, Math.min(2.2, state.gyroTargetRoll - gz * 0.035));
             }
         });
 
-        document.getElementById('enableCompassBtn').addEventListener('click', async () => {
+        async function requestMotionAndOrientationPermissions() {
             try {
                 if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
                     await DeviceMotionEvent.requestPermission().catch(() => {});
                 }
-                const res = await DeviceOrientationEvent.requestPermission();
-                if (res === 'granted') {
-                    window.addEventListener('deviceorientation', handleDeviceOrientation);
-                    document.getElementById('enableCompassBtn').classList.add('hidden');
-                    showToast('コンパス・手振れ補正ジャイロを有効化しました');
+                if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+                    const res = await DeviceOrientationEvent.requestPermission().catch(() => '');
+                    if (res === 'granted') {
+                        window.addEventListener('deviceorientation', handleDeviceOrientation);
+                        document.getElementById('enableCompassBtn').classList.add('hidden');
+                    }
                 }
             } catch (e) {}
+        }
+
+        document.getElementById('enableCompassBtn').addEventListener('click', async () => {
+            await requestMotionAndOrientationPermissions();
+            showToast('コンパス・手振れ補正ジャイロを有効化しました');
         });
 
         // ============================================================================
@@ -1834,7 +1925,6 @@
         let lastHistTime = 0;
 
         function renderLoop(timestamp) {
-            // Wheel inertia momentum
             if (!state.isDraggingWheel && Math.abs(state.wheelVelocity) > 0.0005) {
                 const logMin = Math.log(state.minZoom);
                 const logMax = Math.log(state.maxZoom);
@@ -1845,7 +1935,6 @@
                 updateZoomPillsUI();
             }
 
-            // Smooth spring zoom
             const prevZoom = state.currentZoom;
             state.currentZoom += (state.targetZoom - state.currentZoom) * 0.25;
             if (Math.abs(state.targetZoom - state.currentZoom) < 0.003) {
@@ -1861,6 +1950,12 @@
                     state.smoothCamX += (targetX - state.smoothCamX) * 0.18;
                     state.smoothCamY += (targetY - state.smoothCamY) * 0.18;
                 }
+
+                // Hybrid Optical-Flow + Gyroscope Stabilization Update
+                if (state.eisEnabled) {
+                    updateOpticalFlowStabilization(timestamp);
+                }
+                stepStabilizationSpring();
 
                 if (Math.abs(state.currentZoom - prevZoom) > 0.0005 || state.mode === 'tracking' || state.mode === 'moon' || state.eisEnabled) {
                     applyLiveVideoGpuTransformAndFilter(false);
@@ -2042,12 +2137,12 @@
         }
 
         // ============================================================================
-        // 9. PERSISTENT INDEXEDDB + IPHONE PHOTOS-STYLE GRID LIBRARY + 15-PARAM EDITOR
+        // 9. PERSISTENT INDEXEDDB + EXCLUSIVE GRID LIBRARY + DIRECT OVERWRITE EDITOR
         // ============================================================================
         function generateThumbnailDataUrl(sourceCanvasOrVideo, maxDim = 360) {
             try {
-                const sw = sourceCanvasOrVideo.videoWidth || sourceCanvasOrVideo.width;
-                const sh = sourceCanvasOrVideo.videoHeight || sourceCanvasOrVideo.height;
+                const sw = sourceCanvasOrVideo.naturalWidth || sourceCanvasOrVideo.videoWidth || sourceCanvasOrVideo.width;
+                const sh = sourceCanvasOrVideo.naturalHeight || sourceCanvasOrVideo.videoHeight || sourceCanvasOrVideo.height;
                 if (!sw || !sh) return null;
                 const scale = Math.min(1, maxDim / Math.max(sw, sh));
                 const tw = Math.max(64, Math.round(sw * scale));
@@ -2057,7 +2152,7 @@
                 tCanvas.height = th;
                 const tCtx = tCanvas.getContext('2d');
                 tCtx.drawImage(sourceCanvasOrVideo, 0, 0, sw, sh, 0, 0, tw, th);
-                return tCanvas.toDataURL('image/jpeg', 0.82);
+                return tCanvas.toDataURL('image/jpeg', 0.84);
             } catch (e) {
                 return null;
             }
@@ -2065,7 +2160,7 @@
 
         function initIndexedDB() {
             return new Promise((resolve) => {
-                const req = indexedDB.open('SilentProCameraDB', 2);
+                const req = indexedDB.open('SilentProCameraDB', 3);
                 req.onupgradeneeded = (e) => {
                     const db = e.target.result;
                     if (!db.objectStoreNames.contains('media')) db.createObjectStore('media', { keyPath: 'id' });
@@ -2091,7 +2186,7 @@
                             validBlob = new Blob([validBlob], { type: fallbackMime });
                         }
                         const url = validBlob ? URL.createObjectURL(validBlob) : (item.dataUrl || item.thumbDataUrl || '');
-                        return { ...item, blob: validBlob, url };
+                        return { ...item, blob: validBlob, url, edited: Boolean(item.edited) };
                     });
                     updateGalleryThumbnail();
                     resolve();
@@ -2127,7 +2222,6 @@
                 thumbDataUrl = generateThumbnailDataUrl(captureCanvas, 380);
             }
 
-            // Store DataURL fallback for images so iOS Safari never shows a black screen
             let dataUrl = null;
             if (!isVideo) {
                 dataUrl = await blobToDataUrl(typedBlob);
@@ -2148,7 +2242,8 @@
                 timestamp,
                 dateStr,
                 thumbDataUrl,
-                durationSec: Math.round(durationSec)
+                durationSec: Math.round(durationSec),
+                edited: false
             };
             const url = URL.createObjectURL(typedBlob);
 
@@ -2158,6 +2253,46 @@
             if (state.db) {
                 const tx = state.db.transaction('media', 'readwrite');
                 tx.objectStore('media').put(record);
+            }
+        }
+
+        async function overwriteMediaInDB(index, newBlob, newThumbDataUrl) {
+            const existing = state.mediaItems[index];
+            if (!existing) return;
+
+            const mimeType = 'image/jpeg';
+            const typedBlob = newBlob.type ? newBlob : new Blob([newBlob], { type: mimeType });
+            const newDataUrl = await blobToDataUrl(typedBlob);
+            let newBuffer = null;
+            try { newBuffer = await typedBlob.arrayBuffer(); } catch (e) {}
+
+            if (existing.url && existing.url.startsWith('blob:')) {
+                try { URL.revokeObjectURL(existing.url); } catch (e) {}
+            }
+            const newUrl = URL.createObjectURL(typedBlob);
+
+            const updatedRecord = {
+                id: existing.id,
+                type: 'image',
+                blob: typedBlob,
+                buffer: newBuffer,
+                dataUrl: newDataUrl,
+                mimeType,
+                ext: 'jpg',
+                label: '修正済み',
+                timestamp: existing.timestamp,
+                dateStr: existing.dateStr,
+                thumbDataUrl: newThumbDataUrl || newDataUrl,
+                durationSec: 0,
+                edited: true
+            };
+
+            state.mediaItems[index] = { ...updatedRecord, url: newUrl };
+            updateGalleryThumbnail();
+
+            if (state.db) {
+                const tx = state.db.transaction('media', 'readwrite');
+                tx.objectStore('media').put(updatedRecord);
             }
         }
 
@@ -2194,8 +2329,7 @@
             values: {},
             viewScale: 1.0,
             viewPanX: 0,
-            viewPanY: 0,
-            comparingOriginal: false
+            viewPanY: 0
         };
 
         function resetEditorValues() {
@@ -2291,14 +2425,8 @@
             const vigEl = document.getElementById('photoVignetteOverlay');
             const flipScale = editorState.flipH ? -1 : 1;
             imgEl.style.transform = `rotate(${editorState.rotation}deg) scaleX(${flipScale})`;
-
-            if (editorState.comparingOriginal) {
-                imgEl.style.filter = 'none';
-                vigEl.style.background = 'none';
-                return;
-            }
-
             imgEl.style.filter = buildEditorCssFilter();
+
             const vigAlpha = (editorState.values.vignette / 100) * 0.78;
             vigEl.style.background = vigAlpha > 0
                 ? `radial-gradient(circle, rgba(0,0,0,0) 40%, rgba(0,0,0,${vigAlpha}) 100%)`
@@ -2362,10 +2490,11 @@
                 ctx.fillRect(0, 0, outW, outH);
             }
 
-            bakeCanvas.toBlob(callback, 'image/jpeg', 0.98);
+            const thumbUrl = generateThumbnailDataUrl(bakeCanvas, 380);
+            bakeCanvas.toBlob((blob) => callback(blob, thumbUrl), 'image/jpeg', 0.98);
         }
 
-        // Photo Stage Pinch-to-Zoom, Pan & Double-Tap Zoom Inspection
+        // Photo Stage Pinch-to-Zoom, Pan & Double-Tap Zoom Inspection (No before/after comparison)
         const photoStage = document.getElementById('photoStageWrapper');
         const photoTransformBox = document.getElementById('photoTransformBox');
         let stagePinchDist = 0;
@@ -2420,18 +2549,6 @@
             applyPhotoStageTransform();
         });
 
-        photoTransformBox.addEventListener('pointerdown', () => {
-            if (!editorState.isOpen) return;
-            editorState.comparingOriginal = true;
-            applyInstantGpuEditorPreview();
-        });
-        window.addEventListener('pointerup', () => {
-            if (editorState.comparingOriginal) {
-                editorState.comparingOriginal = false;
-                applyInstantGpuEditorPreview();
-            }
-        });
-
         // ============================================================================
         // 10. VIEWFINDER GESTURES (1-FINGER ZOOMED PAN + 2-FINGER PINCH + TAP FOCUS)
         // ============================================================================
@@ -2472,13 +2589,11 @@
             const baseGpuScale = Math.max(1.0, state.currentZoom / (state.hasHardwareZoom ? state.appliedHwZoom : 1.0));
 
             if (baseGpuScale > 1.02 && state.mode !== 'tracking') {
-                // 1-Finger Pan when zoomed in > 1.0x: swipe to move the magnified frame anywhere on the sensor!
                 const mirrorSign = state.facingMode === 'user' ? -1 : 1;
                 state.panNormX = dragStartPanX + (dx / Math.max(1, rect.width)) * mirrorSign;
                 state.panNormY = dragStartPanY + (dy / Math.max(1, rect.height));
                 applyLiveVideoGpuTransformAndFilter(false);
             } else if (Math.abs(dy) > 14 && Math.abs(dy) > Math.abs(dx)) {
-                // Vertical EV exposure slide when at 1.0x
                 const newEv = Math.max(-60, Math.min(60, Math.round(evDragStartVal - dy * 0.35)));
                 state.exposure = newEv;
                 document.getElementById('exposureSlider').value = newEv;
@@ -2526,7 +2641,6 @@
         });
 
         overlayCanvas.addEventListener('click', (e) => {
-            // Ignore click if user was panning/swiping (> 8px movement)
             if (pointerMovedDist > 8) return;
 
             const now = performance.now();
@@ -2698,6 +2812,7 @@
             const targetFps = Math.round(settings.frameRate || state.desiredFps || 60);
             const gpuScale = Math.max(1.0, state.currentZoom / (state.hasHardwareZoom ? state.appliedHwZoom : 1.0));
             const needsCanvasPipeline = (
+                state.eisEnabled ||
                 state.mode === 'tracking' ||
                 gpuScale > 1.02 ||
                 state.colorFilter !== 'natural' ||
@@ -2708,16 +2823,13 @@
             let recordStream = null;
             state.usingDirectStreamRecord = false;
 
-            // Capture crisp video thumbnail right at recording start
             drawLosslessZoomedToCanvas(captureCtx, captureCanvas, false);
             const videoThumbDataUrl = generateThumbnailDataUrl(captureCanvas, 380);
 
             if (!needsCanvasPipeline && state.stream && state.stream.getVideoTracks().length > 0) {
-                // Direct 1:1 Hardware Sensor Stream Recording (Zero frame drops, native 60fps/120fps)
                 recordStream = new MediaStream([state.stream.getVideoTracks()[0]]);
                 state.usingDirectStreamRecord = true;
             } else {
-                // High-priority fixed-cadence canvas pipeline for zoomed / AI-tracked / filtered video
                 recordStream = captureCanvas.captureStream(targetFps);
             }
 
@@ -3009,28 +3121,43 @@
             showToast('月面クレーターのピント再探索を開始');
         });
 
-        document.getElementById('eisToggleBtn').addEventListener('click', () => {
+        document.getElementById('eisToggleBtn').addEventListener('click', async () => {
             state.eisEnabled = !state.eisEnabled;
+            if (state.eisEnabled) {
+                await requestMotionAndOrientationPermissions();
+            }
+
             const btn = document.getElementById('eisToggleBtn');
             const lbl = document.getElementById('eisBtnLabel');
+            const dot = document.getElementById('eisActiveDot');
             if (state.eisEnabled) {
-                btn.className = 'flex items-center gap-1 px-2 py-1 rounded-full text-[10px] font-bold bg-amber-400 text-black active:scale-95 transition';
-                lbl.textContent = '手振れ補正';
-                showToast('手振れ補正 (アクションモード) ON');
+                btn.className = 'flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-400 text-black active:scale-95 transition';
+                lbl.textContent = '手振れ補正 ON';
+                dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-700';
+                showToast('手振れ補正 (ジャイロ + 光学フローEIS) ON');
             } else {
-                btn.className = 'flex items-center gap-1 px-2 py-1 rounded-full text-[10px] font-semibold bg-white/10 text-gray-300 active:scale-95 transition';
-                lbl.textContent = '補正OFF';
+                btn.className = 'flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-semibold bg-white/10 text-gray-300 active:scale-95 transition';
+                lbl.textContent = '補正 OFF';
+                dot.className = 'hidden';
                 state.eisOffsetX = 0;
                 state.eisOffsetY = 0;
+                state.eisAngleDeg = 0;
+                state.gyroTargetX = 0;
+                state.gyroTargetY = 0;
+                state.gyroTargetRoll = 0;
+                state.flowAccumX = 0;
+                state.flowAccumY = 0;
                 showToast('手振れ補正 OFF');
             }
-            applyLiveVideoGpuTransformAndFilter(false);
-        });
 
-        document.getElementById('moonTriggerAfSweepBtn').addEventListener('click', () => {
-            state.moonPeakSharpness = 0;
-            state.moonAfState = 'searching';
-            showToast('月面クレーターのピント再探索を開始しました');
+            if (state.videoTrack && state.trackCapabilities) {
+                const adv = [];
+                if (state.trackCapabilities.imageStabilization) adv.push({ imageStabilization: state.eisEnabled });
+                if (state.trackCapabilities.opticalImageStabilization) adv.push({ opticalImageStabilization: state.eisEnabled });
+                if (adv.length > 0) state.videoTrack.applyConstraints({ advanced: adv }).catch(() => {});
+            }
+
+            applyLiveVideoGpuTransformAndFilter(false);
         });
 
         document.getElementById('histogramToggleBtn').addEventListener('click', () => {
@@ -3056,8 +3183,11 @@
         document.getElementById('retryCameraBtn').addEventListener('click', () => initCamera());
 
         // ============================================================================
-        // IPHONE PHOTOS-STYLE GRID LIBRARY & DETAIL EDITOR NAVIGATION
+        // EXCLUSIVE MODAL NAVIGATION: GRID LIBRARY (.gallery-modal) <-> VIEWER (.viewer-modal)
         // ============================================================================
+        const galleryModalEl = document.getElementById('galleryModal');
+        const viewerModalEl = document.getElementById('viewerModal');
+
         function formatVideoDuration(sec) {
             const s = Math.max(1, Math.round(sec || 0));
             const m = Math.floor(s / 60);
@@ -3075,7 +3205,7 @@
                 badge.textContent = count;
                 badge.classList.remove('hidden');
                 const latest = state.mediaItems[0];
-                const previewSrc = latest.thumbDataUrl || (latest.type === 'image' ? latest.url : '');
+                const previewSrc = latest.thumbDataUrl || (latest.type === 'image' ? (latest.dataUrl || latest.url) : '');
                 if (previewSrc) {
                     thumbImg.src = previewSrc;
                     thumbImg.classList.remove('hidden');
@@ -3093,41 +3223,33 @@
             }
         }
 
-        function switchLibraryToGridView() {
-            state.libraryViewMode = 'grid';
+        function openExclusiveGridLibrary() {
             editorState.isOpen = false;
             document.getElementById('previewVideo').pause();
             document.getElementById('iphonePhotoEditorDeck').classList.add('hidden');
-            document.getElementById('galleryDetailView').classList.add('hidden');
-            document.getElementById('galleryGridView').classList.remove('hidden');
-
-            document.getElementById('backToGridBtn').classList.add('hidden');
-            document.getElementById('backToGridBtn').classList.remove('flex');
-            document.getElementById('gridHeaderTitle').classList.remove('hidden');
-            document.getElementById('togglePhotoEditorBtn').classList.add('hidden');
-            document.getElementById('togglePhotoEditorBtn').classList.remove('flex');
-            document.getElementById('toggleMultiSelectBtn').classList.remove('hidden');
-
+            viewerModalEl.classList.remove('open');
+            galleryModalEl.classList.add('open');
             renderLibraryGrid();
         }
 
-        function switchLibraryToDetailView(index) {
-            state.libraryViewMode = 'detail';
+        function openExclusiveDetailViewer(index) {
             state.isMultiSelectMode = false;
             state.selectedIdsSet.clear();
             document.getElementById('batchDeleteBtn').classList.add('hidden');
             document.getElementById('batchDeleteBtn').classList.remove('flex');
             document.getElementById('toggleMultiSelectBtn').textContent = '選択';
 
-            document.getElementById('galleryGridView').classList.add('hidden');
-            document.getElementById('galleryDetailView').classList.remove('hidden');
-
-            document.getElementById('backToGridBtn').classList.remove('hidden');
-            document.getElementById('backToGridBtn').classList.add('flex');
-            document.getElementById('gridHeaderTitle').classList.add('hidden');
-            document.getElementById('toggleMultiSelectBtn').classList.add('hidden');
-
+            galleryModalEl.classList.remove('open');
+            viewerModalEl.classList.add('open');
             renderDetailViewer(index);
+        }
+
+        function closeAllModals() {
+            editorState.isOpen = false;
+            document.getElementById('previewVideo').pause();
+            document.getElementById('iphonePhotoEditorDeck').classList.add('hidden');
+            viewerModalEl.classList.remove('open');
+            galleryModalEl.classList.remove('open');
         }
 
         function renderLibraryGrid() {
@@ -3151,19 +3273,21 @@
                 cell.type = 'button';
                 cell.className = `relative aspect-square w-full rounded-xl overflow-hidden bg-neutral-900 border ${isSelected ? 'border-2 border-amber-400 scale-[0.96]' : 'border-white/10'} group active:scale-95 transition`;
 
-                const badgeShort = item.label.split(' ')[0];
+                const badgeShort = item.edited ? '修正済み' : item.label.split(' ')[0];
                 if (item.type === 'image') {
                     const img = document.createElement('img');
                     img.className = 'w-full h-full object-cover block';
                     img.alt = item.label;
-                    img.src = item.url || item.thumbDataUrl || '';
+                    img.src = item.thumbDataUrl || item.dataUrl || item.url || '';
                     img.onerror = () => {
-                        if (item.thumbDataUrl && img.src !== item.thumbDataUrl) img.src = item.thumbDataUrl;
+                        if (item.dataUrl && img.src !== item.dataUrl) img.src = item.dataUrl;
                     };
                     cell.appendChild(img);
 
                     const tag = document.createElement('span');
-                    tag.className = 'absolute bottom-1 left-1 bg-black/75 text-[9px] font-semibold text-gray-200 px-1.5 py-0.5 rounded pointer-events-none';
+                    tag.className = item.edited
+                        ? 'absolute bottom-1 left-1 bg-emerald-500/90 text-[9px] font-bold text-black px-1.5 py-0.5 rounded pointer-events-none'
+                        : 'absolute bottom-1 left-1 bg-black/75 text-[9px] font-semibold text-gray-200 px-1.5 py-0.5 rounded pointer-events-none';
                     tag.textContent = badgeShort;
                     cell.appendChild(tag);
                 } else {
@@ -3216,7 +3340,7 @@
                         updateBatchDeleteUI();
                         renderLibraryGrid();
                     } else {
-                        switchLibraryToDetailView(idx);
+                        openExclusiveDetailViewer(idx);
                     }
                 };
                 grid.appendChild(cell);
@@ -3237,20 +3361,16 @@
         }
 
         document.getElementById('openGalleryBtn').addEventListener('click', () => {
-            document.getElementById('galleryModal').classList.remove('hidden');
             state.isMultiSelectMode = false;
             state.selectedIdsSet.clear();
             document.getElementById('toggleMultiSelectBtn').textContent = '選択';
             updateBatchDeleteUI();
-            switchLibraryToGridView();
+            openExclusiveGridLibrary();
         });
 
-        document.getElementById('backToGridBtn').addEventListener('click', () => switchLibraryToGridView());
-
-        document.getElementById('closeGalleryBtn').addEventListener('click', () => {
-            document.getElementById('previewVideo').pause();
-            document.getElementById('galleryModal').classList.add('hidden');
-        });
+        document.getElementById('backToGridBtn').addEventListener('click', () => openExclusiveGridLibrary());
+        document.getElementById('closeGalleryBtn').addEventListener('click', () => closeAllModals());
+        document.getElementById('closeViewerAllBtn').addEventListener('click', () => closeAllModals());
 
         document.getElementById('toggleMultiSelectBtn').addEventListener('click', () => {
             state.isMultiSelectMode = !state.isMultiSelectMode;
@@ -3287,8 +3407,8 @@
                 const tab = btn.dataset.edittab;
                 document.querySelectorAll('.edit-tab-btn').forEach(b => {
                     b.className = b === btn
-                        ? 'edit-tab-btn px-3 py-1 rounded-full text-xs font-bold bg-amber-400 text-black'
-                        : 'edit-tab-btn px-3 py-1 rounded-full text-xs font-semibold bg-white/10 text-gray-300';
+                        ? 'edit-tab-btn px-2.5 py-1 rounded-full text-xs font-bold bg-amber-400 text-black'
+                        : 'edit-tab-btn px-2.5 py-1 rounded-full text-xs font-semibold bg-white/10 text-gray-300';
                 });
                 document.getElementById('editPanelAdjust').classList.toggle('hidden', tab !== 'adjust');
                 document.getElementById('editPanelFilters').classList.toggle('hidden', tab !== 'filters');
@@ -3313,23 +3433,26 @@
         document.getElementById('flipHorizontalBtn').addEventListener('click', () => { editorState.flipH = !editorState.flipH; applyInstantGpuEditorPreview(); });
         document.getElementById('resetEditsBtn').addEventListener('click', () => { resetEditorValues(); applyInstantGpuEditorPreview(); });
 
+        // Direct Overwrite Save: Replaces existing image in-place with "修正済み" status
         document.getElementById('saveEditedPhotoBtn').addEventListener('click', () => {
-            bakeEditedPhotoToBlob((blob) => {
+            const targetIdx = state.selectedMediaIndex;
+            if (targetIdx < 0) return;
+
+            bakeEditedPhotoToBlob(async (blob, thumbDataUrl) => {
                 if (!blob) return;
-                const editedThumb = generateThumbnailDataUrl(document.getElementById('photoPreviewImg'), 380);
-                saveMediaBlobToDB(blob, 'jpg', '編集済み', editedThumb, 0);
+                await overwriteMediaInDB(targetIdx, blob, thumbDataUrl);
                 editorState.isOpen = false;
                 document.getElementById('iphonePhotoEditorDeck').classList.add('hidden');
                 document.getElementById('galleryStrip').classList.remove('hidden');
-                renderDetailViewer(0);
-                showToast('編集した写真をローカルに保存しました');
+                renderDetailViewer(targetIdx);
+                showToast('修正済みとして上書き保存しました');
             });
         });
 
         function renderDetailViewer(index) {
             const total = state.mediaItems.length;
             if (total === 0) {
-                switchLibraryToGridView();
+                openExclusiveGridLibrary();
                 return;
             }
 
@@ -3341,16 +3464,20 @@
             const pImg = document.getElementById('photoPreviewImg');
             const pVid = document.getElementById('previewVideo');
             const editBtn = document.getElementById('togglePhotoEditorBtn');
+            const editedPill = document.getElementById('editedStatusPill');
 
-            // Ensure URL is valid even on iOS Safari after reload
             if ((!current.url || current.url === '') && current.blob) {
                 current.url = URL.createObjectURL(current.blob);
             }
+
+            editedPill.classList.toggle('hidden', !current.edited);
 
             if (current.type === 'image') {
                 pVid.pause();
                 pVid.removeAttribute('src');
                 pVid.classList.add('hidden');
+                pVid.style.display = 'none';
+
                 stageWrapper.classList.remove('hidden');
                 stageWrapper.style.display = 'flex';
                 editBtn.classList.remove('hidden');
@@ -3402,7 +3529,7 @@
                 const btn = document.createElement('button');
                 btn.type = 'button';
                 btn.className = `relative h-13 w-13 rounded-xl overflow-hidden shrink-0 border-2 ${idx === state.selectedMediaIndex ? 'border-amber-400 scale-105' : 'border-white/15 opacity-70'}`;
-                const stripThumb = item.thumbDataUrl || (item.type === 'image' ? item.url : '');
+                const stripThumb = item.thumbDataUrl || (item.type === 'image' ? (item.dataUrl || item.url) : '');
                 if (stripThumb) {
                     btn.innerHTML = `<img src="${stripThumb}" class="w-full h-full object-cover">` +
                         (item.type === 'video' ? `<span class="absolute bottom-0.5 right-0.5 bg-black/80 text-[8px] text-amber-300 px-1 rounded"><i class="fa-solid fa-play"></i></span>` : '');
@@ -3420,7 +3547,7 @@
                 if (target) deleteMediaFromDB(target.id);
                 state.mediaItems.splice(state.selectedMediaIndex, 1);
                 updateGalleryThumbnail();
-                if (state.mediaItems.length === 0) switchLibraryToGridView();
+                if (state.mediaItems.length === 0) openExclusiveGridLibrary();
                 else renderDetailViewer(state.selectedMediaIndex);
                 showToast('削除しました');
             }
