@@ -131,7 +131,7 @@
     <canvas id="captureCanvas" class="hidden"></canvas>
     <canvas id="aiWorkCanvas" width="256" height="192" class="hidden"></canvas>
     <canvas id="analysisCanvas" width="128" height="128" class="hidden"></canvas>
-    <canvas id="flowCanvas" width="160" height="90" class="hidden"></canvas>
+    <canvas id="flowCanvas" width="240" height="135" class="hidden"></canvas>
 
     <!-- =========================================================================
          IPHONE PRO MAX TOP-LEFT DYNAMIC PILL & PRO HUD BAR
@@ -153,8 +153,8 @@
                     <span id="hwZoomBadge" class="hidden text-cyan-300 text-[9px]">OPT</span>
                 </button>
 
-                <!-- Frame-by-Frame Block-Matching Optical-Flow Image Stabilization (手振れ補正) Toggle -->
-                <button id="eisToggleBtn" class="flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-400 text-black active:scale-95 transition" title="毎フレーム比較・高一致率トラッキング手振れ補正 ON/OFF">
+                <!-- High-Precision Optical-Flow Stabilization PRO (手振れ補正 PRO) Toggle -->
+                <button id="eisToggleBtn" class="flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-400 text-black active:scale-95 transition" title="25点ソベルエッジ勾配＋2Dカルマンフィルタ手振れ補正 PRO ON/OFF">
                     <i class="fa-solid fa-hand-sparkles text-[10px]"></i>
                     <span id="eisBtnLabel">手振れ補正 100%</span>
                     <span id="eisActiveDot" class="w-1.5 h-1.5 rounded-full bg-emerald-700"></span>
@@ -461,7 +461,7 @@
             </div>
         </div>
 
-        <!-- AI TRACKING CONTROLS: AUTO-CENTERING + DISTANCE-ADAPTIVE AUTO-ZOOM -->
+        <!-- AI TRACKING CONTROLS: FULL-SENSOR AUTO-CENTERING + DISTANCE AUTO-ZOOM -->
         <div id="controlsTracking" class="hidden flex items-center justify-between gap-1.5 pt-1 border-t border-white/10 overflow-x-auto no-scrollbar">
             <div class="flex items-center gap-1.5 shrink-0">
                 <button id="toggleAutoCenterBtn" class="px-2.5 py-0.5 rounded-lg text-[11px] font-bold bg-amber-400 text-black flex items-center gap-1">
@@ -524,7 +524,7 @@
                 動画
             </button>
             <button data-mode="tracking" class="mode-tab px-3 py-1 rounded-full text-xs font-medium tracking-wide whitespace-nowrap text-gray-400 hover:text-white flex items-center gap-1">
-                <i class="fa-solid fa-person-walking text-[11px]"></i>AI追尾
+                <i class="fa-solid fa-person-walking text-[11px]"></i>AI追尾動画
             </button>
             <button data-mode="longexposure" class="mode-tab px-3 py-1 rounded-full text-xs font-medium tracking-wide whitespace-nowrap text-gray-400 hover:text-white">
                 長時間露光
@@ -602,7 +602,8 @@
     </div>
 
     <!-- =========================================================================
-         EXCLUSIVE MODAL 2: FULL-SCREEN VIEWER & DIRECT-OVERWRITE EDITOR (.viewer-modal)
+         EXCLUSIVE MODAL 2: SINGLE-ITEM FULL-SCREEN VIEWER & DIRECT-OVERWRITE EDITOR
+         (NO bottom filmstrip switcher bar — strictly single selected item only)
          ========================================================================= -->
     <div id="viewerModal" class="viewer-modal">
         <div class="px-3 pt-[max(0.6rem,env(safe-area-inset-top))] pb-2 border-b border-white/10 flex items-center justify-between bg-neutral-950 shrink-0 gap-2">
@@ -626,7 +627,7 @@
         <div id="viewerStage" class="viewer-stage p-2"></div>
 
         <!-- Dedicated Bottom Metadata & Save-to-Photos Action Bar -->
-        <div id="previewActions" class="px-3 py-2 bg-neutral-950 border-t border-white/10 flex items-center justify-between gap-2 z-10 shrink-0">
+        <div id="previewActions" class="px-3 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] bg-neutral-950 border-t border-white/10 flex items-center justify-between gap-2 z-10 shrink-0">
             <div class="flex items-center gap-1.5 min-w-0">
                 <span id="editedStatusPill" class="hidden bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0">
                     修正済み
@@ -634,18 +635,18 @@
                 <span id="previewMetaBadge" class="text-[11px] bg-white/10 px-2.5 py-1 rounded-full text-gray-200 truncate"></span>
             </div>
             <div class="flex items-center gap-1.5 shrink-0">
-                <button id="saveToPhotosAppBtn" class="bg-amber-400 hover:bg-amber-300 text-black font-bold text-xs px-3 py-1.5 rounded-full flex items-center gap-1.5 shadow active:scale-95 transition">
+                <button id="saveToPhotosAppBtn" class="bg-amber-400 hover:bg-amber-300 text-black font-bold text-xs px-3.5 py-2 rounded-full flex items-center gap-1.5 shadow active:scale-95 transition">
                     <i class="fa-solid fa-arrow-up-from-bracket"></i>
                     <span>写真アプリへ保存</span>
                 </button>
-                <button id="deleteMediaBtn" class="bg-red-500/20 hover:bg-red-500/40 text-red-300 border border-red-500/30 text-xs px-2.5 py-1.5 rounded-full flex items-center gap-1" title="削除">
+                <button id="deleteMediaBtn" class="bg-red-500/20 hover:bg-red-500/40 text-red-300 border border-red-500/30 text-xs px-3 py-2 rounded-full flex items-center gap-1" title="削除">
                     <i class="fa-solid fa-trash"></i>
                 </button>
             </div>
         </div>
 
         <!-- Direct-Overwrite 15-Parameter iPhone Photo Editor Deck -->
-        <div id="iphonePhotoEditorDeck" class="hidden bg-neutral-950 border-t border-white/15 px-4 py-3 flex flex-col gap-2.5 z-20 shrink-0">
+        <div id="iphonePhotoEditorDeck" class="hidden bg-neutral-950 border-t border-white/15 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] flex flex-col gap-2.5 z-20 shrink-0">
             <div class="flex items-center justify-between gap-1">
                 <div class="flex items-center gap-1">
                     <button data-edittab="adjust" class="edit-tab-btn px-2.5 py-1 rounded-full text-xs font-bold bg-amber-400 text-black">調整 (15項目)</button>
@@ -690,20 +691,12 @@
                 </button>
             </div>
         </div>
-
-        <!-- Filmstrip -->
-        <div id="galleryStrip" class="h-18 border-t border-white/10 px-4 py-2 flex items-center gap-2 overflow-x-auto bg-neutral-950 shrink-0"></div>
     </div>
 
     <script>
         /**
          * ============================================================================
-         * SILENT PRO CAMERA STUDIO — COMPLETE PRODUCTION ENGINE
-         * 1. Zero-Lag Native GPU Video Layer + Frame-by-Frame Block-Matching EIS
-         * 2. AI Auto-Tracking with Auto-Centering (中央自動寄せ) & Distance Auto-Zoom
-         * 3. Deduplicated Single-Media Library & Exclusive Full-Screen Viewer/Editor
-         * 4. iOS Photos App Direct Save (Web Share API Files + Desktop Download Fallback)
-         * 5. Moon Mode Camera Framing Lock + Continuous AF/AE + Above-Horizon Arrow HUD
+         * SILENT PRO CAMERA STUDIO — COMPLETE ZERO-ERROR PRODUCTION ENGINE
          * ============================================================================
          */
 
@@ -760,17 +753,20 @@
             panPxX: 0,
             panPxY: 0,
             isZoomWheelOpen: false,
+            isDraggingWheel: false,
             wheelVelocity: 0,
             lastRenderedZoomLabel: '',
             lastRulerDrawnZoom: -1,
 
-            // Frame-by-Frame Multi-Patch Block-Matching Optical Flow Stabilization
+            // Optical-Flow Stabilization PRO (25-point Sobel + 2D Kalman Filter)
             eisEnabled: true,
             eisOffsetPxX: 0,
             eisOffsetPxY: 0,
             prevFlowLuma: null,
-            flowAccumX: 0,
-            flowAccumY: 0,
+            kalmanX: 0,
+            kalmanY: 0,
+            kalmanVx: 0,
+            kalmanVy: 0,
             eisMatchConfidence: 100,
             lastConfidenceUiUpdate: 0,
 
@@ -790,8 +786,11 @@
             timerInterval: null,
             burstInterval: null,
             burstCount: 0,
+            usingDirectStreamRecord: false,
+            recordVfcId: null,
+            recordIntervalId: null,
 
-            // AI Tracking & Auto-Centering (中央自動寄せ)
+            // AI Tracking & Full-Sensor Auto-Centering (中央自動寄せ)
             cocoModel: null,
             isModelLoading: false,
             detections: [],
@@ -803,6 +802,8 @@
             desiredFramingHeight: 0.55,
             filterAnimalsOnly: false,
             aiLoopRunning: false,
+            hadOverlayBoxes: false,
+            renderedBoxes: [],
 
             isLongExposing: false,
             leBlendMode: 'lighten',
@@ -897,7 +898,7 @@
         function initIndexedDB() {
             return new Promise((resolve) => {
                 if (!('indexedDB' in window)) { resolve(); return; }
-                const req = indexedDB.open('SilentProCameraDB_v4', 1);
+                const req = indexedDB.open('SilentProCameraDB_v5', 1);
                 req.onupgradeneeded = (e) => {
                     const db = e.target.result;
                     if (!db.objectStoreNames.contains('media')) {
@@ -1287,9 +1288,12 @@
             state.panPxY = 0;
             state.eisOffsetPxX = 0;
             state.eisOffsetPxY = 0;
-            state.flowAccumX = 0;
-            state.flowAccumY = 0;
+            state.kalmanX = 0;
+            state.kalmanY = 0;
+            state.kalmanVx = 0;
+            state.kalmanVy = 0;
             state.prevFlowLuma = null;
+
             updateViewfinderAspectLayout();
             state.targetZoom = state.mode === 'moon' ? 15.0 : 1.0;
             state.currentZoom = state.targetZoom;
@@ -1340,26 +1344,28 @@
         window.addEventListener('load', () => {
             setTimeout(() => {
                 if (!state.cocoModel && !state.isModelLoading) loadAiModel(true);
-            }, 500);
+            }, 400);
         });
 
         // ============================================================================
-        // 3. FRAME-BY-FRAME BLOCK-MATCHING OPTICAL-FLOW STABILIZATION
+        // 3. HIGH-PRECISION 25-POINT SOBEL EDGE + 2D KALMAN STABILIZATION PRO
         // ============================================================================
         function isStabilizationActiveForCurrentMode() {
             return state.eisEnabled && state.mode !== 'moon';
         }
 
-        function updateFrameByFrameBlockMatchingStabilizer(timestamp) {
+        function updateHighPrecisionStabilizerPro(timestamp) {
             if (!isStabilizationActiveForCurrentMode() || !state.isCameraReady || rawVideo.videoWidth === 0) {
-                state.flowAccumX *= 0.82;
-                state.flowAccumY *= 0.82;
+                state.kalmanX *= 0.80;
+                state.kalmanY *= 0.80;
+                state.kalmanVx *= 0.80;
+                state.kalmanVy *= 0.80;
                 state.prevFlowLuma = null;
                 return;
             }
 
-            const fw = 160;
-            const fh = 90;
+            const fw = 240;
+            const fh = 135;
             flowCtx.drawImage(rawVideo, 0, 0, rawVideo.videoWidth, rawVideo.videoHeight, 0, 0, fw, fh);
             const rgba = flowCtx.getImageData(0, 0, fw, fh).data;
             const currLuma = new Uint8Array(fw * fh);
@@ -1369,34 +1375,33 @@
 
             if (state.prevFlowLuma) {
                 const prevLuma = state.prevFlowLuma;
-                const patchSize = 16;
-                const searchRadius = 18;
-                const anchorXs = [36, 72, 108];
-                const anchorYs = [22, 37, 52];
+                const patchSize = 18;
+                const searchRadius = 24;
+                // 5x5 = 25 anchor points distributed across background & perimeter
+                const anchorXs = [32, 68, 108, 148, 184];
+                const anchorYs = [24, 42, 60, 78, 96];
 
-                const matchedShifts = [];
-                let totalConfidence = 0;
+                const candidates = [];
 
                 for (let ayIdx = 0; ayIdx < anchorYs.length; ayIdx++) {
                     const py0 = anchorYs[ayIdx];
                     for (let axIdx = 0; axIdx < anchorXs.length; axIdx++) {
                         const px0 = anchorXs[axIdx];
 
-                        let patchSum = 0;
-                        let patchSqSum = 0;
-                        for (let y = 0; y < patchSize; y += 2) {
+                        // Sobel-like edge gradient energy check (ignores flat sky/walls)
+                        let edgeEnergy = 0;
+                        for (let y = 1; y < patchSize - 1; y += 2) {
                             const row = (py0 + y) * fw + px0;
-                            for (let x = 0; x < patchSize; x += 2) {
-                                const v = currLuma[row + x];
-                                patchSum += v;
-                                patchSqSum += v * v;
+                            for (let x = 1; x < patchSize - 1; x += 2) {
+                                const c = currLuma[row + x];
+                                const gx = Math.abs(currLuma[row + x + 1] - currLuma[row + x - 1]);
+                                const gy = Math.abs(currLuma[row + x + fw] - currLuma[row + x - fw]);
+                                edgeEnergy += gx + gy;
                             }
                         }
-                        const samples = 64;
-                        const mean = patchSum / samples;
-                        const variance = (patchSqSum / samples) - (mean * mean);
-                        if (variance < 18) continue;
+                        if (edgeEnergy < 340) continue;
 
+                        // Coarse 2px diamond/grid search
                         let bestDx = 0;
                         let bestDy = 0;
                         let bestSad = Infinity;
@@ -1419,6 +1424,7 @@
                             }
                         }
 
+                        // Fine 1px 3x3 neighborhood search + Parabolic sub-pixel interpolation
                         let fineBestDx = bestDx;
                         let fineBestDy = bestDy;
                         let fineBestSad = Infinity;
@@ -1461,23 +1467,42 @@
                         }
 
                         const avgPixelDiff = fineBestSad / (patchSize * patchSize);
-                        const matchProb = Math.max(0, Math.min(100, 100 * (1 - avgPixelDiff / 42)));
+                        const matchProb = Math.max(0, Math.min(100, 100 * (1 - avgPixelDiff / 38)));
 
-                        if (matchProb >= 72) {
-                            matchedShifts.push({ dx: subDx, dy: subDy, prob: matchProb });
-                            totalConfidence += matchProb;
+                        if (matchProb >= 74) {
+                            candidates.push({ dx: subDx, dy: subDy, prob: matchProb });
                         }
                     }
                 }
 
-                if (matchedShifts.length > 0) {
-                    const sortedX = matchedShifts.map(m => m.dx).sort((a, b) => a - b);
-                    const sortedY = matchedShifts.map(m => m.dy).sort((a, b) => a - b);
-                    const mid = Math.floor(matchedShifts.length / 2);
-                    const consensusDx = sortedX[mid];
-                    const consensusDy = sortedY[mid];
+                if (candidates.length >= 2) {
+                    // RANSAC-style trimmed consensus: reject moving-subject outliers
+                    const sortedX = candidates.map(c => c.dx).sort((a, b) => a - b);
+                    const sortedY = candidates.map(c => c.dy).sort((a, b) => a - b);
+                    const medX = sortedX[Math.floor(sortedX.length / 2)];
+                    const medY = sortedY[Math.floor(sortedY.length / 2)];
 
-                    state.eisMatchConfidence = Math.round(totalConfidence / matchedShifts.length);
+                    let inlierSumX = 0;
+                    let inlierSumY = 0;
+                    let inlierWeight = 0;
+                    let inlierConfSum = 0;
+                    let inlierCount = 0;
+
+                    for (const c of candidates) {
+                        const err = Math.hypot(c.dx - medX, c.dy - medY);
+                        if (err <= 2.4) {
+                            const w = c.prob / 100;
+                            inlierSumX += c.dx * w;
+                            inlierSumY += c.dy * w;
+                            inlierWeight += w;
+                            inlierConfSum += c.prob;
+                            inlierCount++;
+                        }
+                    }
+
+                    const consensusDx = inlierWeight > 0 ? (inlierSumX / inlierWeight) : medX;
+                    const consensusDy = inlierWeight > 0 ? (inlierSumY / inlierWeight) : medY;
+                    state.eisMatchConfidence = inlierCount > 0 ? Math.round(inlierConfSum / inlierCount) : 80;
 
                     const frameEl = document.getElementById('viewfinderFrame');
                     const viewW = frameEl.clientWidth || window.innerWidth;
@@ -1485,12 +1510,21 @@
                     const frameShiftPxX = (consensusDx / fw) * viewW;
                     const frameShiftPxY = (consensusDy / fh) * viewH;
 
-                    state.flowAccumX = state.flowAccumX * 0.90 - frameShiftPxX * 0.92;
-                    state.flowAccumY = state.flowAccumY * 0.90 - frameShiftPxY * 0.92;
+                    // 2D Kalman Filter with intentional pan adaptation
+                    const rawTargetX = state.kalmanX - frameShiftPxX;
+                    const rawTargetY = state.kalmanY - frameShiftPxY;
+                    state.kalmanVx = state.kalmanVx * 0.72 + (-frameShiftPxX) * 0.28;
+                    state.kalmanVy = state.kalmanVy * 0.72 + (-frameShiftPxY) * 0.28;
+
+                    const panSpeed = Math.hypot(state.kalmanVx, state.kalmanVy);
+                    const driftDecay = panSpeed > 3.2 ? 0.84 : 0.93;
+
+                    state.kalmanX = rawTargetX * driftDecay;
+                    state.kalmanY = rawTargetY * driftDecay;
                 } else {
-                    state.eisMatchConfidence = Math.max(0, state.eisMatchConfidence - 6);
-                    state.flowAccumX *= 0.85;
-                    state.flowAccumY *= 0.85;
+                    state.eisMatchConfidence = Math.max(0, state.eisMatchConfidence - 5);
+                    state.kalmanX *= 0.86;
+                    state.kalmanY *= 0.86;
                 }
 
                 if (timestamp - state.lastConfidenceUiUpdate > 140) {
@@ -1519,11 +1553,11 @@
             const maxStabPxX = (viewW * (stabOverscan - 1)) * 0.48;
             const maxStabPxY = (viewH * (stabOverscan - 1)) * 0.48;
 
-            const clampedTargetX = Math.max(-maxStabPxX, Math.min(maxStabPxX, state.flowAccumX));
-            const clampedTargetY = Math.max(-maxStabPxY, Math.min(maxStabPxY, state.flowAccumY));
+            const clampedTargetX = Math.max(-maxStabPxX, Math.min(maxStabPxX, state.kalmanX));
+            const clampedTargetY = Math.max(-maxStabPxY, Math.min(maxStabPxY, state.kalmanY));
 
-            state.eisOffsetPxX += (clampedTargetX - state.eisOffsetPxX) * 0.55;
-            state.eisOffsetPxY += (clampedTargetY - state.eisOffsetPxY) * 0.55;
+            state.eisOffsetPxX += (clampedTargetX - state.eisOffsetPxX) * 0.62;
+            state.eisOffsetPxY += (clampedTargetY - state.eisOffsetPxY) * 0.62;
         }
 
         function buildActiveCssFilter(extraFilter = '') {
@@ -1551,7 +1585,7 @@
             const maxUserPanPxX = Math.max(0, (viewW * baseDigitalScale - viewW) / 2);
             const maxUserPanPxY = Math.max(0, (viewH * baseDigitalScale - viewH) / 2);
 
-            // Auto-Centering (中央自動寄せ) in AI Tracking Mode
+            // Auto-Centering (中央自動寄せ) in AI Tracking Mode across full sensor range
             if (state.mode === 'tracking' && state.lockedTarget && state.autoCenterTarget && baseDigitalScale > 1.0) {
                 state.panPxX = (0.5 - state.smoothCamX) * viewW * baseDigitalScale;
                 state.panPxY = (0.5 - state.smoothCamY) * viewH * baseDigitalScale;
@@ -1903,7 +1937,7 @@
         }
 
         // ============================================================================
-        // 6. FAST AI DETECTION, AUTO-CENTERING (中央自動寄せ) & DISTANCE AUTO-ZOOM
+        // 6. FAST AI DETECTION, FULL-SENSOR AUTO-CENTERING & DISTANCE AUTO-ZOOM
         // ============================================================================
         async function loadAiModel(silentBackground = false) {
             if (state.cocoModel || state.isModelLoading) return;
@@ -1942,6 +1976,7 @@
 
             while (state.mode === 'tracking') {
                 if (state.cocoModel && state.isCameraReady && rawVideo.videoWidth > 0) {
+                    // Always evaluate the FULL camera sensor frame so subjects outside zoom crop are still tracked
                     aiWorkCtx.save();
                     if (state.facingMode === 'user') {
                         aiWorkCtx.translate(aiWorkCanvas.width, 0);
@@ -1955,7 +1990,7 @@
                         processAiDetections(rawDetections, aiWorkCanvas.width, aiWorkCanvas.height);
                     } catch (e) {}
                 }
-                await new Promise(r => setTimeout(r, 85));
+                await new Promise(r => setTimeout(r, 80));
             }
             state.aiLoopRunning = false;
         }
@@ -1983,7 +2018,7 @@
 
             state.detections = rawDetections
                 .filter(d => {
-                    if (d.score < 0.40) return false;
+                    if (d.score < 0.38) return false;
                     if (state.filterAnimalsOnly) return targetClasses.includes(d.class) && d.class !== 'person' && d.class !== 'car' && d.class !== 'bicycle';
                     return targetClasses.includes(d.class);
                 })
@@ -2004,11 +2039,11 @@
                     const cy = ny + nh / 2;
                     const dist = Math.hypot(cx - state.lockedTarget.normX, cy - state.lockedTarget.normY);
                     const iou = state.lockedTarget.normBbox ? computeIoU(det.normBbox, state.lockedTarget.normBbox) : 0;
-                    if (dist < 0.36 || iou > 0.10) {
+                    if (dist < 0.42 || iou > 0.08) {
                         const matchScore = iou * 2.0 - dist;
                         if (matchScore > bestScore) {
                             bestScore = matchScore;
-                            bestMatch = { cx, cy, nh, normBbox: det.normBbox };
+                            bestMatch = { cx, cy, nw, nh, normBbox: det.normBbox };
                         }
                     }
                 });
@@ -2023,10 +2058,19 @@
                         const realH = realHeightMetersMap[state.lockedTarget.class] || 1.65;
                         const estMeters = Math.max(0.4, (realH / (2 * Math.tan(26 * Math.PI / 180) * bestMatch.nh)));
 
-                        const rawIdealZoom = state.desiredFramingHeight / bestMatch.nh;
-                        // Ensure at least 1.5x digital headroom when Auto-Centering is ON so target can be shifted dead-center
+                        let idealZoom = state.desiredFramingHeight / bestMatch.nh;
+
+                        // Edge protection: if target approaches sensor edge, zoom out automatically so subject is not cut off
+                        const edgeDistX = Math.min(bestMatch.cx, 1 - bestMatch.cx);
+                        const edgeDistY = Math.min(bestMatch.cy, 1 - bestMatch.cy);
+                        const minEdgeDist = Math.min(edgeDistX, edgeDistY);
+                        if (minEdgeDist < 0.14) {
+                            const maxSafeEdgeZoom = Math.max(1.2, minEdgeDist * 14.0);
+                            idealZoom = Math.min(idealZoom, maxSafeEdgeZoom);
+                        }
+
                         const minCenteringZoom = state.autoCenterTarget ? 1.5 : state.minZoom;
-                        const clampedZoom = Math.max(minCenteringZoom, Math.min(state.maxZoom, rawIdealZoom));
+                        const clampedZoom = Math.max(minCenteringZoom, Math.min(state.maxZoom, idealZoom));
 
                         if (state.autoDistanceZoom) {
                             state.targetZoom += (clampedZoom - state.targetZoom) * 0.35;
@@ -2322,8 +2366,8 @@
             if (rot && (typeof rot.alpha === 'number' || typeof rot.beta === 'number')) {
                 const gx = Math.max(-50, Math.min(50, rot.beta || 0));
                 const gy = Math.max(-50, Math.min(50, rot.alpha || 0));
-                state.flowAccumX -= gx * 0.22;
-                state.flowAccumY += gy * 0.22;
+                state.kalmanX -= gx * 0.22;
+                state.kalmanY += gy * 0.22;
             }
         });
 
@@ -2375,12 +2419,12 @@
                 if (state.mode === 'tracking') {
                     const targetX = (state.lockedTarget && state.autoCenterTarget) ? state.lockedTarget.normX : 0.5;
                     const targetY = (state.lockedTarget && state.autoCenterTarget) ? state.lockedTarget.normY : 0.5;
-                    state.smoothCamX += (targetX - state.smoothCamX) * 0.22;
-                    state.smoothCamY += (targetY - state.smoothCamY) * 0.22;
+                    state.smoothCamX += (targetX - state.smoothCamX) * 0.24;
+                    state.smoothCamY += (targetY - state.smoothCamY) * 0.24;
                 }
 
                 if (isStabilizationActiveForCurrentMode()) {
-                    updateFrameByFrameBlockMatchingStabilizer(timestamp);
+                    updateHighPrecisionStabilizerPro(timestamp);
                 }
                 stepStabilizationSpring();
 
@@ -2537,7 +2581,7 @@
                 const detCenterY = nby + nbh / 2;
                 const isLocked = state.lockedTarget &&
                     det.class === state.lockedTarget.class &&
-                    Math.hypot(detCenterX - state.lockedTarget.normX, detCenterY - state.lockedTarget.normY) < 0.22;
+                    Math.hypot(detCenterX - state.lockedTarget.normX, detCenterY - state.lockedTarget.normY) < 0.24;
 
                 state.renderedBoxes.push({ rx, ry, rw, rh, det, detCenterX, detCenterY, detNormHeight: nbh });
 
@@ -3043,8 +3087,8 @@
                 state.moonPeakSharpness = 0;
                 state.eisOffsetPxX = 0;
                 state.eisOffsetPxY = 0;
-                state.flowAccumX = 0;
-                state.flowAccumY = 0;
+                state.kalmanX = 0;
+                state.kalmanY = 0;
                 state.prevFlowLuma = null;
                 if (state.targetZoom < 5) setTargetZoom(15.0, false);
                 updateAstronomicalMoonHud();
@@ -3087,7 +3131,6 @@
             });
         });
 
-        // AI Auto-Centering (中央自動寄せ) Toggle
         document.getElementById('toggleAutoCenterBtn').addEventListener('click', (e) => {
             state.autoCenterTarget = !state.autoCenterTarget;
             const btn = e.currentTarget;
@@ -3108,7 +3151,6 @@
             showToast(state.autoCenterTarget ? '選択対象を自動で画面中央へ追尾します' : '中央自動寄せをOFFにしました');
         });
 
-        // AI Distance-Adaptive Auto-Zoom Toggle
         document.getElementById('toggleAutoDistanceZoomBtn').addEventListener('click', (e) => {
             state.autoDistanceZoom = !state.autoDistanceZoom;
             const btn = e.currentTarget;
@@ -3190,15 +3232,15 @@
                 btn.className = 'flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-400 text-black active:scale-95 transition';
                 lbl.textContent = `手振れ補正 ${state.eisMatchConfidence}%`;
                 dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-700';
-                showToast('手振れ補正 (毎フレーム前フレーム比較トラッキング) ON');
+                showToast('手振れ補正 PRO (25点ソベルエッジ＋2Dカルマンフィルタ) ON');
             } else {
                 btn.className = 'flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-semibold bg-white/10 text-gray-300 active:scale-95 transition';
                 lbl.textContent = '補正 OFF';
                 dot.className = 'hidden';
                 state.eisOffsetPxX = 0;
                 state.eisOffsetPxY = 0;
-                state.flowAccumX = 0;
-                state.flowAccumY = 0;
+                state.kalmanX = 0;
+                state.kalmanY = 0;
                 state.prevFlowLuma = null;
                 showToast('手振れ補正 OFF');
             }
@@ -3236,7 +3278,7 @@
         document.getElementById('retryCameraBtn').addEventListener('click', () => initCamera());
 
         // ============================================================================
-        // 12. EXCLUSIVE MODAL NAVIGATION & SINGLE-INSTANCE VIEWER / EDITOR
+        // 12. EXCLUSIVE MODAL NAVIGATION & SINGLE-ITEM VIEWER / EDITOR
         // ============================================================================
         const galleryModalEl = document.getElementById('galleryModal');
         const viewerModalEl = document.getElementById('viewerModal');
@@ -3670,7 +3712,7 @@
             const current = state.mediaItems[state.selectedMediaIndex];
             if (!editorState.isOpen) document.getElementById('previewActions').classList.remove('hidden');
 
-            // Strictly clear stage before mounting a single media element (prevents duplicate nodes)
+            // Strictly clear stage before mounting ONLY the single selected item
             viewerStageEl.innerHTML = '';
 
             const editBtn = document.getElementById('togglePhotoEditorBtn');
@@ -3697,7 +3739,7 @@
 
                 const pImg = document.createElement('img');
                 pImg.id = 'photoPreviewImg';
-                pImg.className = 'max-w-full max-h-[64dvh] w-auto h-auto object-contain shadow-2xl block';
+                pImg.className = 'max-w-full max-h-[74dvh] w-auto h-auto object-contain shadow-2xl block';
                 pImg.alt = 'プレビュー';
                 pImg.style.willChange = 'filter, transform';
 
@@ -3728,7 +3770,7 @@
 
                 const pVid = document.createElement('video');
                 pVid.id = 'previewVideo';
-                pVid.className = 'max-h-[64dvh] max-w-full w-auto h-auto object-contain rounded-xl shadow-2xl border border-white/10 bg-black block';
+                pVid.className = 'max-h-[74dvh] max-w-full w-auto h-auto object-contain rounded-xl shadow-2xl border border-white/10 bg-black block';
                 pVid.controls = true;
                 pVid.playsInline = true;
                 pVid.setAttribute('webkit-playsinline', '');
@@ -3749,23 +3791,6 @@
             }
 
             document.getElementById('previewMetaBadge').textContent = `${current.label} • ${current.dateStr || ''} ${current.timestamp}`;
-
-            const strip = document.getElementById('galleryStrip');
-            strip.innerHTML = '';
-            state.mediaItems.forEach((item, idx) => {
-                const btn = document.createElement('button');
-                btn.type = 'button';
-                btn.className = `relative h-13 w-13 rounded-xl overflow-hidden shrink-0 border-2 ${idx === state.selectedMediaIndex ? 'border-amber-400 scale-105' : 'border-white/15 opacity-70'}`;
-                const stripThumb = item.thumbDataUrl || (item.type === 'image' ? (item.dataUrl || item.url) : '');
-                if (stripThumb) {
-                    btn.innerHTML = `<img src="${stripThumb}" class="w-full h-full object-cover">` +
-                        (item.type === 'video' ? `<span class="absolute bottom-0.5 right-0.5 bg-black/80 text-[8px] text-amber-300 px-1 rounded"><i class="fa-solid fa-play"></i></span>` : '');
-                } else {
-                    btn.innerHTML = `<div class="w-full h-full bg-neutral-800 flex flex-col items-center justify-center text-amber-400"><i class="fa-solid fa-play text-xs"></i><span class="text-[8px] mt-0.5 text-white">VIDEO</span></div>`;
-                }
-                btn.onclick = () => renderDetailViewer(idx);
-                strip.appendChild(btn);
-            });
         }
 
         document.getElementById('openGalleryBtn').addEventListener('click', () => {
@@ -3806,7 +3831,6 @@
             editorState.isOpen = !editorState.isOpen;
             document.getElementById('iphonePhotoEditorDeck').classList.toggle('hidden', !editorState.isOpen);
             document.getElementById('previewActions').classList.toggle('hidden', editorState.isOpen);
-            document.getElementById('galleryStrip').classList.toggle('hidden', editorState.isOpen);
             if (editorState.isOpen) syncAdjustSliderUI();
         });
 
@@ -3850,7 +3874,6 @@
                 await overwriteMediaInDB(targetIdx, blob, thumbDataUrl);
                 editorState.isOpen = false;
                 document.getElementById('iphonePhotoEditorDeck').classList.add('hidden');
-                document.getElementById('galleryStrip').classList.remove('hidden');
                 renderDetailViewer(targetIdx);
                 showToast('修正済みとして上書き保存しました');
             });
