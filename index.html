@@ -63,7 +63,7 @@
             box-shadow: 0 0 12px rgba(250, 204, 21, 0.55);
         }
 
-        /* Exclusive Full-Screen Modal Layering (Prevents any grid/viewer overlap) */
+        /* Exclusive Full-Screen Modal Layering */
         .gallery-modal {
             display: none;
             position: fixed;
@@ -131,7 +131,7 @@
     <canvas id="captureCanvas" class="hidden"></canvas>
     <canvas id="aiWorkCanvas" width="256" height="192" class="hidden"></canvas>
     <canvas id="analysisCanvas" width="128" height="128" class="hidden"></canvas>
-    <canvas id="flowCanvas" width="64" height="36" class="hidden"></canvas>
+    <canvas id="flowCanvas" width="160" height="90" class="hidden"></canvas>
 
     <!-- =========================================================================
          IPHONE PRO MAX TOP-LEFT DYNAMIC PILL & PRO HUD BAR
@@ -153,10 +153,10 @@
                     <span id="hwZoomBadge" class="hidden text-cyan-300 text-[9px]">OPT</span>
                 </button>
 
-                <!-- Hybrid Gyro + Optical-Flow Image Stabilization (手振れ補正) Toggle -->
-                <button id="eisToggleBtn" class="flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-400 text-black active:scale-95 transition" title="手振れ補正 (アクションモード) ON/OFF">
+                <!-- Frame-by-Frame Block-Matching Optical-Flow Image Stabilization (手振れ補正) Toggle -->
+                <button id="eisToggleBtn" class="flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-400 text-black active:scale-95 transition" title="毎フレーム比較・高一致率トラッキング手振れ補正 ON/OFF">
                     <i class="fa-solid fa-hand-sparkles text-[10px]"></i>
-                    <span id="eisBtnLabel">手振れ補正 ON</span>
+                    <span id="eisBtnLabel">手振れ補正 100%</span>
                     <span id="eisActiveDot" class="w-1.5 h-1.5 rounded-full bg-emerald-700"></span>
                 </button>
             </div>
@@ -349,14 +349,12 @@
                 </button>
             </div>
 
-            <!-- Center Directional Guidance HUD (Shown ONLY when Moon is above horizon; camera image itself stays locked) -->
+            <!-- Center Directional Guidance HUD (Shown ONLY when Moon is above horizon) -->
             <div id="moonAboveHorizonArrowHud" class="hidden absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 flex flex-col items-center justify-center">
                 <div class="relative w-44 h-44 rounded-full border border-amber-400/30 flex items-center justify-center">
-                    <!-- Crosshair center target -->
                     <div class="w-4 h-4 rounded-full border border-white/40 flex items-center justify-center">
                         <div class="w-1 h-1 rounded-full bg-amber-400"></div>
                     </div>
-                    <!-- Rotating Directional Arrow Ring -->
                     <div id="moonArrowRotator" class="absolute inset-0 flex items-start justify-center transition-transform duration-150 ease-out">
                         <div id="moonArrowBadge" class="-mt-4 bg-amber-400 text-black px-2 py-1 rounded-full shadow-[0_0_15px_rgba(250,204,21,0.85)] flex items-center gap-1 font-bold text-[11px]">
                             <i class="fa-solid fa-arrow-up"></i>
@@ -377,22 +375,29 @@
         </div>
 
         <!-- AI TRACKING MODE HUD BANNER -->
-        <div id="aiBanner" class="hidden absolute top-3 left-1/2 -translate-x-1/2 z-20 fast-panel px-3.5 py-1.5 rounded-full flex items-center gap-2 text-xs shadow-lg max-w-[94%]">
+        <div id="aiBanner" class="hidden absolute top-3 left-1/2 -translate-x-1/2 z-20 fast-panel px-3.5 py-1.5 rounded-full flex items-center gap-2 text-xs shadow-lg max-w-[95%]">
             <span id="aiStatusDot" class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse shrink-0"></span>
             <span id="aiStatusMsg" class="truncate text-gray-100 font-medium">AIモデル高速準備中...</span>
             <span id="aiDistanceBadge" class="hidden bg-cyan-500/25 border border-cyan-400/40 text-cyan-200 px-2 py-0.5 rounded-full text-[10px] font-mono shrink-0">
-                距離 --m → 1.0x
+                距離 --m
             </span>
-            <button id="unlockTargetBtn" class="hidden bg-red-500 hover:bg-red-400 text-white px-2 py-0.5 rounded-full text-[11px] font-bold shrink-0">
-                解除
+            <button id="unlockTargetBtn" class="hidden bg-red-500/80 hover:bg-red-500 text-white px-2.5 py-0.5 rounded-full text-[10px] font-bold shrink-0">
+                ロック解除
             </button>
         </div>
 
-        <!-- 1-FINGER PAN RESET PILL -->
-        <button id="resetPanPillBtn" class="hidden absolute top-3 left-3 z-20 fast-panel border border-amber-400/50 text-amber-300 px-3 py-1 rounded-full text-[11px] font-bold shadow-lg flex items-center gap-1.5 active:scale-95 transition">
-            <i class="fa-solid fa-arrows-to-dot"></i>
-            <span>中央リセット</span>
-        </button>
+        <!-- 1-FINGER PAN RESET PILL & HIGH-ZOOM MINI-MAP INDICATOR -->
+        <div id="panNavHud" class="hidden absolute top-3 left-3 z-20 flex items-center gap-2">
+            <div class="fast-panel p-1 rounded-xl border border-white/20 shadow-lg flex items-center gap-1.5">
+                <div id="panMiniMapOuter" class="relative w-12 h-8 bg-neutral-900 border border-white/30 rounded overflow-hidden">
+                    <div id="panMiniMapBox" class="absolute border border-amber-400 bg-amber-400/25" style="left:0%; top:0%; width:100%; height:100%;"></div>
+                </div>
+                <button id="resetPanPillBtn" class="text-amber-300 hover:text-amber-200 px-2 py-1 rounded-lg text-[10px] font-bold flex items-center gap-1 active:scale-95 transition">
+                    <i class="fa-solid fa-arrows-to-dot"></i>
+                    <span>中央へ戻す</span>
+                </button>
+            </div>
+        </div>
 
         <!-- ZERO-BLACK-BORDER IPHONE-STYLE 1.0x–100.0x PRECISION ZOOM DECK -->
         <div id="iphoneZoomDeck" class="absolute bottom-2.5 left-1/2 -translate-x-1/2 z-30 flex flex-col items-center gap-2 w-full max-w-md px-3">
@@ -456,22 +461,23 @@
             </div>
         </div>
 
-        <!-- AI TRACKING CONTROLS -->
-        <div id="controlsTracking" class="hidden flex items-center justify-between gap-2 pt-1 border-t border-white/10">
-            <div class="flex items-center gap-1.5 text-[11px] text-gray-200 truncate">
-                <i class="fa-solid fa-expand text-cyan-400"></i>
-                <span>距離連動オートズーム</span>
-            </div>
+        <!-- AI TRACKING CONTROLS: AUTO-CENTERING + DISTANCE-ADAPTIVE AUTO-ZOOM -->
+        <div id="controlsTracking" class="hidden flex items-center justify-between gap-1.5 pt-1 border-t border-white/10 overflow-x-auto no-scrollbar">
             <div class="flex items-center gap-1.5 shrink-0">
-                <button id="toggleAutoDistanceZoomBtn" class="px-2.5 py-0.5 rounded-lg text-[11px] font-bold bg-cyan-400 text-black">
-                    距離自動倍率 ON
+                <button id="toggleAutoCenterBtn" class="px-2.5 py-0.5 rounded-lg text-[11px] font-bold bg-amber-400 text-black flex items-center gap-1">
+                    <i class="fa-solid fa-bullseye text-[10px]"></i>
+                    <span>中央自動寄せ ON</span>
                 </button>
-                <select id="framingSizeSelect" class="bg-white/10 border border-white/20 rounded-lg px-2 py-0.5 text-[11px] text-white focus:outline-none">
-                    <option value="0.35">全身 (35%)</option>
-                    <option value="0.55" selected>バストアップ (55%)</option>
-                    <option value="0.78">クローズアップ (78%)</option>
-                </select>
+                <button id="toggleAutoDistanceZoomBtn" class="px-2.5 py-0.5 rounded-lg text-[11px] font-bold bg-cyan-400 text-black flex items-center gap-1">
+                    <i class="fa-solid fa-expand text-[10px]"></i>
+                    <span>距離自動倍率 ON</span>
+                </button>
             </div>
+            <select id="framingSizeSelect" class="bg-white/10 border border-white/20 rounded-lg px-2 py-0.5 text-[11px] text-white focus:outline-none shrink-0">
+                <option value="0.35">全身 (35%)</option>
+                <option value="0.55" selected>バストアップ (55%)</option>
+                <option value="0.78">クローズアップ (78%)</option>
+            </select>
         </div>
 
         <!-- LONG EXPOSURE CONTROLS -->
@@ -599,7 +605,6 @@
          EXCLUSIVE MODAL 2: FULL-SCREEN VIEWER & DIRECT-OVERWRITE EDITOR (.viewer-modal)
          ========================================================================= -->
     <div id="viewerModal" class="viewer-modal">
-        <!-- Viewer Top Bar -->
         <div class="px-3 pt-[max(0.6rem,env(safe-area-inset-top))] pb-2 border-b border-white/10 flex items-center justify-between bg-neutral-950 shrink-0 gap-2">
             <button id="backToGridBtn" class="flex items-center gap-1 text-amber-400 hover:text-amber-300 font-bold text-xs px-2.5 py-1.5 rounded-full bg-white/10 active:scale-95 transition shrink-0">
                 <i class="fa-solid fa-chevron-left"></i>
@@ -617,17 +622,8 @@
             </div>
         </div>
 
-        <!-- Exclusive Media Stage -->
-        <div class="viewer-stage p-2">
-            <div id="photoStageWrapper" class="hidden relative w-full h-full flex items-center justify-center overflow-hidden touch-none">
-                <div id="photoTransformBox" class="relative flex items-center justify-center max-w-full max-h-full" style="will-change: transform;">
-                    <img id="photoPreviewImg" class="max-w-full max-h-[64dvh] w-auto h-auto object-contain shadow-2xl block" alt="プレビュー" style="will-change: filter, transform;">
-                    <div id="photoVignetteOverlay" class="pointer-events-none absolute inset-0" style="background: none;"></div>
-                </div>
-            </div>
-
-            <video id="previewVideo" class="hidden max-h-[64dvh] max-w-full w-auto h-auto object-contain rounded-xl shadow-2xl border border-white/10 bg-black" controls playsinline webkit-playsinline preload="auto"></video>
-        </div>
+        <!-- Exclusive Single-Media Stage -->
+        <div id="viewerStage" class="viewer-stage p-2"></div>
 
         <!-- Dedicated Bottom Metadata & Save-to-Photos Action Bar -->
         <div id="previewActions" class="px-3 py-2 bg-neutral-950 border-t border-white/10 flex items-center justify-between gap-2 z-10 shrink-0">
@@ -703,11 +699,11 @@
         /**
          * ============================================================================
          * SILENT PRO CAMERA STUDIO — COMPLETE PRODUCTION ENGINE
-         * 1. Zero-Lag Native GPU Video Layer + Hybrid Gyro & Optical-Flow EIS Stabilization
-         * 2. Moon Mode Camera Framing Lock + Above-Horizon Directional Arrow HUD
-         * 3. iOS Photos App Direct Save (Web Share API Files + Desktop Download Fallback)
-         * 4. Exclusive Full-Screen Grid Library & Direct-Overwrite Viewer/Editor
-         * 5. Zero-Black-Border 1.0x–100.0x Hybrid Zoom + 1-Finger Pan + AI Auto-Tracking
+         * 1. Zero-Lag Native GPU Video Layer + Frame-by-Frame Block-Matching EIS
+         * 2. AI Auto-Tracking with Auto-Centering (中央自動寄せ) & Distance Auto-Zoom
+         * 3. Deduplicated Single-Media Library & Exclusive Full-Screen Viewer/Editor
+         * 4. iOS Photos App Direct Save (Web Share API Files + Desktop Download Fallback)
+         * 5. Moon Mode Camera Framing Lock + Continuous AF/AE + Above-Horizon Arrow HUD
          * ============================================================================
          */
 
@@ -761,25 +757,22 @@
             currentZoom: 1.0,
             minZoom: 1.0,
             maxZoom: 100.0,
-            panNormX: 0,
-            panNormY: 0,
+            panPxX: 0,
+            panPxY: 0,
             isZoomWheelOpen: false,
             wheelVelocity: 0,
             lastRenderedZoomLabel: '',
             lastRulerDrawnZoom: -1,
 
-            // Hybrid Gyroscope + Optical-Flow Image Stabilization (手振れ補正)
+            // Frame-by-Frame Multi-Patch Block-Matching Optical Flow Stabilization
             eisEnabled: true,
-            eisOffsetX: 0,
-            eisOffsetY: 0,
-            eisAngleDeg: 0,
-            gyroTargetX: 0,
-            gyroTargetY: 0,
-            gyroTargetRoll: 0,
+            eisOffsetPxX: 0,
+            eisOffsetPxY: 0,
             prevFlowLuma: null,
             flowAccumX: 0,
             flowAccumY: 0,
-            lastFlowTime: 0,
+            eisMatchConfidence: 100,
+            lastConfidenceUiUpdate: 0,
 
             exposure: 0,
             colorFilter: 'natural',
@@ -798,12 +791,14 @@
             burstInterval: null,
             burstCount: 0,
 
+            // AI Tracking & Auto-Centering (中央自動寄せ)
             cocoModel: null,
             isModelLoading: false,
             detections: [],
             lockedTarget: null,
             smoothCamX: 0.5,
             smoothCamY: 0.5,
+            autoCenterTarget: true,
             autoDistanceZoom: true,
             desiredFramingHeight: 0.55,
             filterAnimalsOnly: false,
@@ -837,211 +832,473 @@
             selectedIdsSet: new Set()
         };
 
-        window.addEventListener('load', () => {
+        // ============================================================================
+        // 1. PERSISTENT INDEXEDDB MEDIA STORAGE & DEDUPLICATION
+        // ============================================================================
+        function generateThumbnailDataUrl(sourceCanvas, maxDim = 360) {
+            try {
+                const w = sourceCanvas.width || 640;
+                const h = sourceCanvas.height || 480;
+                const scale = Math.min(1, maxDim / Math.max(w, h));
+                const tw = Math.max(64, Math.round(w * scale));
+                const th = Math.max(64, Math.round(h * scale));
+                const tCanvas = document.createElement('canvas');
+                tCanvas.width = tw;
+                tCanvas.height = th;
+                const tCtx = tCanvas.getContext('2d');
+                tCtx.drawImage(sourceCanvas, 0, 0, w, h, 0, 0, tw, th);
+                return tCanvas.toDataURL('image/jpeg', 0.84);
+            } catch (e) {
+                return '';
+            }
+        }
+
+        function blobToDataUrl(blob) {
+            return new Promise((resolve) => {
+                try {
+                    const reader = new FileReader();
+                    reader.onloadend = () => resolve(typeof reader.result === 'string' ? reader.result : '');
+                    reader.onerror = () => resolve('');
+                    reader.readAsDataURL(blob);
+                } catch (e) {
+                    resolve('');
+                }
+            });
+        }
+
+        function blobToArrayBuffer(blob) {
+            return new Promise((resolve) => {
+                try {
+                    if (blob.arrayBuffer) {
+                        blob.arrayBuffer().then(resolve).catch(() => resolve(null));
+                    } else {
+                        const reader = new FileReader();
+                        reader.onloadend = () => resolve(reader.result);
+                        reader.onerror = () => resolve(null);
+                        reader.readAsArrayBuffer(blob);
+                    }
+                } catch (e) {
+                    resolve(null);
+                }
+            });
+        }
+
+        function deduplicateMediaList(items) {
+            const seen = new Set();
+            const unique = [];
+            for (const item of items) {
+                if (!item || !item.id || seen.has(item.id)) continue;
+                seen.add(item.id);
+                unique.push(item);
+            }
+            return unique;
+        }
+
+        function initIndexedDB() {
+            return new Promise((resolve) => {
+                if (!('indexedDB' in window)) { resolve(); return; }
+                const req = indexedDB.open('SilentProCameraDB_v4', 1);
+                req.onupgradeneeded = (e) => {
+                    const db = e.target.result;
+                    if (!db.objectStoreNames.contains('media')) {
+                        db.createObjectStore('media', { keyPath: 'id' });
+                    }
+                };
+                req.onsuccess = (e) => {
+                    state.db = e.target.result;
+                    loadMediaFromDB().then(resolve);
+                };
+                req.onerror = () => resolve();
+            });
+        }
+
+        function loadMediaFromDB() {
+            return new Promise((resolve) => {
+                if (!state.db) { resolve(); return; }
+                const tx = state.db.transaction('media', 'readonly');
+                const store = tx.objectStore('media');
+                const req = store.getAll();
+                req.onsuccess = () => {
+                    const rawRecords = (req.result || []).sort((a, b) => b.createdAt - a.createdAt);
+                    const loaded = [];
+                    for (const rec of rawRecords) {
+                        let validBlob = null;
+                        const mime = rec.mimeType || (rec.ext === 'jpg' ? 'image/jpeg' : 'video/mp4');
+                        if (rec.buffer && rec.buffer.byteLength > 0) {
+                            validBlob = new Blob([rec.buffer], { type: mime });
+                        } else if (rec.blob instanceof Blob && rec.blob.size > 0) {
+                            validBlob = rec.blob;
+                        }
+                        if (!validBlob && !rec.dataUrl && !rec.thumbDataUrl) continue;
+                        loaded.push({
+                            ...rec,
+                            blob: validBlob,
+                            url: validBlob ? URL.createObjectURL(validBlob) : (rec.dataUrl || '')
+                        });
+                    }
+                    state.mediaItems = deduplicateMediaList(loaded);
+                    updateGalleryThumbnail();
+                    resolve();
+                };
+                req.onerror = () => resolve();
+            });
+        }
+
+        async function saveMediaBlobToDB(blob, ext, label, thumbDataUrl = '', durationSec = 0) {
+            const now = new Date();
+            const timestamp = now.toTimeString().split(' ')[0];
+            const dateStr = `${now.getMonth() + 1}月${now.getDate()}日`;
+            const id = `media_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+            const type = ext === 'jpg' ? 'image' : 'video';
+            const mimeType = blob.type || (type === 'image' ? 'image/jpeg' : 'video/mp4');
+
+            const buffer = await blobToArrayBuffer(blob);
+            const dataUrl = type === 'image' ? await blobToDataUrl(blob) : '';
+            const safeBlob = buffer ? new Blob([buffer], { type: mimeType }) : blob;
+            const url = URL.createObjectURL(safeBlob);
+
+            const record = {
+                id,
+                createdAt: Date.now(),
+                url,
+                blob: safeBlob,
+                buffer,
+                dataUrl,
+                mimeType,
+                thumbDataUrl,
+                durationSec,
+                ext,
+                type,
+                label,
+                edited: false,
+                timestamp,
+                dateStr
+            };
+
+            state.mediaItems = deduplicateMediaList([record, ...state.mediaItems]);
+            updateGalleryThumbnail();
+
+            if (state.db) {
+                const tx = state.db.transaction('media', 'readwrite');
+                const dbRecord = { ...record };
+                delete dbRecord.url;
+                tx.objectStore('media').put(dbRecord);
+            }
+            return record;
+        }
+
+        async function overwriteMediaInDB(index, newBlob, newThumbDataUrl) {
+            const item = state.mediaItems[index];
+            if (!item) return;
+
+            if (item.url && item.url.startsWith('blob:')) {
+                try { URL.revokeObjectURL(item.url); } catch (e) {}
+            }
+
+            const buffer = await blobToArrayBuffer(newBlob);
+            const dataUrl = await blobToDataUrl(newBlob);
+            const safeBlob = buffer ? new Blob([buffer], { type: 'image/jpeg' }) : newBlob;
+            const newUrl = URL.createObjectURL(safeBlob);
+
+            item.blob = safeBlob;
+            item.buffer = buffer;
+            item.dataUrl = dataUrl;
+            item.url = newUrl;
+            item.thumbDataUrl = newThumbDataUrl;
+            item.edited = true;
+            if (!item.label.includes('修正済み')) {
+                item.label = `${item.label} (修正済み)`;
+            }
+
+            updateGalleryThumbnail();
+
+            if (state.db) {
+                const tx = state.db.transaction('media', 'readwrite');
+                const dbRecord = { ...item };
+                delete dbRecord.url;
+                tx.objectStore('media').put(dbRecord);
+            }
+        }
+
+        function deleteMediaFromDB(id) {
+            const target = state.mediaItems.find(m => m.id === id);
+            if (target && target.url && target.url.startsWith('blob:')) {
+                try { URL.revokeObjectURL(target.url); } catch (e) {}
+            }
+            if (!state.db) return;
+            const tx = state.db.transaction('media', 'readwrite');
+            tx.objectStore('media').delete(id);
+        }
+
+        // ============================================================================
+        // DIRECT SAVE TO IPHONE PHOTOS APP (Web Share API Files + Desktop Fallback)
+        // ============================================================================
+        function triggerBrowserDownload(blob, filename) {
+            const tempUrl = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.style.display = 'none';
+            a.href = tempUrl;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
             setTimeout(() => {
-                if (!state.cocoModel && !state.isModelLoading) loadAiModel(true);
-            }, 600);
+                document.body.removeChild(a);
+                URL.revokeObjectURL(tempUrl);
+            }, 1500);
+        }
+
+        async function saveItemsToDevicePhotos(itemsToSave) {
+            if (!itemsToSave || itemsToSave.length === 0) return;
+
+            const files = [];
+            for (let i = 0; i < itemsToSave.length; i++) {
+                const item = itemsToSave[i];
+                const mime = item.mimeType || (item.type === 'image' ? 'image/jpeg' : 'video/mp4');
+                const ext = item.ext || (item.type === 'image' ? 'jpg' : 'mp4');
+                let blob = item.blob;
+                if (!blob && item.buffer) blob = new Blob([item.buffer], { type: mime });
+                if (!blob && item.dataUrl) {
+                    const res = await fetch(item.dataUrl);
+                    blob = await res.blob();
+                }
+                if (blob) {
+                    const filename = `SilentPro_${item.createdAt || Date.now()}_${i + 1}.${ext}`;
+                    files.push(new File([blob], filename, { type: mime, lastModified: Date.now() }));
+                }
+            }
+
+            if (files.length === 0) {
+                showToast('保存できるデータが見つかりませんでした');
+                return;
+            }
+
+            if (navigator.canShare && navigator.share && navigator.canShare({ files })) {
+                try {
+                    await navigator.share({
+                        files,
+                        title: 'Silent Pro Camera'
+                    });
+                    showToast('共有シートから「画像/ビデオを保存」で写真アプリへ保存できます');
+                    return;
+                } catch (err) {
+                    if (err && err.name === 'AbortError') return;
+                }
+            }
+
+            files.forEach((f, idx) => {
+                setTimeout(() => triggerBrowserDownload(f, f.name), idx * 250);
+            });
+            showToast(`${files.length}件のファイルを端末へ保存しました`);
+        }
+
+        document.getElementById('saveToPhotosAppBtn').addEventListener('click', () => {
+            if (state.selectedMediaIndex >= 0 && state.mediaItems[state.selectedMediaIndex]) {
+                saveItemsToDevicePhotos([state.mediaItems[state.selectedMediaIndex]]);
+            }
+        });
+
+        document.getElementById('batchSavePhotosBtn').addEventListener('click', async () => {
+            if (state.selectedIdsSet.size === 0) return;
+            const selectedItems = state.mediaItems.filter(item => state.selectedIdsSet.has(item.id));
+            await saveItemsToDevicePhotos(selectedItems);
         });
 
         // ============================================================================
-        // 1. VIEWFINDER ASPECT RATIO & FULL-SCREEN FIT LAYOUT
+        // 2. NATIVE CAMERA SENSOR INITIALIZATION & RESOLUTION/FPS CONTROL
         // ============================================================================
         function updateViewfinderAspectLayout() {
             const outer = document.getElementById('viewportOuter');
             const frame = document.getElementById('viewfinderFrame');
-            const outerW = outer.clientWidth || window.innerWidth;
-            const outerH = outer.clientHeight || (window.innerHeight - 180);
+            const fitBtn = document.getElementById('aspectFitToggleBtn');
 
             if (!state.fitExactSensorAspect) {
                 frame.style.width = '100%';
                 frame.style.height = '100%';
-                frame.style.aspectRatio = 'auto';
-                rawVideo.style.objectFit = 'cover';
-                longExposureCanvas.style.objectFit = 'cover';
+                frame.classList.remove('rounded-2xl', 'border', 'border-white/15');
+                rawVideo.classList.remove('object-contain');
+                rawVideo.classList.add('object-cover');
+                fitBtn.textContent = '全画面';
                 return;
             }
 
-            rawVideo.style.objectFit = 'contain';
-            longExposureCanvas.style.objectFit = 'contain';
-            const ratio = state.sensorAspectRatio || (4 / 3);
-            frame.style.aspectRatio = `${ratio}`;
+            const ow = outer.clientWidth || window.innerWidth;
+            const oh = outer.clientHeight || window.innerHeight;
+            const vw = rawVideo.videoWidth;
+            const vh = rawVideo.videoHeight;
+            if (!vw || !vh) return;
 
-            if (outerW / outerH > ratio) {
-                frame.style.height = `${outerH}px`;
-                frame.style.width = `${Math.floor(outerH * ratio)}px`;
-            } else {
-                frame.style.width = `${outerW}px`;
-                frame.style.height = `${Math.floor(outerW / ratio)}px`;
+            const ratio = vw / vh;
+            state.sensorAspectRatio = ratio;
+
+            let targetW = ow;
+            let targetH = ow / ratio;
+            if (targetH > oh) {
+                targetH = oh;
+                targetW = oh * ratio;
             }
+
+            frame.style.width = `${Math.floor(targetW)}px`;
+            frame.style.height = `${Math.floor(targetH)}px`;
+            frame.classList.add('rounded-2xl', 'border', 'border-white/15');
+            rawVideo.classList.remove('object-cover');
+            rawVideo.classList.add('object-contain');
+            fitBtn.textContent = '原寸比';
         }
 
         window.addEventListener('resize', updateViewfinderAspectLayout);
 
-        // ============================================================================
-        // 2. CAMERA INITIALIZATION + HARDWARE OIS & ZOOM CAPABILITY DETECTION
-        // ============================================================================
+        document.getElementById('aspectFitToggleBtn').addEventListener('click', () => {
+            state.fitExactSensorAspect = !state.fitExactSensorAspect;
+            updateViewfinderAspectLayout();
+            showToast(state.fitExactSensorAspect ? 'カメラセンサー原寸比率にフィット' : '画面全体フィット表示');
+        });
+
         async function initCamera() {
             if (state.isSwitchingCamera) return;
             state.isSwitchingCamera = true;
             state.isCameraReady = false;
-            state.prevFlowLuma = null;
 
             const veil = document.getElementById('cameraSwitchVeil');
-            const errOverlay = document.getElementById('cameraErrorOverlay');
+            const errorOverlay = document.getElementById('cameraErrorOverlay');
             veil.classList.remove('opacity-0');
-            errOverlay.classList.add('hidden');
+            errorOverlay.classList.add('hidden');
 
             if (state.stream) {
-                state.stream.getTracks().forEach(t => t.stop());
+                state.stream.getTracks().forEach(track => track.stop());
                 state.stream = null;
                 state.videoTrack = null;
             }
             rawVideo.pause();
             rawVideo.srcObject = null;
 
-            const targetH = state.desiredHeight;
-            const targetW = Math.round(targetH * (16 / 9));
-
-            try {
-                const constraints = {
-                    audio: false,
-                    video: {
-                        facingMode: { ideal: state.facingMode },
-                        width: { ideal: targetW, min: 640 },
-                        height: { ideal: targetH, min: 480 },
-                        frameRate: { ideal: state.desiredFps, min: 24 }
-                    }
-                };
-
-                const stream = await navigator.mediaDevices.getUserMedia(constraints);
-                state.stream = stream;
-                state.videoTrack = stream.getVideoTracks()[0];
-
-                await inspectAndOptimizeTrack(state.videoTrack);
-
-                rawVideo.srcObject = stream;
-                await new Promise((resolve) => {
-                    const onReady = () => {
-                        if (rawVideo.videoWidth > 0 && rawVideo.videoHeight > 0) {
-                            rawVideo.removeEventListener('loadeddata', onReady);
-                            rawVideo.removeEventListener('playing', onReady);
-                            resolve();
-                        }
-                    };
-                    rawVideo.addEventListener('loadeddata', onReady);
-                    rawVideo.addEventListener('playing', onReady);
-                    rawVideo.play().catch(() => {});
-                });
-
-                state.sensorAspectRatio = rawVideo.videoWidth / rawVideo.videoHeight;
-                updateViewfinderAspectLayout();
-                applyLiveVideoGpuTransformAndFilter(true);
-
-                state.isCameraReady = true;
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
                 state.isSwitchingCamera = false;
                 veil.classList.add('opacity-0');
-                updateSensorSpecBadges();
-
-            } catch (err) {
-                state.isSwitchingCamera = false;
-                state.isCameraReady = false;
-                veil.classList.add('opacity-0');
-                errOverlay.classList.remove('hidden');
-                document.getElementById('cameraErrorMsg').textContent =
-                    err.name === 'NotAllowedError'
-                        ? 'カメラ権限がブロックされています。アドレスバーからカメラを許可して再接続を押してください。'
-                        : `カメラを起動できませんでした (${err.message || err.name})。`;
+                errorOverlay.classList.remove('hidden');
+                return;
             }
-        }
 
-        async function inspectAndOptimizeTrack(track) {
-            if (!track || typeof track.getCapabilities !== 'function') return;
-            try {
-                const caps = track.getCapabilities();
+            const h = state.desiredHeight;
+            const w = Math.round(h * (16 / 9));
+            const fps = state.desiredFps;
+
+            const constraintProfiles = [
+                {
+                    video: {
+                        facingMode: { exact: state.facingMode },
+                        width: { ideal: w, max: 4096 },
+                        height: { ideal: h, max: 2160 },
+                        frameRate: { ideal: fps, max: 120 }
+                    },
+                    audio: false
+                },
+                {
+                    video: {
+                        facingMode: state.facingMode,
+                        width: { ideal: w },
+                        height: { ideal: h },
+                        frameRate: { ideal: fps }
+                    },
+                    audio: false
+                },
+                {
+                    video: { facingMode: state.facingMode },
+                    audio: false
+                },
+                { video: true, audio: false }
+            ];
+
+            let acquiredStream = null;
+            for (const constraints of constraintProfiles) {
+                try {
+                    acquiredStream = await navigator.mediaDevices.getUserMedia(constraints);
+                    if (acquiredStream) break;
+                } catch (e) {}
+            }
+
+            if (!acquiredStream) {
+                state.isSwitchingCamera = false;
+                veil.classList.add('opacity-0');
+                errorOverlay.classList.remove('hidden');
+                return;
+            }
+
+            state.stream = acquiredStream;
+            state.videoTrack = acquiredStream.getVideoTracks()[0];
+            rawVideo.srcObject = acquiredStream;
+
+            await new Promise((resolve) => {
+                if (rawVideo.readyState >= 2 && rawVideo.videoWidth > 0) resolve();
+                else rawVideo.onloadedmetadata = () => resolve();
+            });
+            await rawVideo.play().catch(() => {});
+
+            if (state.videoTrack && typeof state.videoTrack.getCapabilities === 'function') {
+                const caps = state.videoTrack.getCapabilities();
                 state.trackCapabilities = caps;
+                const adv = [];
 
-                const maxW = caps.width?.max || 1920;
-                const maxH = caps.height?.max || 1080;
-                const maxFps = Math.round(caps.frameRate?.max || 60);
-                document.getElementById('hwMaxCapabilityText').textContent = `上限: ${maxW}×${maxH} @${maxFps}fps`;
+                if (caps.focusMode?.includes('continuous')) adv.push({ focusMode: 'continuous' });
+                if (caps.exposureMode?.includes('continuous')) adv.push({ exposureMode: 'continuous' });
+                if (caps.whiteBalanceMode?.includes('continuous')) adv.push({ whiteBalanceMode: 'continuous' });
+                if (caps.imageStabilization) adv.push({ imageStabilization: state.eisEnabled });
+                if (caps.opticalImageStabilization) adv.push({ opticalImageStabilization: state.eisEnabled });
 
-                const uwBtn = document.getElementById('ultraWideLensBtn');
-                if (caps.zoom && typeof caps.zoom.max === 'number' && caps.zoom.max > 1.0) {
+                if (caps.zoom && typeof caps.zoom.max === 'number' && caps.zoom.max > 1.05) {
                     state.hasHardwareZoom = true;
-                    state.hwZoomMin = caps.zoom.min || 1.0;
+                    state.hwZoomMin = Math.max(0.5, caps.zoom.min || 1.0);
                     state.hwZoomMax = caps.zoom.max;
-                    state.appliedHwZoom = 1.0;
+                    state.hasHardwareUltraWide = state.hwZoomMin <= 0.7;
+                    state.minZoom = state.hasHardwareUltraWide ? 0.6 : 1.0;
                     document.getElementById('hwZoomBadge').classList.remove('hidden');
-                    document.getElementById('hwZoomBadge').textContent = `OPT ${state.hwZoomMax.toFixed(0)}x`;
-
-                    if (state.hwZoomMin <= 0.7 && state.facingMode === 'environment') {
-                        state.hasHardwareUltraWide = true;
-                        state.minZoom = Math.max(0.5, state.hwZoomMin);
-                        uwBtn.classList.remove('hidden');
-                        uwBtn.classList.add('flex');
-                    } else {
-                        state.hasHardwareUltraWide = false;
-                        state.minZoom = 1.0;
-                        uwBtn.classList.add('hidden');
-                        uwBtn.classList.remove('flex');
-                    }
+                    document.getElementById('ultraWideLensBtn').classList.toggle('hidden', !state.hasHardwareUltraWide);
+                    document.getElementById('ultraWideLensBtn').classList.toggle('flex', state.hasHardwareUltraWide);
                 } else {
                     state.hasHardwareZoom = false;
                     state.hasHardwareUltraWide = false;
                     state.hwZoomMin = 1.0;
                     state.hwZoomMax = 1.0;
                     state.minZoom = 1.0;
-                    state.appliedHwZoom = 1.0;
                     document.getElementById('hwZoomBadge').classList.add('hidden');
-                    uwBtn.classList.add('hidden');
-                    uwBtn.classList.remove('flex');
+                    document.getElementById('ultraWideLensBtn').classList.add('hidden');
+                    document.getElementById('ultraWideLensBtn').classList.remove('flex');
                 }
 
-                if (state.targetZoom < state.minZoom) {
-                    state.targetZoom = state.minZoom;
-                    state.currentZoom = state.minZoom;
+                const maxH = caps.height?.max || rawVideo.videoHeight;
+                const maxFps = Math.round(caps.frameRate?.max || 60);
+                document.getElementById('hwMaxCapabilityText').textContent = `上限: ${maxH}p / ${maxFps}fps`;
+
+                if (adv.length > 0) {
+                    await state.videoTrack.applyConstraints({ advanced: adv }).catch(() => {});
                 }
-                updateZoomPillsUI();
+            }
 
-                document.querySelectorAll('.res-opt-btn').forEach(btn => {
-                    const h = Number(btn.dataset.res);
-                    btn.classList.toggle('opacity-40', maxH < h * 0.85);
-                });
-
-                document.querySelectorAll('.fps-opt-btn').forEach(btn => {
-                    const f = Number(btn.dataset.fps);
-                    btn.classList.toggle('opacity-40', maxFps < f * 0.85);
-                });
-
-                const advanced = [];
-                if (caps.focusMode?.includes('continuous')) advanced.push({ focusMode: 'continuous' });
-                if (caps.exposureMode?.includes('continuous')) advanced.push({ exposureMode: 'continuous' });
-                if (caps.whiteBalanceMode?.includes('continuous')) advanced.push({ whiteBalanceMode: 'continuous' });
-                if (caps.imageStabilization) advanced.push({ imageStabilization: state.eisEnabled });
-                if (caps.opticalImageStabilization) advanced.push({ opticalImageStabilization: state.eisEnabled });
-                if (advanced.length > 0) {
-                    await track.applyConstraints({ advanced });
-                }
-            } catch (e) {}
-        }
-
-        function updateSensorSpecBadges() {
-            const vw = rawVideo.videoWidth;
-            const vh = rawVideo.videoHeight;
+            const actualW = rawVideo.videoWidth;
+            const actualH = rawVideo.videoHeight;
             const settings = state.videoTrack?.getSettings ? state.videoTrack.getSettings() : {};
             const actualFps = Math.round(settings.frameRate || state.desiredFps);
 
-            let resShort = `${vh}p`;
-            if (vw >= 3800 || vh >= 2100) resShort = '4K';
-            else if (vw >= 2500 || vh >= 1400) resShort = '2K';
-            else if (vw >= 1900 || vh >= 1050) resShort = '1080p';
-            else if (vw >= 1200 || vh >= 700) resShort = '720p';
-
-            document.getElementById('activeResLabel').textContent = resShort;
+            const resTag = actualH >= 2000 ? '4K' : (actualH >= 1400 ? '2K' : (actualH >= 1000 ? '1080p' : `${actualH}p`));
+            document.getElementById('activeResLabel').textContent = resTag;
             document.getElementById('activeFpsLabel').textContent = `${actualFps}`;
-            const optText = state.hasHardwareZoom ? ` • 光学ズーム上限${state.hwZoomMax.toFixed(1)}x` : '';
-            document.getElementById('sensorActualReadout').textContent =
-                `実センサー: ${vw}×${vh} @${actualFps}fps${optText}`;
+            document.getElementById('sensorActualReadout').textContent = `実出力: ${actualW}×${actualH} (${actualFps}fps)`;
+
+            state.panPxX = 0;
+            state.panPxY = 0;
+            state.eisOffsetPxX = 0;
+            state.eisOffsetPxY = 0;
+            state.flowAccumX = 0;
+            state.flowAccumY = 0;
+            state.prevFlowLuma = null;
+            updateViewfinderAspectLayout();
+            state.targetZoom = state.mode === 'moon' ? 15.0 : 1.0;
+            state.currentZoom = state.targetZoom;
+            updateZoomPillsUI();
+            applyLiveVideoGpuTransformAndFilter(true);
+
+            state.isCameraReady = true;
+            state.isSwitchingCamera = false;
+            setTimeout(() => veil.classList.add('opacity-0'), 90);
         }
 
         document.getElementById('resFpsToggleBtn').addEventListener('click', (e) => {
@@ -1050,7 +1307,8 @@
         });
         document.addEventListener('click', (e) => {
             const pop = document.getElementById('resFpsPopover');
-            if (!pop.contains(e.target) && e.target.id !== 'resFpsToggleBtn') {
+            const btn = document.getElementById('resFpsToggleBtn');
+            if (!pop.classList.contains('hidden') && !pop.contains(e.target) && !btn.contains(e.target)) {
                 pop.classList.add('hidden');
             }
         });
@@ -1064,7 +1322,6 @@
                         : 'res-opt-btn py-1.5 rounded-lg text-xs font-mono font-bold bg-white/10 text-gray-200';
                 });
                 initCamera();
-                showToast(`解像度を ${btn.textContent} に設定しました`);
             });
         });
 
@@ -1077,36 +1334,32 @@
                         : 'fps-opt-btn py-1.5 rounded-lg text-xs font-mono font-bold bg-white/10 text-gray-200';
                 });
                 initCamera();
-                showToast(`フレームレートを ${state.desiredFps}fps に設定しました`);
             });
         });
 
-        document.getElementById('aspectFitToggleBtn').addEventListener('click', (e) => {
-            state.fitExactSensorAspect = !state.fitExactSensorAspect;
-            e.target.textContent = state.fitExactSensorAspect ? '原寸比' : '全画面';
-            updateViewfinderAspectLayout();
-            showToast(state.fitExactSensorAspect ? 'カメラセンサー原寸比率表示' : '画面全体フィット表示');
+        window.addEventListener('load', () => {
+            setTimeout(() => {
+                if (!state.cocoModel && !state.isModelLoading) loadAiModel(true);
+            }, 500);
         });
 
         // ============================================================================
-        // 3. HYBRID GYROSCOPE + OPTICAL-FLOW IMAGE STABILIZATION ENGINE (手振れ補正)
-        //    (Automatically locked in Moon mode so moving the phone never moves the image)
+        // 3. FRAME-BY-FRAME BLOCK-MATCHING OPTICAL-FLOW STABILIZATION
         // ============================================================================
         function isStabilizationActiveForCurrentMode() {
             return state.eisEnabled && state.mode !== 'moon';
         }
 
-        function updateOpticalFlowStabilization(timestamp) {
+        function updateFrameByFrameBlockMatchingStabilizer(timestamp) {
             if (!isStabilizationActiveForCurrentMode() || !state.isCameraReady || rawVideo.videoWidth === 0) {
-                state.flowAccumX *= 0.8;
-                state.flowAccumY *= 0.8;
+                state.flowAccumX *= 0.82;
+                state.flowAccumY *= 0.82;
+                state.prevFlowLuma = null;
                 return;
             }
-            if (timestamp - state.lastFlowTime < 32) return;
-            state.lastFlowTime = timestamp;
 
-            const fw = 64;
-            const fh = 36;
+            const fw = 160;
+            const fh = 90;
             flowCtx.drawImage(rawVideo, 0, 0, rawVideo.videoWidth, rawVideo.videoHeight, 0, 0, fw, fh);
             const rgba = flowCtx.getImageData(0, 0, fw, fh).data;
             const currLuma = new Uint8Array(fw * fh);
@@ -1115,34 +1368,138 @@
             }
 
             if (state.prevFlowLuma) {
-                let bestDx = 0;
-                let bestDy = 0;
-                let bestSad = Infinity;
-                const margin = 6;
+                const prevLuma = state.prevFlowLuma;
+                const patchSize = 16;
+                const searchRadius = 18;
+                const anchorXs = [36, 72, 108];
+                const anchorYs = [22, 37, 52];
 
-                for (let dy = -4; dy <= 4; dy++) {
-                    for (let dx = -4; dx <= 4; dx++) {
-                        let sad = 0;
-                        for (let y = margin; y < fh - margin; y += 2) {
-                            const rowCurr = y * fw;
-                            const rowPrev = (y + dy) * fw;
-                            for (let x = margin; x < fw - margin; x += 2) {
-                                const diff = currLuma[rowCurr + x] - state.prevFlowLuma[rowPrev + x + dx];
-                                sad += diff < 0 ? -diff : diff;
+                const matchedShifts = [];
+                let totalConfidence = 0;
+
+                for (let ayIdx = 0; ayIdx < anchorYs.length; ayIdx++) {
+                    const py0 = anchorYs[ayIdx];
+                    for (let axIdx = 0; axIdx < anchorXs.length; axIdx++) {
+                        const px0 = anchorXs[axIdx];
+
+                        let patchSum = 0;
+                        let patchSqSum = 0;
+                        for (let y = 0; y < patchSize; y += 2) {
+                            const row = (py0 + y) * fw + px0;
+                            for (let x = 0; x < patchSize; x += 2) {
+                                const v = currLuma[row + x];
+                                patchSum += v;
+                                patchSqSum += v * v;
                             }
                         }
-                        if (sad < bestSad) {
-                            bestSad = sad;
-                            bestDx = dx;
-                            bestDy = dy;
+                        const samples = 64;
+                        const mean = patchSum / samples;
+                        const variance = (patchSqSum / samples) - (mean * mean);
+                        if (variance < 18) continue;
+
+                        let bestDx = 0;
+                        let bestDy = 0;
+                        let bestSad = Infinity;
+                        for (let dy = -searchRadius; dy <= searchRadius; dy += 2) {
+                            for (let dx = -searchRadius; dx <= searchRadius; dx += 2) {
+                                let sad = 0;
+                                for (let y = 0; y < patchSize; y += 2) {
+                                    const rCurr = (py0 + y) * fw + px0;
+                                    const rPrev = (py0 + y + dy) * fw + (px0 + dx);
+                                    for (let x = 0; x < patchSize; x += 2) {
+                                        const diff = currLuma[rCurr + x] - prevLuma[rPrev + x];
+                                        sad += diff < 0 ? -diff : diff;
+                                    }
+                                }
+                                if (sad < bestSad) {
+                                    bestSad = sad;
+                                    bestDx = dx;
+                                    bestDy = dy;
+                                }
+                            }
+                        }
+
+                        let fineBestDx = bestDx;
+                        let fineBestDy = bestDy;
+                        let fineBestSad = Infinity;
+                        const sadGrid = new Float32Array(9);
+                        let gIdx = 0;
+
+                        for (let oy = -1; oy <= 1; oy++) {
+                            for (let ox = -1; ox <= 1; ox++) {
+                                const dx = Math.max(-searchRadius, Math.min(searchRadius, bestDx + ox));
+                                const dy = Math.max(-searchRadius, Math.min(searchRadius, bestDy + oy));
+                                let sad = 0;
+                                for (let y = 0; y < patchSize; y++) {
+                                    const rCurr = (py0 + y) * fw + px0;
+                                    const rPrev = (py0 + y + dy) * fw + (px0 + dx);
+                                    for (let x = 0; x < patchSize; x++) {
+                                        const diff = currLuma[rCurr + x] - prevLuma[rPrev + x];
+                                        sad += diff < 0 ? -diff : diff;
+                                    }
+                                }
+                                sadGrid[gIdx++] = sad;
+                                if (sad < fineBestSad) {
+                                    fineBestSad = sad;
+                                    fineBestDx = dx;
+                                    fineBestDy = dy;
+                                }
+                            }
+                        }
+
+                        let subDx = fineBestDx;
+                        let subDy = fineBestDy;
+                        if (fineBestDx === bestDx && fineBestDy === bestDy) {
+                            const denomX = 2 * (sadGrid[3] - 2 * sadGrid[4] + sadGrid[5]);
+                            if (Math.abs(denomX) > 1e-3) {
+                                subDx += Math.max(-0.5, Math.min(0.5, (sadGrid[3] - sadGrid[5]) / denomX));
+                            }
+                            const denomY = 2 * (sadGrid[1] - 2 * sadGrid[4] + sadGrid[7]);
+                            if (Math.abs(denomY) > 1e-3) {
+                                subDy += Math.max(-0.5, Math.min(0.5, (sadGrid[1] - sadGrid[7]) / denomY));
+                            }
+                        }
+
+                        const avgPixelDiff = fineBestSad / (patchSize * patchSize);
+                        const matchProb = Math.max(0, Math.min(100, 100 * (1 - avgPixelDiff / 42)));
+
+                        if (matchProb >= 72) {
+                            matchedShifts.push({ dx: subDx, dy: subDy, prob: matchProb });
+                            totalConfidence += matchProb;
                         }
                     }
                 }
 
-                const shiftPctX = (bestDx / fw) * 100;
-                const shiftPctY = (bestDy / fh) * 100;
-                state.flowAccumX = Math.max(-4.5, Math.min(4.5, state.flowAccumX * 0.78 - shiftPctX * 0.75));
-                state.flowAccumY = Math.max(-4.5, Math.min(4.5, state.flowAccumY * 0.78 - shiftPctY * 0.75));
+                if (matchedShifts.length > 0) {
+                    const sortedX = matchedShifts.map(m => m.dx).sort((a, b) => a - b);
+                    const sortedY = matchedShifts.map(m => m.dy).sort((a, b) => a - b);
+                    const mid = Math.floor(matchedShifts.length / 2);
+                    const consensusDx = sortedX[mid];
+                    const consensusDy = sortedY[mid];
+
+                    state.eisMatchConfidence = Math.round(totalConfidence / matchedShifts.length);
+
+                    const frameEl = document.getElementById('viewfinderFrame');
+                    const viewW = frameEl.clientWidth || window.innerWidth;
+                    const viewH = frameEl.clientHeight || window.innerHeight;
+                    const frameShiftPxX = (consensusDx / fw) * viewW;
+                    const frameShiftPxY = (consensusDy / fh) * viewH;
+
+                    state.flowAccumX = state.flowAccumX * 0.90 - frameShiftPxX * 0.92;
+                    state.flowAccumY = state.flowAccumY * 0.90 - frameShiftPxY * 0.92;
+                } else {
+                    state.eisMatchConfidence = Math.max(0, state.eisMatchConfidence - 6);
+                    state.flowAccumX *= 0.85;
+                    state.flowAccumY *= 0.85;
+                }
+
+                if (timestamp - state.lastConfidenceUiUpdate > 140) {
+                    state.lastConfidenceUiUpdate = timestamp;
+                    const lbl = document.getElementById('eisBtnLabel');
+                    if (lbl && isStabilizationActiveForCurrentMode()) {
+                        lbl.textContent = `手振れ補正 ${state.eisMatchConfidence}%`;
+                    }
+                }
             }
 
             state.prevFlowLuma = currLuma;
@@ -1150,25 +1507,23 @@
 
         function stepStabilizationSpring() {
             if (!isStabilizationActiveForCurrentMode()) {
-                state.eisOffsetX = 0;
-                state.eisOffsetY = 0;
-                state.eisAngleDeg = 0;
-                state.gyroTargetX = 0;
-                state.gyroTargetY = 0;
-                state.gyroTargetRoll = 0;
+                state.eisOffsetPxX = 0;
+                state.eisOffsetPxY = 0;
                 return;
             }
 
-            const combinedTargetX = Math.max(-5.2, Math.min(5.2, state.gyroTargetX + state.flowAccumX));
-            const combinedTargetY = Math.max(-5.2, Math.min(5.2, state.gyroTargetY + state.flowAccumY));
+            const frameEl = document.getElementById('viewfinderFrame');
+            const viewW = frameEl.clientWidth || window.innerWidth;
+            const viewH = frameEl.clientHeight || window.innerHeight;
+            const stabOverscan = 1.14;
+            const maxStabPxX = (viewW * (stabOverscan - 1)) * 0.48;
+            const maxStabPxY = (viewH * (stabOverscan - 1)) * 0.48;
 
-            state.eisOffsetX += (combinedTargetX - state.eisOffsetX) * 0.42;
-            state.eisOffsetY += (combinedTargetY - state.eisOffsetY) * 0.42;
-            state.eisAngleDeg += (state.gyroTargetRoll - state.eisAngleDeg) * 0.38;
+            const clampedTargetX = Math.max(-maxStabPxX, Math.min(maxStabPxX, state.flowAccumX));
+            const clampedTargetY = Math.max(-maxStabPxY, Math.min(maxStabPxY, state.flowAccumY));
 
-            state.gyroTargetX *= 0.84;
-            state.gyroTargetY *= 0.84;
-            state.gyroTargetRoll *= 0.82;
+            state.eisOffsetPxX += (clampedTargetX - state.eisOffsetPxX) * 0.55;
+            state.eisOffsetPxY += (clampedTargetY - state.eisOffsetPxY) * 0.55;
         }
 
         function buildActiveCssFilter(extraFilter = '') {
@@ -1183,6 +1538,45 @@
             return `brightness(${brightness}%) ${profile} ${extraFilter}`.trim();
         }
 
+        function getViewfinderTransformMetrics() {
+            const frameEl = document.getElementById('viewfinderFrame');
+            const viewW = frameEl.clientWidth || window.innerWidth || 375;
+            const viewH = frameEl.clientHeight || window.innerHeight || 667;
+
+            const activeStab = isStabilizationActiveForCurrentMode();
+            const baseDigitalScale = Math.max(1.0, state.currentZoom / (state.hasHardwareZoom ? state.appliedHwZoom : 1.0));
+            const stabOverscan = activeStab ? 1.14 : 1.0;
+            const totalScale = baseDigitalScale * stabOverscan;
+
+            const maxUserPanPxX = Math.max(0, (viewW * baseDigitalScale - viewW) / 2);
+            const maxUserPanPxY = Math.max(0, (viewH * baseDigitalScale - viewH) / 2);
+
+            // Auto-Centering (中央自動寄せ) in AI Tracking Mode
+            if (state.mode === 'tracking' && state.lockedTarget && state.autoCenterTarget && baseDigitalScale > 1.0) {
+                state.panPxX = (0.5 - state.smoothCamX) * viewW * baseDigitalScale;
+                state.panPxY = (0.5 - state.smoothCamY) * viewH * baseDigitalScale;
+            }
+
+            state.panPxX = Math.max(-maxUserPanPxX, Math.min(maxUserPanPxX, state.panPxX));
+            state.panPxY = Math.max(-maxUserPanPxY, Math.min(maxUserPanPxY, state.panPxY));
+
+            const totalTranslatePxX = state.panPxX + (activeStab ? state.eisOffsetPxX : 0);
+            const totalTranslatePxY = state.panPxY + (activeStab ? state.eisOffsetPxY : 0);
+
+            return {
+                viewW,
+                viewH,
+                activeStab,
+                baseDigitalScale,
+                stabOverscan,
+                totalScale,
+                maxUserPanPxX,
+                maxUserPanPxY,
+                totalTranslatePxX,
+                totalTranslatePxY
+            };
+        }
+
         function applyLiveVideoGpuTransformAndFilter(forceHardwareSync = false) {
             let hwZoom = 1.0;
             if (state.hasHardwareZoom && state.videoTrack) {
@@ -1195,40 +1589,26 @@
                 }
             }
 
-            const activeStab = isStabilizationActiveForCurrentMode();
-            const baseGpuScale = Math.max(1.0, state.currentZoom / (state.hasHardwareZoom ? state.appliedHwZoom : 1.0));
-            const stabOverscan = activeStab ? 1.12 : 1.0;
-            const totalGpuScale = baseGpuScale * stabOverscan;
+            const m = getViewfinderTransformMetrics();
 
-            const maxPanNorm = Math.max(0, (baseGpuScale - 1) / (2 * baseGpuScale));
-            let targetPanNormX = state.panNormX;
-            let targetPanNormY = state.panNormY;
-
-            if (state.mode === 'tracking' && state.lockedTarget && baseGpuScale > 1.0) {
-                targetPanNormX = 0.5 - state.smoothCamX;
-                targetPanNormY = 0.5 - state.smoothCamY;
-            }
-
-            state.panNormX = Math.max(-maxPanNorm, Math.min(maxPanNorm, targetPanNormX));
-            state.panNormY = Math.max(-maxPanNorm, Math.min(maxPanNorm, targetPanNormY));
-
-            const resetPanBtn = document.getElementById('resetPanPillBtn');
-            if (baseGpuScale > 1.05 && (Math.abs(state.panNormX) > 0.02 || Math.abs(state.panNormY) > 0.02) && state.mode !== 'tracking') {
-                resetPanBtn.classList.remove('hidden');
-                resetPanBtn.classList.add('flex');
+            const panNavHud = document.getElementById('panNavHud');
+            if (m.baseDigitalScale > 1.15 && (Math.abs(state.panPxX) > 4 || Math.abs(state.panPxY) > 4) && !(state.mode === 'tracking' && state.lockedTarget && state.autoCenterTarget)) {
+                panNavHud.classList.remove('hidden');
+                const boxEl = document.getElementById('panMiniMapBox');
+                const boxW = 100 / m.baseDigitalScale;
+                const boxH = 100 / m.baseDigitalScale;
+                const normCenterX = 0.5 - (state.panPxX / (m.viewW * m.baseDigitalScale));
+                const normCenterY = 0.5 - (state.panPxY / (m.viewH * m.baseDigitalScale));
+                boxEl.style.width = `${boxW.toFixed(1)}%`;
+                boxEl.style.height = `${boxH.toFixed(1)}%`;
+                boxEl.style.left = `${Math.max(0, Math.min(100 - boxW, (normCenterX - 0.5 / m.baseDigitalScale) * 100)).toFixed(1)}%`;
+                boxEl.style.top = `${Math.max(0, Math.min(100 - boxH, (normCenterY - 0.5 / m.baseDigitalScale) * 100)).toFixed(1)}%`;
             } else {
-                resetPanBtn.classList.add('hidden');
-                resetPanBtn.classList.remove('flex');
+                panNavHud.classList.add('hidden');
             }
-
-            const eisShiftX = activeStab ? state.eisOffsetX : 0;
-            const eisShiftY = activeStab ? state.eisOffsetY : 0;
-            const eisRot = activeStab ? state.eisAngleDeg : 0;
-            const panXPercent = state.panNormX * 100 + eisShiftX;
-            const panYPercent = state.panNormY * 100 + eisShiftY;
 
             const mirrorX = state.facingMode === 'user' ? -1 : 1;
-            rawVideo.style.transform = `scale(${mirrorX * totalGpuScale}, ${totalGpuScale}) rotate(${eisRot.toFixed(2)}deg) translate3d(${(mirrorX * panXPercent).toFixed(2)}%, ${panYPercent.toFixed(2)}%, 0)`;
+            rawVideo.style.transform = `translate3d(${m.totalTranslatePxX.toFixed(2)}px, ${m.totalTranslatePxY.toFixed(2)}px, 0) scale(${mirrorX * m.totalScale}, ${m.totalScale})`;
 
             if (state.mode === 'moon') {
                 const autoBrightnessPct = Math.round(state.moonDynamicGain * 86);
@@ -1243,20 +1623,14 @@
             const vh = rawVideo.videoHeight;
             if (!vw || !vh) return;
 
-            const activeStab = isStabilizationActiveForCurrentMode();
-            const baseGpuScale = Math.max(1.0, state.currentZoom / (state.hasHardwareZoom ? state.appliedHwZoom : 1.0));
-            const stabOverscan = activeStab ? 1.12 : 1.0;
-            const effectiveScale = baseGpuScale * stabOverscan;
+            const m = getViewfinderTransformMetrics();
+            const effectiveScale = m.totalScale;
 
-            const eisNormX = activeStab ? (state.eisOffsetX / 100) : 0;
-            const eisNormY = activeStab ? (state.eisOffsetY / 100) : 0;
+            const normShiftX = m.totalTranslatePxX / (m.viewW * effectiveScale);
+            const normShiftY = m.totalTranslatePxY / (m.viewH * effectiveScale);
 
-            const centerX = state.mode === 'tracking'
-                ? state.smoothCamX
-                : Math.max(0.5 / effectiveScale, Math.min(1 - 0.5 / effectiveScale, 0.5 - state.panNormX - eisNormX));
-            const centerY = state.mode === 'tracking'
-                ? state.smoothCamY
-                : Math.max(0.5 / effectiveScale, Math.min(1 - 0.5 / effectiveScale, 0.5 - state.panNormY - eisNormY));
+            const centerX = Math.max(0.5 / effectiveScale, Math.min(1 - 0.5 / effectiveScale, 0.5 - normShiftX));
+            const centerY = Math.max(0.5 / effectiveScale, Math.min(1 - 0.5 / effectiveScale, 0.5 - normShiftY));
 
             const sw = vw / effectiveScale;
             const sh = vh / effectiveScale;
@@ -1288,7 +1662,7 @@
             targetCtx.drawImage(rawVideo, sx, sy, sw, sh, 0, 0, outW, outH);
             targetCtx.restore();
 
-            if (applySharpen && baseGpuScale > 2.0) {
+            if (applySharpen && m.baseDigitalScale > 2.0) {
                 applyFastUnsharpMask(targetCtx, targetCanvas.width, targetCanvas.height, 0.36);
             }
         }
@@ -1455,11 +1829,11 @@
         }
 
         async function triggerTapToFocus(normX, normY, screenX, screenY) {
-            const gpuScale = Math.max(1.0, state.currentZoom / (state.hasHardwareZoom ? state.appliedHwZoom : 1.0));
-            const centerX = state.mode === 'tracking' ? state.smoothCamX : (0.5 - state.panNormX);
-            const centerY = state.mode === 'tracking' ? state.smoothCamY : (0.5 - state.panNormY);
-            const sw = 1 / gpuScale;
-            const sh = 1 / gpuScale;
+            const m = getViewfinderTransformMetrics();
+            const centerX = 0.5 - m.totalTranslatePxX / (m.viewW * m.totalScale);
+            const centerY = 0.5 - m.totalTranslatePxY / (m.viewH * m.totalScale);
+            const sw = 1 / m.totalScale;
+            const sh = 1 / m.totalScale;
             const sx = Math.max(0, Math.min(1 - sw, centerX - sw / 2));
             const sy = Math.max(0, Math.min(1 - sh, centerY - sh / 2));
 
@@ -1529,7 +1903,7 @@
         }
 
         // ============================================================================
-        // 6. FAST AI DETECTION & REAL-TIME DISTANCE-ADAPTIVE AUTO-ZOOM
+        // 6. FAST AI DETECTION, AUTO-CENTERING (中央自動寄せ) & DISTANCE AUTO-ZOOM
         // ============================================================================
         async function loadAiModel(silentBackground = false) {
             if (state.cocoModel || state.isModelLoading) return;
@@ -1552,7 +1926,7 @@
                 }
                 state.cocoModel = await cocoSsd.load({ base: 'lite_mobilenet_v2' });
                 state.isModelLoading = false;
-                aiMsg.textContent = '人物・動物枠をタップで距離自動追尾';
+                aiMsg.textContent = '人物・動物枠をタップで中央自動追尾';
                 aiDot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400 shrink-0';
                 if (state.mode === 'tracking') startDecoupledAiLoop();
             } catch (e) {
@@ -1650,10 +2024,15 @@
                         const estMeters = Math.max(0.4, (realH / (2 * Math.tan(26 * Math.PI / 180) * bestMatch.nh)));
 
                         const rawIdealZoom = state.desiredFramingHeight / bestMatch.nh;
-                        const clampedZoom = Math.max(state.minZoom, Math.min(state.maxZoom, rawIdealZoom));
+                        // Ensure at least 1.5x digital headroom when Auto-Centering is ON so target can be shifted dead-center
+                        const minCenteringZoom = state.autoCenterTarget ? 1.5 : state.minZoom;
+                        const clampedZoom = Math.max(minCenteringZoom, Math.min(state.maxZoom, rawIdealZoom));
 
                         if (state.autoDistanceZoom) {
                             state.targetZoom += (clampedZoom - state.targetZoom) * 0.35;
+                            updateZoomPillsUI();
+                        } else if (state.autoCenterTarget && state.targetZoom < 1.5) {
+                            state.targetZoom = 1.5;
                             updateZoomPillsUI();
                         }
 
@@ -1867,13 +2246,11 @@
                 return;
             }
 
-            // Moon is ABOVE the horizon: Show clear directional arrow HUD
             belowPill.classList.add('hidden');
             arrowHud.classList.remove('hidden');
 
             if (state.deviceHeading === null) {
-                const defaultAngle = info.azimuth;
-                arrowRotator.style.transform = `rotate(${defaultAngle}deg)`;
+                arrowRotator.style.transform = `rotate(${info.azimuth}deg)`;
                 const hint = `${getCompassCardinal(info.azimuth)} (${Math.round(info.azimuth)}°) 高さ ${Math.round(info.altitude)}°`;
                 guideText.textContent = hint;
                 arrowPromptPill.textContent = `月方向: ${hint} へカメラを向けてください`;
@@ -1938,23 +2315,15 @@
             }
         }
 
-        // High-Sensitivity Gyroscope Micro-Shake Counter-Compensation (Locked during Moon mode)
+        // High-Sensitivity Gyroscope Micro-Shake Assist (Locked during Moon mode)
         window.addEventListener('devicemotion', (e) => {
-            if (!isStabilizationActiveForCurrentMode()) {
-                state.gyroTargetX = 0;
-                state.gyroTargetY = 0;
-                state.gyroTargetRoll = 0;
-                return;
-            }
+            if (!isStabilizationActiveForCurrentMode()) return;
             const rot = e.rotationRate;
             if (rot && (typeof rot.alpha === 'number' || typeof rot.beta === 'number')) {
                 const gx = Math.max(-50, Math.min(50, rot.beta || 0));
                 const gy = Math.max(-50, Math.min(50, rot.alpha || 0));
-                const gz = Math.max(-50, Math.min(50, rot.gamma || 0));
-
-                state.gyroTargetX = Math.max(-4.5, Math.min(4.5, state.gyroTargetX - gx * 0.085));
-                state.gyroTargetY = Math.max(-4.5, Math.min(4.5, state.gyroTargetY + gy * 0.085));
-                state.gyroTargetRoll = Math.max(-2.2, Math.min(2.2, state.gyroTargetRoll - gz * 0.035));
+                state.flowAccumX -= gx * 0.22;
+                state.flowAccumY += gy * 0.22;
             }
         });
 
@@ -2004,14 +2373,14 @@
 
             if (state.isCameraReady && rawVideo.readyState >= 2) {
                 if (state.mode === 'tracking') {
-                    const targetX = state.lockedTarget ? state.lockedTarget.normX : 0.5;
-                    const targetY = state.lockedTarget ? state.lockedTarget.normY : 0.5;
-                    state.smoothCamX += (targetX - state.smoothCamX) * 0.18;
-                    state.smoothCamY += (targetY - state.smoothCamY) * 0.18;
+                    const targetX = (state.lockedTarget && state.autoCenterTarget) ? state.lockedTarget.normX : 0.5;
+                    const targetY = (state.lockedTarget && state.autoCenterTarget) ? state.lockedTarget.normY : 0.5;
+                    state.smoothCamX += (targetX - state.smoothCamX) * 0.22;
+                    state.smoothCamY += (targetY - state.smoothCamY) * 0.22;
                 }
 
                 if (isStabilizationActiveForCurrentMode()) {
-                    updateOpticalFlowStabilization(timestamp);
+                    updateFrameByFrameBlockMatchingStabilizer(timestamp);
                 }
                 stepStabilizationSpring();
 
@@ -2146,11 +2515,14 @@
             overlayCtx.clearRect(0, 0, ow, oh);
             state.renderedBoxes = [];
 
-            const gpuScale = Math.max(1.0, state.currentZoom / (state.hasHardwareZoom ? state.appliedHwZoom : 1.0));
-            const centerX = state.smoothCamX;
-            const centerY = state.smoothCamY;
-            const sw = 1 / gpuScale;
-            const sh = 1 / gpuScale;
+            const m = getViewfinderTransformMetrics();
+            const normShiftX = m.totalTranslatePxX / (m.viewW * m.totalScale);
+            const normShiftY = m.totalTranslatePxY / (m.viewH * m.totalScale);
+            const centerX = Math.max(0.5 / m.totalScale, Math.min(1 - 0.5 / m.totalScale, 0.5 - normShiftX));
+            const centerY = Math.max(0.5 / m.totalScale, Math.min(1 - 0.5 / m.totalScale, 0.5 - normShiftY));
+
+            const sw = 1 / m.totalScale;
+            const sh = 1 / m.totalScale;
             const sx = Math.max(0, Math.min(1 - sw, centerX - sw / 2));
             const sy = Math.max(0, Math.min(1 - sh, centerY - sh / 2));
 
@@ -2181,7 +2553,8 @@
                 overlayCtx.moveTo(rx + corner, ry + rh); overlayCtx.lineTo(rx, ry + rh); overlayCtx.lineTo(rx, ry + rh - corner);
                 overlayCtx.stroke();
 
-                const labelText = `${isLocked ? '🎯 距離追尾: ' : ''}${translateLabel(det.class)} ${Math.round(det.score * 100)}%`;
+                const lockTag = isLocked ? (state.autoCenterTarget ? '🎯 中央追尾: ' : '🎯 追尾: ') : '';
+                const labelText = `${lockTag}${translateLabel(det.class)} ${Math.round(det.score * 100)}%`;
                 overlayCtx.font = 'bold 11px Inter, "Noto Sans JP", sans-serif';
                 const textWidth = overlayCtx.measureText(labelText).width;
                 overlayCtx.fillStyle = isLocked ? 'rgba(250, 204, 21, 0.94)' : 'rgba(15, 23, 42, 0.85)';
@@ -2195,481 +2568,7 @@
         }
 
         // ============================================================================
-        // 9. PERSISTENT INDEXEDDB + IOS PHOTOS APP EXPORT (WEB SHARE API) + EDITOR
-        // ============================================================================
-        function generateThumbnailDataUrl(sourceCanvasOrVideo, maxDim = 360) {
-            try {
-                const sw = sourceCanvasOrVideo.naturalWidth || sourceCanvasOrVideo.videoWidth || sourceCanvasOrVideo.width;
-                const sh = sourceCanvasOrVideo.naturalHeight || sourceCanvasOrVideo.videoHeight || sourceCanvasOrVideo.height;
-                if (!sw || !sh) return null;
-                const scale = Math.min(1, maxDim / Math.max(sw, sh));
-                const tw = Math.max(64, Math.round(sw * scale));
-                const th = Math.max(64, Math.round(sh * scale));
-                const tCanvas = document.createElement('canvas');
-                tCanvas.width = tw;
-                tCanvas.height = th;
-                const tCtx = tCanvas.getContext('2d');
-                tCtx.drawImage(sourceCanvasOrVideo, 0, 0, sw, sh, 0, 0, tw, th);
-                return tCanvas.toDataURL('image/jpeg', 0.84);
-            } catch (e) {
-                return null;
-            }
-        }
-
-        function initIndexedDB() {
-            return new Promise((resolve) => {
-                const req = indexedDB.open('SilentProCameraDB', 3);
-                req.onupgradeneeded = (e) => {
-                    const db = e.target.result;
-                    if (!db.objectStoreNames.contains('media')) db.createObjectStore('media', { keyPath: 'id' });
-                };
-                req.onsuccess = (e) => { state.db = e.target.result; loadAllMediaFromDB().then(resolve); };
-                req.onerror = () => resolve();
-            });
-        }
-
-        function loadAllMediaFromDB() {
-            return new Promise((resolve) => {
-                if (!state.db) return resolve();
-                const tx = state.db.transaction('media', 'readonly');
-                const req = tx.objectStore('media').getAll();
-                req.onsuccess = () => {
-                    const items = (req.result || []).sort((a, b) => b.id - a.id);
-                    state.mediaItems = items.map(item => {
-                        let validBlob = item.blob;
-                        const fallbackMime = item.mimeType || (item.type === 'video' ? 'video/mp4' : 'image/jpeg');
-                        if (!(validBlob instanceof Blob) && item.buffer) {
-                            validBlob = new Blob([item.buffer], { type: fallbackMime });
-                        } else if (validBlob instanceof Blob && !validBlob.type) {
-                            validBlob = new Blob([validBlob], { type: fallbackMime });
-                        }
-                        const url = validBlob ? URL.createObjectURL(validBlob) : (item.dataUrl || item.thumbDataUrl || '');
-                        return { ...item, blob: validBlob, url, edited: Boolean(item.edited) };
-                    });
-                    updateGalleryThumbnail();
-                    resolve();
-                };
-                req.onerror = () => resolve();
-            });
-        }
-
-        function blobToDataUrl(blob) {
-            return new Promise((resolve) => {
-                try {
-                    const reader = new FileReader();
-                    reader.onloadend = () => resolve(typeof reader.result === 'string' ? reader.result : null);
-                    reader.onerror = () => resolve(null);
-                    reader.readAsDataURL(blob);
-                } catch (e) {
-                    resolve(null);
-                }
-            });
-        }
-
-        async function saveMediaBlobToDB(blob, ext, label, customThumbDataUrl = null, durationSec = 0) {
-            const id = Date.now() + Math.floor(Math.random() * 1000);
-            const now = new Date();
-            const timestamp = now.toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-            const dateStr = now.toLocaleDateString('ja-JP', { month: 'short', day: 'numeric' });
-            const isVideo = blob.type.startsWith('video') || ext === 'mp4' || ext === 'webm';
-            const mimeType = blob.type || (isVideo ? 'video/mp4' : 'image/jpeg');
-            const typedBlob = blob.type ? blob : new Blob([blob], { type: mimeType });
-
-            let thumbDataUrl = customThumbDataUrl;
-            if (!thumbDataUrl && !isVideo) {
-                thumbDataUrl = generateThumbnailDataUrl(captureCanvas, 380);
-            }
-
-            let dataUrl = null;
-            if (!isVideo) {
-                dataUrl = await blobToDataUrl(typedBlob);
-            }
-
-            let buffer = null;
-            try { buffer = await typedBlob.arrayBuffer(); } catch (e) {}
-
-            const record = {
-                id,
-                type: isVideo ? 'video' : 'image',
-                blob: typedBlob,
-                buffer,
-                dataUrl,
-                mimeType,
-                ext,
-                label,
-                timestamp,
-                dateStr,
-                thumbDataUrl,
-                durationSec: Math.round(durationSec),
-                edited: false
-            };
-            const url = URL.createObjectURL(typedBlob);
-
-            state.mediaItems.unshift({ ...record, url });
-            updateGalleryThumbnail();
-
-            if (state.db) {
-                const tx = state.db.transaction('media', 'readwrite');
-                tx.objectStore('media').put(record);
-            }
-        }
-
-        async function overwriteMediaInDB(index, newBlob, newThumbDataUrl) {
-            const existing = state.mediaItems[index];
-            if (!existing) return;
-
-            const mimeType = 'image/jpeg';
-            const typedBlob = newBlob.type ? newBlob : new Blob([newBlob], { type: mimeType });
-            const newDataUrl = await blobToDataUrl(typedBlob);
-            let newBuffer = null;
-            try { newBuffer = await typedBlob.arrayBuffer(); } catch (e) {}
-
-            if (existing.url && existing.url.startsWith('blob:')) {
-                try { URL.revokeObjectURL(existing.url); } catch (e) {}
-            }
-            const newUrl = URL.createObjectURL(typedBlob);
-
-            const updatedRecord = {
-                id: existing.id,
-                type: 'image',
-                blob: typedBlob,
-                buffer: newBuffer,
-                dataUrl: newDataUrl,
-                mimeType,
-                ext: 'jpg',
-                label: '修正済み',
-                timestamp: existing.timestamp,
-                dateStr: existing.dateStr,
-                thumbDataUrl: newThumbDataUrl || newDataUrl,
-                durationSec: 0,
-                edited: true
-            };
-
-            state.mediaItems[index] = { ...updatedRecord, url: newUrl };
-            updateGalleryThumbnail();
-
-            if (state.db) {
-                const tx = state.db.transaction('media', 'readwrite');
-                tx.objectStore('media').put(updatedRecord);
-            }
-        }
-
-        function deleteMediaFromDB(id) {
-            if (!state.db) return;
-            const tx = state.db.transaction('media', 'readwrite');
-            tx.objectStore('media').delete(id);
-        }
-
-        /**
-         * Export directly to iPhone Photos App via iOS Web Share Sheet (`navigator.share({ files })`),
-         * falling back seamlessly to standard file download on desktop browsers.
-         */
-        async function exportItemsToiPhonePhotosApp(items) {
-            if (!items || items.length === 0) return;
-
-            const files = [];
-            for (const item of items) {
-                let blob = item.blob;
-                if (!(blob instanceof Blob) && item.buffer) {
-                    blob = new Blob([item.buffer], { type: item.mimeType || (item.type === 'video' ? 'video/mp4' : 'image/jpeg') });
-                }
-                if (!blob) continue;
-
-                const cleanExt = item.type === 'image' ? 'jpg' : (item.ext === 'mp4' ? 'mp4' : 'webm');
-                const cleanMime = item.type === 'image' ? 'image/jpeg' : (cleanExt === 'mp4' ? 'video/mp4' : 'video/webm');
-                const fileName = `SilentCam_${Math.floor(item.id)}.${cleanExt}`;
-                files.push(new File([blob], fileName, { type: cleanMime }));
-            }
-
-            if (files.length === 0) return;
-
-            // iOS Safari / Mobile Web Share API -> Tapping "画像を保存" / "ビデオを保存" saves directly into iPhone Photos
-            if (navigator.share && navigator.canShare && navigator.canShare({ files })) {
-                try {
-                    await navigator.share({
-                        files,
-                        title: '写真アプリへ保存'
-                    });
-                    showToast('共有シートで「画像を保存」を選ぶと写真アプリに入ります');
-                    return;
-                } catch (err) {
-                    if (err && err.name === 'AbortError') return;
-                }
-            }
-
-            // Desktop / Non-Share Fallback: Direct File Download
-            for (const item of items) {
-                const a = document.createElement('a');
-                a.href = item.dataUrl || item.url;
-                a.download = `silent_cam_${Math.floor(item.id)}.${item.ext}`;
-                document.body.appendChild(a);
-                a.click();
-                document.body.removeChild(a);
-            }
-            showToast(`${items.length}件のファイルを端末へ保存しました`);
-        }
-
-        document.getElementById('saveToPhotosAppBtn').addEventListener('click', () => {
-            if (state.selectedMediaIndex >= 0 && state.mediaItems[state.selectedMediaIndex]) {
-                exportItemsToiPhonePhotosApp([state.mediaItems[state.selectedMediaIndex]]);
-            }
-        });
-
-        document.getElementById('batchSavePhotosBtn').addEventListener('click', () => {
-            const selectedItems = state.mediaItems.filter(item => state.selectedIdsSet.has(item.id));
-            if (selectedItems.length > 0) {
-                exportItemsToiPhonePhotosApp(selectedItems);
-            }
-        });
-
-        const IPHONE_ADJUST_PARAMS = [
-            { key: 'exposure',    name: '露出',             icon: 'fa-sun', min: -100, max: 100 },
-            { key: 'brilliance',  name: 'ブリリアンス',     icon: 'fa-wand-magic-sparkles', min: -100, max: 100 },
-            { key: 'highlights',  name: 'ハイライト',       icon: 'fa-circle-half-stroke', min: -100, max: 100 },
-            { key: 'shadows',     name: 'シャドウ',         icon: 'fa-cloud-sun', min: -100, max: 100 },
-            { key: 'contrast',    name: 'コントラスト',     icon: 'fa-adjust', min: -100, max: 100 },
-            { key: 'brightness',  name: '明るさ',           icon: 'fa-lightbulb', min: -100, max: 100 },
-            { key: 'blackPoint',  name: 'ブラックポイント', icon: 'fa-circle', min: -100, max: 100 },
-            { key: 'saturation',  name: '彩度',             icon: 'fa-droplet', min: -100, max: 100 },
-            { key: 'vibrance',    name: '自然な彩度',       icon: 'fa-palette', min: -100, max: 100 },
-            { key: 'warmth',      name: '暖かみ',           icon: 'fa-temperature-high', min: -100, max: 100 },
-            { key: 'tint',        name: '色合い',           icon: 'fa-eye-dropper', min: -100, max: 100 },
-            { key: 'sharpness',   name: 'シャープネス',     icon: 'fa-gem', min: 0, max: 100 },
-            { key: 'definition',  name: '精細度',           icon: 'fa-mountain', min: 0, max: 100 },
-            { key: 'noiseReduce', name: 'ノイズ除去',       icon: 'fa-broom', min: 0, max: 100 },
-            { key: 'vignette',    name: 'ビネット',         icon: 'fa-circle-dot', min: 0, max: 100 }
-        ];
-
-        const editorState = {
-            isOpen: false,
-            activeParam: 'exposure',
-            preset: 'original',
-            rotation: 0,
-            flipH: false,
-            values: {},
-            viewScale: 1.0,
-            viewPanX: 0,
-            viewPanY: 0
-        };
-
-        function resetEditorValues() {
-            IPHONE_ADJUST_PARAMS.forEach(p => editorState.values[p.key] = 0);
-            editorState.preset = 'original';
-            editorState.rotation = 0;
-            editorState.flipH = false;
-            editorState.viewScale = 1.0;
-            editorState.viewPanX = 0;
-            editorState.viewPanY = 0;
-            syncAdjustSliderUI();
-        }
-
-        function buildAdjustParamButtons() {
-            const strip = document.getElementById('adjustParamStrip');
-            strip.innerHTML = '';
-            IPHONE_ADJUST_PARAMS.forEach(param => {
-                const btn = document.createElement('button');
-                btn.dataset.key = param.key;
-                btn.className = 'adj-param-btn flex flex-col items-center justify-center px-2.5 py-1.5 rounded-xl bg-white/10 text-gray-300 shrink-0 min-w-[66px]';
-                btn.innerHTML = `
-                    <i class="fa-solid ${param.icon} text-xs mb-1"></i>
-                    <span class="text-[10px] font-medium whitespace-nowrap">${param.name}</span>
-                    <span id="valBadge_${param.key}" class="text-[9px] font-mono text-amber-400">0</span>
-                `;
-                btn.onclick = () => {
-                    editorState.activeParam = param.key;
-                    syncAdjustSliderUI();
-                };
-                strip.appendChild(btn);
-            });
-        }
-
-        function syncAdjustSliderUI() {
-            const paramObj = IPHONE_ADJUST_PARAMS.find(p => p.key === editorState.activeParam) || IPHONE_ADJUST_PARAMS[0];
-            const val = editorState.values[paramObj.key] || 0;
-            document.getElementById('activeAdjustName').textContent = paramObj.name;
-            const slider = document.getElementById('activeAdjustSlider');
-            slider.min = paramObj.min;
-            slider.max = paramObj.max;
-            slider.value = val;
-            document.getElementById('activeAdjustValue').textContent = val;
-
-            document.querySelectorAll('.adj-param-btn').forEach(btn => {
-                const k = btn.dataset.key;
-                const v = editorState.values[k] || 0;
-                const badge = document.getElementById(`valBadge_${k}`);
-                if (badge) badge.textContent = v;
-                if (k === editorState.activeParam) {
-                    btn.className = 'adj-param-btn flex flex-col items-center justify-center px-2.5 py-1.5 rounded-xl bg-amber-400 text-black font-bold shrink-0 min-w-[66px]';
-                    if (badge) badge.className = 'text-[9px] font-mono text-black font-bold';
-                } else {
-                    btn.className = 'adj-param-btn flex flex-col items-center justify-center px-2.5 py-1.5 rounded-xl bg-white/10 text-gray-300 shrink-0 min-w-[66px]';
-                    if (badge) badge.className = 'text-[9px] font-mono text-amber-400';
-                }
-            });
-        }
-
-        document.getElementById('activeAdjustSlider').addEventListener('input', (e) => {
-            const v = Number(e.target.value);
-            editorState.values[editorState.activeParam] = v;
-            document.getElementById('activeAdjustValue').textContent = v;
-            const badge = document.getElementById(`valBadge_${editorState.activeParam}`);
-            if (badge) badge.textContent = v;
-            applyInstantGpuEditorPreview();
-        });
-
-        function buildEditorCssFilter() {
-            const v = editorState.values;
-            let presetCss = '';
-            switch (editorState.preset) {
-                case 'vivid': presetCss = 'saturate(135%) contrast(112%)'; break;
-                case 'vividWarm': presetCss = 'saturate(132%) contrast(110%) sepia(18%)'; break;
-                case 'vividCool': presetCss = 'saturate(128%) contrast(112%) hue-rotate(-10deg)'; break;
-                case 'dramatic': presetCss = 'contrast(138%) saturate(82%) brightness(94%)'; break;
-                case 'mono': presetCss = 'grayscale(100%) contrast(115%)'; break;
-                case 'silvertone': presetCss = 'grayscale(100%) contrast(125%) brightness(105%)'; break;
-                case 'noir': presetCss = 'grayscale(100%) contrast(155%) brightness(88%)'; break;
-            }
-
-            const expBright = 100 + v.exposure * 0.45 + v.brightness * 0.35 + v.brilliance * 0.25 + v.shadows * 0.18 - v.highlights * 0.12;
-            const cont = 100 + v.contrast * 0.45 + v.definition * 0.25 + v.blackPoint * 0.22 + v.sharpness * 0.15;
-            const sat = 100 + v.saturation * 0.6 + v.vibrance * 0.4;
-            const sepiaWarm = Math.max(0, v.warmth * 0.35);
-            const hueTint = v.tint * 0.35 + (v.warmth < 0 ? v.warmth * 0.25 : 0);
-            const blurDenoise = v.noiseReduce > 0 ? `blur(${(v.noiseReduce / 100) * 1.1}px)` : '';
-
-            return `brightness(${expBright}%) contrast(${cont}%) saturate(${sat}%) sepia(${sepiaWarm}%) hue-rotate(${hueTint}deg) ${blurDenoise} ${presetCss}`.trim();
-        }
-
-        function applyInstantGpuEditorPreview() {
-            const imgEl = document.getElementById('photoPreviewImg');
-            const vigEl = document.getElementById('photoVignetteOverlay');
-            const flipScale = editorState.flipH ? -1 : 1;
-            imgEl.style.transform = `rotate(${editorState.rotation}deg) scaleX(${flipScale})`;
-            imgEl.style.filter = buildEditorCssFilter();
-
-            const vigAlpha = (editorState.values.vignette / 100) * 0.78;
-            vigEl.style.background = vigAlpha > 0
-                ? `radial-gradient(circle, rgba(0,0,0,0) 40%, rgba(0,0,0,${vigAlpha}) 100%)`
-                : 'none';
-        }
-
-        function bakeEditedPhotoToBlob(callback) {
-            const imgEl = document.getElementById('photoPreviewImg');
-            const natW = imgEl.naturalWidth;
-            const natH = imgEl.naturalHeight;
-            if (!natW || !natH) return;
-
-            const isRot90 = (Math.abs(editorState.rotation) % 180) === 90;
-            const outW = isRot90 ? natH : natW;
-            const outH = isRot90 ? natW : natH;
-
-            const bakeCanvas = document.createElement('canvas');
-            bakeCanvas.width = outW;
-            bakeCanvas.height = outH;
-            const ctx = bakeCanvas.getContext('2d');
-
-            ctx.save();
-            ctx.translate(outW / 2, outH / 2);
-            ctx.rotate((editorState.rotation * Math.PI) / 180);
-            if (editorState.flipH) ctx.scale(-1, 1);
-            ctx.filter = buildEditorCssFilter();
-            ctx.drawImage(imgEl, -natW / 2, -natH / 2);
-            ctx.restore();
-
-            const v = editorState.values;
-            if (v.highlights !== 0 || v.shadows !== 0 || v.blackPoint !== 0) {
-                const imgData = ctx.getImageData(0, 0, outW, outH);
-                const d = imgData.data;
-                const hiAdj = v.highlights * 0.35;
-                const shAdj = v.shadows * 0.42;
-                const bpAdj = v.blackPoint * 0.28;
-                for (let i = 0; i < d.length; i += 4) {
-                    const lum = (0.299 * d[i] + 0.587 * d[i+1] + 0.114 * d[i+2]) / 255;
-                    let delta = 0;
-                    if (lum > 0.55) delta += hiAdj * ((lum - 0.55) / 0.45);
-                    if (lum < 0.45) delta += shAdj * ((0.45 - lum) / 0.45);
-                    if (lum < 0.25) delta -= bpAdj * ((0.25 - lum) / 0.25);
-                    if (delta !== 0) {
-                        d[i] = Math.max(0, Math.min(255, d[i] + delta));
-                        d[i+1] = Math.max(0, Math.min(255, d[i+1] + delta));
-                        d[i+2] = Math.max(0, Math.min(255, d[i+2] + delta));
-                    }
-                }
-                ctx.putImageData(imgData, 0, 0);
-            }
-
-            if (v.sharpness > 0) {
-                applyFastUnsharpMask(ctx, outW, outH, (v.sharpness / 100) * 0.55);
-            }
-
-            if (v.vignette > 0) {
-                const grad = ctx.createRadialGradient(outW / 2, outH / 2, Math.min(outW, outH) * 0.3, outW / 2, outH / 2, Math.max(outW, outH) * 0.72);
-                grad.addColorStop(0, 'rgba(0,0,0,0)');
-                grad.addColorStop(1, `rgba(0,0,0,${(v.vignette / 100) * 0.78})`);
-                ctx.fillStyle = grad;
-                ctx.fillRect(0, 0, outW, outH);
-            }
-
-            const thumbUrl = generateThumbnailDataUrl(bakeCanvas, 380);
-            bakeCanvas.toBlob((blob) => callback(blob, thumbUrl), 'image/jpeg', 0.98);
-        }
-
-        const photoStage = document.getElementById('photoStageWrapper');
-        const photoTransformBox = document.getElementById('photoTransformBox');
-        let stagePinchDist = 0;
-        let stageStartScale = 1.0;
-        let stagePanStart = null;
-        let lastStageTapTime = 0;
-
-        function applyPhotoStageTransform() {
-            photoTransformBox.style.transform = `translate3d(${editorState.viewPanX}px, ${editorState.viewPanY}px, 0) scale(${editorState.viewScale})`;
-        }
-
-        photoStage.addEventListener('touchstart', (e) => {
-            if (e.touches.length === 2) {
-                stagePinchDist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
-                stageStartScale = editorState.viewScale;
-            } else if (e.touches.length === 1) {
-                const now = performance.now();
-                if (now - lastStageTapTime < 280) {
-                    editorState.viewScale = editorState.viewScale > 1.2 ? 1.0 : 2.8;
-                    editorState.viewPanX = 0;
-                    editorState.viewPanY = 0;
-                    applyPhotoStageTransform();
-                }
-                lastStageTapTime = now;
-                stagePanStart = { x: e.touches[0].clientX - editorState.viewPanX, y: e.touches[0].clientY - editorState.viewPanY };
-            }
-        }, { passive: true });
-
-        photoStage.addEventListener('touchmove', (e) => {
-            if (e.touches.length === 2 && stagePinchDist > 0) {
-                const dist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
-                editorState.viewScale = Math.max(1.0, Math.min(8.0, stageStartScale * (dist / stagePinchDist)));
-                applyPhotoStageTransform();
-            } else if (e.touches.length === 1 && editorState.viewScale > 1.0 && stagePanStart) {
-                editorState.viewPanX = e.touches[0].clientX - stagePanStart.x;
-                editorState.viewPanY = e.touches[0].clientY - stagePanStart.y;
-                applyPhotoStageTransform();
-            }
-        }, { passive: true });
-
-        photoStage.addEventListener('wheel', (e) => {
-            e.preventDefault();
-            editorState.viewScale = Math.max(1.0, Math.min(8.0, editorState.viewScale - e.deltaY * 0.002));
-            if (editorState.viewScale === 1.0) { editorState.viewPanX = 0; editorState.viewPanY = 0; }
-            applyPhotoStageTransform();
-        }, { passive: false });
-
-        photoStage.addEventListener('dblclick', () => {
-            editorState.viewScale = editorState.viewScale > 1.2 ? 1.0 : 2.8;
-            editorState.viewPanX = 0;
-            editorState.viewPanY = 0;
-            applyPhotoStageTransform();
-        });
-
-        // ============================================================================
-        // 10. VIEWFINDER GESTURES (1-FINGER ZOOMED PAN + 2-FINGER PINCH + TAP FOCUS)
+        // 9. VIEWFINDER GESTURES (FULL-RANGE 1-FINGER ZOOMED PAN + 2-FINGER PINCH)
         // ============================================================================
         let pinchStartDist = 0;
         let pinchStartZoom = 1.0;
@@ -2677,8 +2576,8 @@
         let pointerMovedDist = 0;
         let dragStartX = 0;
         let dragStartY = 0;
-        let dragStartPanX = 0;
-        let dragStartPanY = 0;
+        let dragStartPanPxX = 0;
+        let dragStartPanPxY = 0;
         let evDragStartVal = 0;
         let lastViewfinderTapTime = 0;
 
@@ -2693,8 +2592,8 @@
             pointerMovedDist = 0;
             dragStartX = clientX;
             dragStartY = clientY;
-            dragStartPanX = state.panNormX;
-            dragStartPanY = state.panNormY;
+            dragStartPanPxX = state.panPxX;
+            dragStartPanPxY = state.panPxY;
             evDragStartVal = state.exposure;
         }
 
@@ -2704,13 +2603,11 @@
             const dy = clientY - dragStartY;
             pointerMovedDist = Math.hypot(dx, dy);
 
-            const rect = overlayCanvas.getBoundingClientRect();
-            const baseGpuScale = Math.max(1.0, state.currentZoom / (state.hasHardwareZoom ? state.appliedHwZoom : 1.0));
+            const baseDigitalScale = Math.max(1.0, state.currentZoom / (state.hasHardwareZoom ? state.appliedHwZoom : 1.0));
 
-            if (baseGpuScale > 1.02 && state.mode !== 'tracking') {
-                const mirrorSign = state.facingMode === 'user' ? -1 : 1;
-                state.panNormX = dragStartPanX + (dx / Math.max(1, rect.width)) * mirrorSign;
-                state.panNormY = dragStartPanY + (dy / Math.max(1, rect.height));
+            if (baseDigitalScale > 1.01 && !(state.mode === 'tracking' && state.lockedTarget && state.autoCenterTarget)) {
+                state.panPxX = dragStartPanPxX + dx;
+                state.panPxY = dragStartPanPxY + dy;
                 applyLiveVideoGpuTransformAndFilter(false);
             } else if (Math.abs(dy) > 14 && Math.abs(dy) > Math.abs(dx)) {
                 const newEv = Math.max(-60, Math.min(60, Math.round(evDragStartVal - dy * 0.35)));
@@ -2753,8 +2650,8 @@
         window.addEventListener('mouseup', () => { isDraggingPanOrEv = false; });
 
         document.getElementById('resetPanPillBtn').addEventListener('click', () => {
-            state.panNormX = 0;
-            state.panNormY = 0;
+            state.panPxX = 0;
+            state.panPxY = 0;
             applyLiveVideoGpuTransformAndFilter(false);
             showToast('表示位置を中央にリセットしました');
         });
@@ -2763,9 +2660,9 @@
             if (pointerMovedDist > 8) return;
 
             const now = performance.now();
-            if (now - lastViewfinderTapTime < 260 && (Math.abs(state.panNormX) > 0.01 || Math.abs(state.panNormY) > 0.01)) {
-                state.panNormX = 0;
-                state.panNormY = 0;
+            if (now - lastViewfinderTapTime < 260 && (Math.abs(state.panPxX) > 4 || Math.abs(state.panPxY) > 4)) {
+                state.panPxX = 0;
+                state.panPxY = 0;
                 applyLiveVideoGpuTransformAndFilter(false);
                 showToast('表示位置を中央にリセットしました');
                 lastViewfinderTapTime = 0;
@@ -2790,9 +2687,12 @@
                             normHeight: box.detNormHeight,
                             normBbox: box.det.normBbox
                         };
+                        if (state.autoCenterTarget && state.targetZoom < 1.5) {
+                            setTargetZoom(1.6, false);
+                        }
                         document.getElementById('aiStatusMsg').textContent = `追尾中: ${translateLabel(box.det.class)}`;
                         document.getElementById('unlockTargetBtn').classList.remove('hidden');
-                        showToast(`${translateLabel(box.det.class)} を距離連動オートズームでロックしました`);
+                        showToast(`${translateLabel(box.det.class)} をロックしました`);
                         return;
                     }
                 }
@@ -2856,13 +2756,17 @@
 
         document.getElementById('unlockTargetBtn').addEventListener('click', () => {
             state.lockedTarget = null;
+            state.panPxX = 0;
+            state.panPxY = 0;
             document.getElementById('unlockTargetBtn').classList.add('hidden');
             document.getElementById('aiDistanceBadge').classList.add('hidden');
             document.getElementById('aiStatusMsg').textContent = '枠をタップして対象を選択';
             showToast('追尾ロックを解除しました');
         });
 
-        // Shutter & Long-Press Silent Burst
+        // ============================================================================
+        // 10. SHUTTER, BURST, VIDEO, LONG EXPOSURE
+        // ============================================================================
         const shutterBtn = document.getElementById('shutterBtn');
         let shutterPressTimer = null;
         let isBursting = false;
@@ -2929,11 +2833,11 @@
         function startSilentVideo() {
             const settings = state.videoTrack?.getSettings ? state.videoTrack.getSettings() : {};
             const targetFps = Math.round(settings.frameRate || state.desiredFps || 60);
-            const gpuScale = Math.max(1.0, state.currentZoom / (state.hasHardwareZoom ? state.appliedHwZoom : 1.0));
+            const baseDigitalScale = Math.max(1.0, state.currentZoom / (state.hasHardwareZoom ? state.appliedHwZoom : 1.0));
             const needsCanvasPipeline = (
                 isStabilizationActiveForCurrentMode() ||
                 state.mode === 'tracking' ||
-                gpuScale > 1.02 ||
+                baseDigitalScale > 1.01 ||
                 state.colorFilter !== 'natural' ||
                 state.exposure !== 0 ||
                 state.facingMode === 'user'
@@ -3060,7 +2964,9 @@
             showToast(`${modeName}を保存しました`);
         }
 
-        // UI & Mode Switching
+        // ============================================================================
+        // 11. UI CONTROLS, MODE SWITCHING & SINGLETON TOAST
+        // ============================================================================
         function triggerSilentEdgePulse() {
             const flash = document.getElementById('flashOverlay');
             flash.classList.remove('silent-edge-flash');
@@ -3135,9 +3041,11 @@
 
             if (newMode === 'moon') {
                 state.moonPeakSharpness = 0;
-                state.eisOffsetX = 0;
-                state.eisOffsetY = 0;
-                state.eisAngleDeg = 0;
+                state.eisOffsetPxX = 0;
+                state.eisOffsetPxY = 0;
+                state.flowAccumX = 0;
+                state.flowAccumY = 0;
+                state.prevFlowLuma = null;
                 if (state.targetZoom < 5) setTargetZoom(15.0, false);
                 updateAstronomicalMoonHud();
             } else {
@@ -3179,12 +3087,38 @@
             });
         });
 
+        // AI Auto-Centering (中央自動寄せ) Toggle
+        document.getElementById('toggleAutoCenterBtn').addEventListener('click', (e) => {
+            state.autoCenterTarget = !state.autoCenterTarget;
+            const btn = e.currentTarget;
+            btn.innerHTML = state.autoCenterTarget
+                ? '<i class="fa-solid fa-bullseye text-[10px]"></i><span>中央自動寄せ ON</span>'
+                : '<i class="fa-solid fa-bullseye text-[10px]"></i><span>中央自動寄せ OFF</span>';
+            btn.className = state.autoCenterTarget
+                ? 'px-2.5 py-0.5 rounded-lg text-[11px] font-bold bg-amber-400 text-black flex items-center gap-1'
+                : 'px-2.5 py-0.5 rounded-lg text-[11px] font-semibold bg-white/15 text-gray-300 flex items-center gap-1';
+
+            if (!state.autoCenterTarget) {
+                state.panPxX = 0;
+                state.panPxY = 0;
+            } else if (state.lockedTarget && state.targetZoom < 1.5) {
+                setTargetZoom(1.6, false);
+            }
+            applyLiveVideoGpuTransformAndFilter(false);
+            showToast(state.autoCenterTarget ? '選択対象を自動で画面中央へ追尾します' : '中央自動寄せをOFFにしました');
+        });
+
+        // AI Distance-Adaptive Auto-Zoom Toggle
         document.getElementById('toggleAutoDistanceZoomBtn').addEventListener('click', (e) => {
             state.autoDistanceZoom = !state.autoDistanceZoom;
-            e.target.textContent = state.autoDistanceZoom ? '距離自動倍率 ON' : '距離自動倍率 OFF';
-            e.target.className = state.autoDistanceZoom
-                ? 'px-2.5 py-0.5 rounded-lg text-[11px] font-bold bg-cyan-400 text-black'
-                : 'px-2.5 py-0.5 rounded-lg text-[11px] font-semibold bg-white/15 text-gray-300';
+            const btn = e.currentTarget;
+            btn.innerHTML = state.autoDistanceZoom
+                ? '<i class="fa-solid fa-expand text-[10px]"></i><span>距離自動倍率 ON</span>'
+                : '<i class="fa-solid fa-expand text-[10px]"></i><span>距離自動倍率 OFF</span>';
+            btn.className = state.autoDistanceZoom
+                ? 'px-2.5 py-0.5 rounded-lg text-[11px] font-bold bg-cyan-400 text-black flex items-center gap-1'
+                : 'px-2.5 py-0.5 rounded-lg text-[11px] font-semibold bg-white/15 text-gray-300 flex items-center gap-1';
+            showToast(state.autoDistanceZoom ? '距離連動オートズーム ON' : '距離連動オートズーム OFF');
         });
 
         document.getElementById('framingSizeSelect').addEventListener('change', (e) => state.desiredFramingHeight = Number(e.target.value));
@@ -3254,21 +3188,18 @@
             const dot = document.getElementById('eisActiveDot');
             if (state.eisEnabled) {
                 btn.className = 'flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-400 text-black active:scale-95 transition';
-                lbl.textContent = '手振れ補正 ON';
+                lbl.textContent = `手振れ補正 ${state.eisMatchConfidence}%`;
                 dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-700';
-                showToast('手振れ補正 (ジャイロ + 光学フローEIS) ON');
+                showToast('手振れ補正 (毎フレーム前フレーム比較トラッキング) ON');
             } else {
                 btn.className = 'flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-semibold bg-white/10 text-gray-300 active:scale-95 transition';
                 lbl.textContent = '補正 OFF';
                 dot.className = 'hidden';
-                state.eisOffsetX = 0;
-                state.eisOffsetY = 0;
-                state.eisAngleDeg = 0;
-                state.gyroTargetX = 0;
-                state.gyroTargetY = 0;
-                state.gyroTargetRoll = 0;
+                state.eisOffsetPxX = 0;
+                state.eisOffsetPxY = 0;
                 state.flowAccumX = 0;
                 state.flowAccumY = 0;
+                state.prevFlowLuma = null;
                 showToast('手振れ補正 OFF');
             }
 
@@ -3305,10 +3236,11 @@
         document.getElementById('retryCameraBtn').addEventListener('click', () => initCamera());
 
         // ============================================================================
-        // EXCLUSIVE MODAL NAVIGATION: GRID LIBRARY (.gallery-modal) <-> VIEWER (.viewer-modal)
+        // 12. EXCLUSIVE MODAL NAVIGATION & SINGLE-INSTANCE VIEWER / EDITOR
         // ============================================================================
         const galleryModalEl = document.getElementById('galleryModal');
         const viewerModalEl = document.getElementById('viewerModal');
+        const viewerStageEl = document.getElementById('viewerStage');
 
         function formatVideoDuration(sec) {
             const s = Math.max(1, Math.round(sec || 0));
@@ -3318,6 +3250,7 @@
         }
 
         function updateGalleryThumbnail() {
+            state.mediaItems = deduplicateMediaList(state.mediaItems);
             const count = state.mediaItems.length;
             const badge = document.getElementById('mediaCountBadge');
             const thumbImg = document.getElementById('galleryThumbImg');
@@ -3347,7 +3280,7 @@
 
         function openExclusiveGridLibrary() {
             editorState.isOpen = false;
-            document.getElementById('previewVideo').pause();
+            viewerStageEl.innerHTML = '';
             document.getElementById('iphonePhotoEditorDeck').classList.add('hidden');
             viewerModalEl.classList.remove('open');
             galleryModalEl.classList.add('open');
@@ -3367,13 +3300,14 @@
 
         function closeAllModals() {
             editorState.isOpen = false;
-            document.getElementById('previewVideo').pause();
+            viewerStageEl.innerHTML = '';
             document.getElementById('iphonePhotoEditorDeck').classList.add('hidden');
             viewerModalEl.classList.remove('open');
             galleryModalEl.classList.remove('open');
         }
 
         function renderLibraryGrid() {
+            state.mediaItems = deduplicateMediaList(state.mediaItems);
             const total = state.mediaItems.length;
             document.getElementById('galleryTotalText').textContent = `(${total}件)`;
             const grid = document.getElementById('galleryGridContainer');
@@ -3488,6 +3422,352 @@
             }
         }
 
+        // ============================================================================
+        // 13. IPHONE PHOTOS 15-PARAMETER DIRECT-OVERWRITE EDITOR
+        // ============================================================================
+        const editorParamsList = [
+            { key: 'exposure', label: '露出' },
+            { key: 'brilliance', label: 'ブリリアンス' },
+            { key: 'highlights', label: 'ハイライト' },
+            { key: 'shadows', label: 'シャドウ' },
+            { key: 'contrast', label: 'コントラスト' },
+            { key: 'brightness', label: '明るさ' },
+            { key: 'blackPoint', label: 'ブラックポイント' },
+            { key: 'saturation', label: '彩度' },
+            { key: 'vibrance', label: '自然な彩度' },
+            { key: 'warmth', label: '暖かみ' },
+            { key: 'tint', label: '色合い' },
+            { key: 'sharpness', label: 'シャープネス' },
+            { key: 'definition', label: '精細度' },
+            { key: 'noiseReduction', label: 'ノイズ除去' },
+            { key: 'vignette', label: 'ビネット' }
+        ];
+
+        const editorState = {
+            isOpen: false,
+            activeKey: 'exposure',
+            values: {},
+            preset: 'original',
+            rotation: 0,
+            flipH: false,
+            viewZoom: 1.0,
+            panX: 0,
+            panY: 0
+        };
+
+        function resetEditorValues() {
+            editorParamsList.forEach(p => { editorState.values[p.key] = 0; });
+            editorState.preset = 'original';
+            editorState.rotation = 0;
+            editorState.flipH = false;
+            editorState.viewZoom = 1.0;
+            editorState.panX = 0;
+            editorState.panY = 0;
+            syncAdjustSliderUI();
+        }
+
+        function buildAdjustParamButtons() {
+            const strip = document.getElementById('adjustParamStrip');
+            strip.innerHTML = '';
+            editorParamsList.forEach(p => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.dataset.paramkey = p.key;
+                btn.className = 'adj-param-btn px-2.5 py-1 rounded-full text-[11px] font-semibold bg-white/10 text-gray-300 whitespace-nowrap shrink-0';
+                btn.textContent = p.label;
+                btn.onclick = () => {
+                    editorState.activeKey = p.key;
+                    syncAdjustSliderUI();
+                };
+                strip.appendChild(btn);
+            });
+        }
+
+        function syncAdjustSliderUI() {
+            const activeObj = editorParamsList.find(p => p.key === editorState.activeKey) || editorParamsList[0];
+            const val = editorState.values[activeObj.key] || 0;
+            document.getElementById('activeAdjustName').textContent = activeObj.label;
+            document.getElementById('activeAdjustSlider').value = val;
+            document.getElementById('activeAdjustValue').textContent = val;
+
+            document.querySelectorAll('.adj-param-btn').forEach(btn => {
+                const k = btn.dataset.paramkey;
+                const hasMod = (editorState.values[k] || 0) !== 0;
+                if (k === editorState.activeKey) {
+                    btn.className = 'adj-param-btn px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-400 text-black whitespace-nowrap shrink-0';
+                } else if (hasMod) {
+                    btn.className = 'adj-param-btn px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-400/25 text-amber-300 border border-amber-400/40 whitespace-nowrap shrink-0';
+                } else {
+                    btn.className = 'adj-param-btn px-2.5 py-1 rounded-full text-[11px] font-semibold bg-white/10 text-gray-300 whitespace-nowrap shrink-0';
+                }
+            });
+        }
+
+        document.getElementById('activeAdjustSlider').addEventListener('input', (e) => {
+            const val = Number(e.target.value);
+            editorState.values[editorState.activeKey] = val;
+            document.getElementById('activeAdjustValue').textContent = val;
+            applyInstantGpuEditorPreview();
+        });
+
+        function buildEditorCssFilter() {
+            const v = editorState.values;
+            let brightness = 100 + v.exposure * 0.5 + v.brightness * 0.4 + v.brilliance * 0.25 + v.shadows * 0.18 - v.highlights * 0.12;
+            let contrast = 100 + v.contrast * 0.55 + v.definition * 0.35 + v.blackPoint * 0.25 + v.brilliance * 0.2;
+            let saturate = 100 + v.saturation * 0.75 + v.vibrance * 0.55;
+            let sepia = Math.max(0, v.warmth * 0.35);
+            let hue = v.tint * 0.45 - Math.min(0, v.warmth) * 0.25;
+
+            switch (editorState.preset) {
+                case 'vivid': saturate += 28; contrast += 12; break;
+                case 'vividWarm': saturate += 24; sepia += 16; break;
+                case 'vividCool': saturate += 22; hue -= 10; break;
+                case 'dramatic': contrast += 28; saturate -= 18; brightness -= 6; break;
+                case 'mono': saturate = 0; contrast += 10; break;
+                case 'silvertone': saturate = 0; brightness += 8; contrast += 16; break;
+                case 'noir': saturate = 0; contrast += 38; brightness -= 10; break;
+            }
+
+            return `brightness(${Math.max(20, brightness).toFixed(1)}%) contrast(${Math.max(20, contrast).toFixed(1)}%) saturate(${Math.max(0, saturate).toFixed(1)}%) sepia(${Math.max(0, sepia).toFixed(1)}%) hue-rotate(${hue.toFixed(1)}deg)`;
+        }
+
+        function applyPhotoStageTransform() {
+            const box = document.getElementById('photoTransformBox');
+            if (!box) return;
+            box.style.transform = `translate3d(${editorState.panX}px, ${editorState.panY}px, 0) scale(${editorState.viewZoom})`;
+        }
+
+        function applyInstantGpuEditorPreview() {
+            const img = document.getElementById('photoPreviewImg');
+            const vigOverlay = document.getElementById('photoVignetteOverlay');
+            if (!img) return;
+
+            img.style.filter = buildEditorCssFilter();
+            const scaleX = editorState.flipH ? -1 : 1;
+            img.style.transform = `rotate(${editorState.rotation}deg) scaleX(${scaleX})`;
+
+            const vig = editorState.values.vignette || 0;
+            if (vigOverlay) {
+                if (vig > 0) {
+                    vigOverlay.style.background = `radial-gradient(circle, rgba(0,0,0,0) 48%, rgba(0,0,0,${(vig / 100) * 0.78}) 100%)`;
+                } else if (vig < 0) {
+                    vigOverlay.style.background = `radial-gradient(circle, rgba(255,255,255,0) 48%, rgba(255,255,255,${(-vig / 100) * 0.55}) 100%)`;
+                } else {
+                    vigOverlay.style.background = 'none';
+                }
+            }
+        }
+
+        function bakeEditedPhotoToBlob(callback) {
+            const img = document.getElementById('photoPreviewImg');
+            if (!img || !img.naturalWidth) {
+                callback(null, '');
+                return;
+            }
+
+            const nw = img.naturalWidth;
+            const nh = img.naturalHeight;
+            const rad = (editorState.rotation * Math.PI) / 180;
+            const isRotated90 = Math.abs(editorState.rotation % 180) === 90;
+
+            const outCanvas = document.createElement('canvas');
+            outCanvas.width = isRotated90 ? nh : nw;
+            outCanvas.height = isRotated90 ? nw : nh;
+            const ctx = outCanvas.getContext('2d');
+
+            ctx.save();
+            ctx.translate(outCanvas.width / 2, outCanvas.height / 2);
+            ctx.rotate(rad);
+            if (editorState.flipH) ctx.scale(-1, 1);
+            ctx.filter = buildEditorCssFilter();
+            ctx.drawImage(img, -nw / 2, -nh / 2, nw, nh);
+            ctx.restore();
+
+            const sharpVal = (editorState.values.sharpness || 0) + (editorState.values.definition || 0) * 0.5;
+            if (sharpVal > 10) {
+                applyFastUnsharpMask(ctx, outCanvas.width, outCanvas.height, Math.min(0.65, sharpVal / 160));
+            }
+
+            const vig = editorState.values.vignette || 0;
+            if (vig !== 0) {
+                const grad = ctx.createRadialGradient(
+                    outCanvas.width / 2, outCanvas.height / 2, Math.min(outCanvas.width, outCanvas.height) * 0.35,
+                    outCanvas.width / 2, outCanvas.height / 2, Math.max(outCanvas.width, outCanvas.height) * 0.72
+                );
+                grad.addColorStop(0, 'rgba(0,0,0,0)');
+                grad.addColorStop(1, vig > 0 ? `rgba(0,0,0,${(vig / 100) * 0.78})` : `rgba(255,255,255,${(-vig / 100) * 0.55})`);
+                ctx.fillStyle = grad;
+                ctx.fillRect(0, 0, outCanvas.width, outCanvas.height);
+            }
+
+            const thumb = generateThumbnailDataUrl(outCanvas, 380);
+            outCanvas.toBlob((blob) => callback(blob, thumb), 'image/jpeg', 0.96);
+        }
+
+        function attachPhotoViewerGestures(wrapperEl) {
+            let pStartDist = 0;
+            let pStartZoom = 1;
+            let pDragging = false;
+            let pStartX = 0;
+            let pStartY = 0;
+            let pOrigX = 0;
+            let pOrigY = 0;
+            let lastTap = 0;
+
+            wrapperEl.addEventListener('touchstart', (e) => {
+                if (e.touches.length === 2) {
+                    pDragging = false;
+                    pStartDist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+                    pStartZoom = editorState.viewZoom;
+                } else if (e.touches.length === 1) {
+                    const now = performance.now();
+                    if (now - lastTap < 260) {
+                        editorState.viewZoom = editorState.viewZoom > 1.2 ? 1.0 : 2.5;
+                        editorState.panX = 0;
+                        editorState.panY = 0;
+                        applyPhotoStageTransform();
+                    }
+                    lastTap = now;
+                    pDragging = true;
+                    pStartX = e.touches[0].clientX;
+                    pStartY = e.touches[0].clientY;
+                    pOrigX = editorState.panX;
+                    pOrigY = editorState.panY;
+                }
+            }, { passive: true });
+
+            wrapperEl.addEventListener('touchmove', (e) => {
+                if (e.touches.length === 2 && pStartDist > 0) {
+                    const dist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+                    editorState.viewZoom = Math.max(1.0, Math.min(6.0, pStartZoom * (dist / pStartDist)));
+                    if (editorState.viewZoom <= 1.02) {
+                        editorState.panX = 0;
+                        editorState.panY = 0;
+                    }
+                    applyPhotoStageTransform();
+                } else if (e.touches.length === 1 && pDragging && editorState.viewZoom > 1.02) {
+                    editorState.panX = pOrigX + (e.touches[0].clientX - pStartX);
+                    editorState.panY = pOrigY + (e.touches[0].clientY - pStartY);
+                    applyPhotoStageTransform();
+                }
+            }, { passive: true });
+
+            wrapperEl.addEventListener('touchend', () => {
+                pStartDist = 0;
+                pDragging = false;
+            });
+        }
+
+        function renderDetailViewer(index) {
+            state.mediaItems = deduplicateMediaList(state.mediaItems);
+            const total = state.mediaItems.length;
+            if (total === 0) {
+                openExclusiveGridLibrary();
+                return;
+            }
+
+            state.selectedMediaIndex = Math.max(0, Math.min(total - 1, index));
+            const current = state.mediaItems[state.selectedMediaIndex];
+            if (!editorState.isOpen) document.getElementById('previewActions').classList.remove('hidden');
+
+            // Strictly clear stage before mounting a single media element (prevents duplicate nodes)
+            viewerStageEl.innerHTML = '';
+
+            const editBtn = document.getElementById('togglePhotoEditorBtn');
+            const editedPill = document.getElementById('editedStatusPill');
+
+            if ((!current.url || current.url === '') && current.blob) {
+                current.url = URL.createObjectURL(current.blob);
+            }
+
+            editedPill.classList.toggle('hidden', !current.edited);
+
+            if (current.type === 'image') {
+                editBtn.classList.remove('hidden');
+                editBtn.classList.add('flex');
+
+                const stageWrapper = document.createElement('div');
+                stageWrapper.id = 'photoStageWrapper';
+                stageWrapper.className = 'relative w-full h-full flex items-center justify-center overflow-hidden touch-none';
+
+                const transformBox = document.createElement('div');
+                transformBox.id = 'photoTransformBox';
+                transformBox.className = 'relative flex items-center justify-center max-w-full max-h-full';
+                transformBox.style.willChange = 'transform';
+
+                const pImg = document.createElement('img');
+                pImg.id = 'photoPreviewImg';
+                pImg.className = 'max-w-full max-h-[64dvh] w-auto h-auto object-contain shadow-2xl block';
+                pImg.alt = 'プレビュー';
+                pImg.style.willChange = 'filter, transform';
+
+                const vigOverlay = document.createElement('div');
+                vigOverlay.id = 'photoVignetteOverlay';
+                vigOverlay.className = 'pointer-events-none absolute inset-0';
+
+                const imgSrc = current.dataUrl || current.url || current.thumbDataUrl || '';
+                pImg.onerror = () => {
+                    if (current.thumbDataUrl && pImg.src !== current.thumbDataUrl) {
+                        pImg.src = current.thumbDataUrl;
+                    }
+                };
+                pImg.src = imgSrc;
+
+                transformBox.appendChild(pImg);
+                transformBox.appendChild(vigOverlay);
+                stageWrapper.appendChild(transformBox);
+                viewerStageEl.appendChild(stageWrapper);
+                attachPhotoViewerGestures(stageWrapper);
+
+                resetEditorValues();
+                applyPhotoStageTransform();
+                applyInstantGpuEditorPreview();
+            } else {
+                editBtn.classList.add('hidden');
+                editBtn.classList.remove('flex');
+
+                const pVid = document.createElement('video');
+                pVid.id = 'previewVideo';
+                pVid.className = 'max-h-[64dvh] max-w-full w-auto h-auto object-contain rounded-xl shadow-2xl border border-white/10 bg-black block';
+                pVid.controls = true;
+                pVid.playsInline = true;
+                pVid.setAttribute('webkit-playsinline', '');
+                pVid.preload = 'auto';
+                if (current.thumbDataUrl) pVid.poster = current.thumbDataUrl;
+                pVid.src = current.url;
+                pVid.playbackRate = 1.0;
+                pVid.defaultPlaybackRate = 1.0;
+                pVid.onloadedmetadata = () => {
+                    try {
+                        if (pVid.currentTime === 0 && pVid.duration > 0.05) {
+                            pVid.currentTime = 0.02;
+                        }
+                    } catch (e) {}
+                };
+                viewerStageEl.appendChild(pVid);
+                pVid.load();
+            }
+
+            document.getElementById('previewMetaBadge').textContent = `${current.label} • ${current.dateStr || ''} ${current.timestamp}`;
+
+            const strip = document.getElementById('galleryStrip');
+            strip.innerHTML = '';
+            state.mediaItems.forEach((item, idx) => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = `relative h-13 w-13 rounded-xl overflow-hidden shrink-0 border-2 ${idx === state.selectedMediaIndex ? 'border-amber-400 scale-105' : 'border-white/15 opacity-70'}`;
+                const stripThumb = item.thumbDataUrl || (item.type === 'image' ? (item.dataUrl || item.url) : '');
+                if (stripThumb) {
+                    btn.innerHTML = `<img src="${stripThumb}" class="w-full h-full object-cover">` +
+                        (item.type === 'video' ? `<span class="absolute bottom-0.5 right-0.5 bg-black/80 text-[8px] text-amber-300 px-1 rounded"><i class="fa-solid fa-play"></i></span>` : '');
+                } else {
+                    btn.innerHTML = `<div class="w-full h-full bg-neutral-800 flex flex-col items-center justify-center text-amber-400"><i class="fa-solid fa-play text-xs"></i><span class="text-[8px] mt-0.5 text-white">VIDEO</span></div>`;
+                }
+                btn.onclick = () => renderDetailViewer(idx);
+                strip.appendChild(btn);
+            });
+        }
+
         document.getElementById('openGalleryBtn').addEventListener('click', () => {
             state.isMultiSelectMode = false;
             state.selectedIdsSet.clear();
@@ -3575,95 +3855,6 @@
                 showToast('修正済みとして上書き保存しました');
             });
         });
-
-        function renderDetailViewer(index) {
-            const total = state.mediaItems.length;
-            if (total === 0) {
-                openExclusiveGridLibrary();
-                return;
-            }
-
-            state.selectedMediaIndex = Math.max(0, Math.min(total - 1, index));
-            const current = state.mediaItems[state.selectedMediaIndex];
-            if (!editorState.isOpen) document.getElementById('previewActions').classList.remove('hidden');
-
-            const stageWrapper = document.getElementById('photoStageWrapper');
-            const pImg = document.getElementById('photoPreviewImg');
-            const pVid = document.getElementById('previewVideo');
-            const editBtn = document.getElementById('togglePhotoEditorBtn');
-            const editedPill = document.getElementById('editedStatusPill');
-
-            if ((!current.url || current.url === '') && current.blob) {
-                current.url = URL.createObjectURL(current.blob);
-            }
-
-            editedPill.classList.toggle('hidden', !current.edited);
-
-            if (current.type === 'image') {
-                pVid.pause();
-                pVid.removeAttribute('src');
-                pVid.classList.add('hidden');
-                pVid.style.display = 'none';
-
-                stageWrapper.classList.remove('hidden');
-                stageWrapper.style.display = 'flex';
-                editBtn.classList.remove('hidden');
-                editBtn.classList.add('flex');
-
-                const imgSrc = current.dataUrl || current.url || current.thumbDataUrl || '';
-                pImg.onerror = () => {
-                    if (current.thumbDataUrl && pImg.src !== current.thumbDataUrl) {
-                        pImg.src = current.thumbDataUrl;
-                    }
-                };
-                pImg.src = imgSrc;
-                pImg.style.display = 'block';
-                pImg.style.opacity = '1';
-                resetEditorValues();
-                applyPhotoStageTransform();
-                applyInstantGpuEditorPreview();
-            } else {
-                stageWrapper.classList.add('hidden');
-                stageWrapper.style.display = 'none';
-                editBtn.classList.add('hidden');
-                editBtn.classList.remove('flex');
-
-                pVid.classList.remove('hidden');
-                pVid.style.display = 'block';
-                pVid.style.opacity = '1';
-                if (current.thumbDataUrl) pVid.poster = current.thumbDataUrl;
-                pVid.src = current.url;
-                pVid.playbackRate = 1.0;
-                pVid.defaultPlaybackRate = 1.0;
-                pVid.onloadedmetadata = () => {
-                    try {
-                        if (pVid.currentTime === 0 && pVid.duration > 0.05) {
-                            pVid.currentTime = 0.02;
-                        }
-                    } catch (e) {}
-                };
-                pVid.load();
-            }
-
-            document.getElementById('previewMetaBadge').textContent = `${current.label} • ${current.dateStr || ''} ${current.timestamp}`;
-
-            const strip = document.getElementById('galleryStrip');
-            strip.innerHTML = '';
-            state.mediaItems.forEach((item, idx) => {
-                const btn = document.createElement('button');
-                btn.type = 'button';
-                btn.className = `relative h-13 w-13 rounded-xl overflow-hidden shrink-0 border-2 ${idx === state.selectedMediaIndex ? 'border-amber-400 scale-105' : 'border-white/15 opacity-70'}`;
-                const stripThumb = item.thumbDataUrl || (item.type === 'image' ? (item.dataUrl || item.url) : '');
-                if (stripThumb) {
-                    btn.innerHTML = `<img src="${stripThumb}" class="w-full h-full object-cover">` +
-                        (item.type === 'video' ? `<span class="absolute bottom-0.5 right-0.5 bg-black/80 text-[8px] text-amber-300 px-1 rounded"><i class="fa-solid fa-play"></i></span>` : '');
-                } else {
-                    btn.innerHTML = `<div class="w-full h-full bg-neutral-800 flex flex-col items-center justify-center text-amber-400"><i class="fa-solid fa-play text-xs"></i><span class="text-[8px] mt-0.5 text-white">VIDEO</span></div>`;
-                }
-                btn.onclick = () => renderDetailViewer(idx);
-                strip.appendChild(btn);
-            });
-        }
 
         document.getElementById('deleteMediaBtn').addEventListener('click', () => {
             if (state.selectedMediaIndex >= 0) {
