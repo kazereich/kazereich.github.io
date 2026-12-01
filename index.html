@@ -125,8 +125,8 @@
 
         <!-- Right Pro Tools -->
         <div class="flex items-center gap-1">
-            <button id="aspectFitToggleBtn" class="px-2 h-8 rounded-full bg-white/10 hover:bg-white/20 text-[10px] font-mono font-bold text-gray-200 transition active:scale-90" title="センサー原寸比率 / 全画面表示切替">
-                原寸比
+            <button id="aspectFitToggleBtn" class="px-2 h-8 rounded-full bg-white/10 hover:bg-white/20 text-[10px] font-mono font-bold text-gray-200 transition active:scale-90" title="全画面フィット / センサー原寸比率切替">
+                全画面
             </button>
             <button id="histogramToggleBtn" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-gray-300 transition active:scale-90" title="ライブヒストグラム">
                 <i class="fa-solid fa-chart-area text-xs"></i>
@@ -182,12 +182,12 @@
          MAIN VIEWFINDER VIEWPORT (Direct GPU Hardware Video Layer = Zero Lag)
          ========================================================================= -->
     <main id="viewportOuter" class="relative flex-1 w-full overflow-hidden flex items-center justify-center bg-black">
-        <div id="viewfinderFrame" class="relative max-w-full max-h-full flex items-center justify-center overflow-hidden bg-black shadow-2xl" style="aspect-ratio: 4 / 3; width: 100%; height: auto;">
+        <div id="viewfinderFrame" class="relative w-full h-full flex items-center justify-center overflow-hidden bg-black shadow-2xl">
             <!-- Direct GPU-Composited Native Hardware Camera Video -->
-            <video id="rawVideo" class="w-full h-full object-contain block" playsinline muted autoplay></video>
+            <video id="rawVideo" class="w-full h-full object-cover block" playsinline muted autoplay></video>
 
             <!-- Long Exposure Accumulation Canvas (Shown ONLY during active Long Exposure) -->
-            <canvas id="longExposureCanvas" class="hidden absolute inset-0 w-full h-full object-contain pointer-events-none"></canvas>
+            <canvas id="longExposureCanvas" class="hidden absolute inset-0 w-full h-full object-cover pointer-events-none"></canvas>
 
             <!-- Lightweight Interactive Overlay Canvas (Tap-to-Focus + AI Bounding Boxes) -->
             <canvas id="overlayCanvas" class="absolute inset-0 w-full h-full pointer-events-auto cursor-crosshair touch-none"></canvas>
@@ -689,7 +689,7 @@
             desiredHeight: 2160,
             desiredFps: 60,
             sensorAspectRatio: 4 / 3,
-            fitExactSensorAspect: true,
+            fitExactSensorAspect: false,
 
             // Hardware Optical / Ultra-Wide Lens & Zoom Capabilities
             hwZoomMin: 1.0,
@@ -782,7 +782,7 @@
         });
 
         // ============================================================================
-        // 1. EXACT CAMERA SENSOR ASPECT RATIO & VIEWFINDER SIZING
+        // 1. EXACT CAMERA SENSOR ASPECT RATIO & FULL-SCREEN FIT VIEWFINDER SIZING
         // ============================================================================
         function updateViewfinderAspectLayout() {
             const outer = document.getElementById('viewportOuter');
@@ -794,9 +794,13 @@
                 frame.style.width = '100%';
                 frame.style.height = '100%';
                 frame.style.aspectRatio = 'auto';
+                rawVideo.style.objectFit = 'cover';
+                longExposureCanvas.style.objectFit = 'cover';
                 return;
             }
 
+            rawVideo.style.objectFit = 'contain';
+            longExposureCanvas.style.objectFit = 'contain';
             const ratio = state.sensorAspectRatio || (4 / 3);
             frame.style.aspectRatio = `${ratio}`;
 
@@ -1020,7 +1024,7 @@
             state.fitExactSensorAspect = !state.fitExactSensorAspect;
             e.target.textContent = state.fitExactSensorAspect ? '原寸比' : '全画面';
             updateViewfinderAspectLayout();
-            showToast(state.fitExactSensorAspect ? 'カメラセンサー原寸比率にフィット' : '画面全体フィット表示');
+            showToast(state.fitExactSensorAspect ? 'カメラセンサー原寸比率表示' : '画面全体フィット表示');
         });
 
         // ============================================================================
@@ -1954,9 +1958,28 @@
         // ============================================================================
         // 9. PERSISTENT INDEXEDDB + IPHONE PHOTOS-STYLE GRID LIBRARY + 15-PARAM EDITOR
         // ============================================================================
+        function generateThumbnailDataUrl(sourceCanvasOrVideo, maxDim = 360) {
+            try {
+                const sw = sourceCanvasOrVideo.videoWidth || sourceCanvasOrVideo.width;
+                const sh = sourceCanvasOrVideo.videoHeight || sourceCanvasOrVideo.height;
+                if (!sw || !sh) return null;
+                const scale = Math.min(1, maxDim / Math.max(sw, sh));
+                const tw = Math.max(64, Math.round(sw * scale));
+                const th = Math.max(64, Math.round(sh * scale));
+                const tCanvas = document.createElement('canvas');
+                tCanvas.width = tw;
+                tCanvas.height = th;
+                const tCtx = tCanvas.getContext('2d');
+                tCtx.drawImage(sourceCanvasOrVideo, 0, 0, sw, sh, 0, 0, tw, th);
+                return tCanvas.toDataURL('image/jpeg', 0.82);
+            } catch (e) {
+                return null;
+            }
+        }
+
         function initIndexedDB() {
             return new Promise((resolve) => {
-                const req = indexedDB.open('SilentProCameraDB', 1);
+                const req = indexedDB.open('SilentProCameraDB', 2);
                 req.onupgradeneeded = (e) => {
                     const db = e.target.result;
                     if (!db.objectStoreNames.contains('media')) db.createObjectStore('media', { keyPath: 'id' });
@@ -1973,7 +1996,14 @@
                 const req = tx.objectStore('media').getAll();
                 req.onsuccess = () => {
                     const items = (req.result || []).sort((a, b) => b.id - a.id);
-                    state.mediaItems = items.map(item => ({ ...item, url: URL.createObjectURL(item.blob) }));
+                    state.mediaItems = items.map(item => {
+                        let validBlob = item.blob;
+                        if (!(validBlob instanceof Blob) && item.buffer) {
+                            validBlob = new Blob([item.buffer], { type: item.mimeType || (item.type === 'video' ? 'video/webm' : 'image/jpeg') });
+                        }
+                        const url = validBlob ? URL.createObjectURL(validBlob) : (item.thumbDataUrl || '');
+                        return { ...item, blob: validBlob, url };
+                    });
                     updateGalleryThumbnail();
                     resolve();
                 };
@@ -1981,12 +2011,35 @@
             });
         }
 
-        function saveMediaBlobToDB(blob, ext, label) {
+        async function saveMediaBlobToDB(blob, ext, label, customThumbDataUrl = null, durationSec = 0) {
             const id = Date.now() + Math.floor(Math.random() * 1000);
             const now = new Date();
             const timestamp = now.toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
             const dateStr = now.toLocaleDateString('ja-JP', { month: 'short', day: 'numeric' });
-            const record = { id, type: blob.type.startsWith('video') ? 'video' : 'image', blob, ext, label, timestamp, dateStr };
+            const isVideo = blob.type.startsWith('video') || ext === 'mp4' || ext === 'webm';
+            const mimeType = blob.type || (isVideo ? 'video/webm' : 'image/jpeg');
+
+            let thumbDataUrl = customThumbDataUrl;
+            if (!thumbDataUrl && !isVideo) {
+                thumbDataUrl = generateThumbnailDataUrl(captureCanvas, 380);
+            }
+
+            let buffer = null;
+            try { buffer = await blob.arrayBuffer(); } catch (e) {}
+
+            const record = {
+                id,
+                type: isVideo ? 'video' : 'image',
+                blob,
+                buffer,
+                mimeType,
+                ext,
+                label,
+                timestamp,
+                dateStr,
+                thumbDataUrl,
+                durationSec: Math.round(durationSec)
+            };
             const url = URL.createObjectURL(blob);
 
             state.mediaItems.unshift({ ...record, url });
@@ -2455,6 +2508,7 @@
         function captureSilentPhoto(isBurst = false) {
             triggerSilentEdgePulse();
             drawLosslessZoomedToCanvas(captureCtx, captureCanvas, !isBurst);
+            const thumbDataUrl = generateThumbnailDataUrl(captureCanvas, 380);
             const zText = `${state.currentZoom.toFixed(1)}x`;
             const modeLabel = isBurst
                 ? `無音連写 (${zText})`
@@ -2462,7 +2516,7 @@
 
             captureCanvas.toBlob((blob) => {
                 if (!blob) return;
-                saveMediaBlobToDB(blob, 'jpg', modeLabel);
+                saveMediaBlobToDB(blob, 'jpg', modeLabel, thumbDataUrl, 0);
                 if (!isBurst) showToast(`${modeLabel}を高画質・無音保存しました`);
             }, 'image/jpeg', 0.98);
         }
@@ -2473,21 +2527,51 @@
         }
 
         function startSilentVideo() {
+            const settings = state.videoTrack?.getSettings ? state.videoTrack.getSettings() : {};
+            const targetFps = Math.round(settings.frameRate || state.desiredFps || 60);
+            const gpuScale = Math.max(1.0, state.currentZoom / (state.hasHardwareZoom ? state.appliedHwZoom : 1.0));
+            const needsCanvasPipeline = (
+                state.mode === 'tracking' ||
+                gpuScale > 1.02 ||
+                state.colorFilter !== 'natural' ||
+                state.exposure !== 0 ||
+                state.facingMode === 'user'
+            );
+
+            let recordStream = null;
+            state.usingDirectStreamRecord = false;
+
+            // Capture crisp video thumbnail right at recording start
             drawLosslessZoomedToCanvas(captureCtx, captureCanvas, false);
-            const recordFps = Math.min(state.desiredFps, 60);
-            const canvasStream = captureCanvas.captureStream(recordFps);
+            const videoThumbDataUrl = generateThumbnailDataUrl(captureCanvas, 380);
+
+            if (!needsCanvasPipeline && state.stream && state.stream.getVideoTracks().length > 0) {
+                // Direct 1:1 Hardware Sensor Stream Recording (Zero frame drops, native 60fps/120fps)
+                recordStream = new MediaStream([state.stream.getVideoTracks()[0]]);
+                state.usingDirectStreamRecord = true;
+            } else {
+                // High-priority fixed-cadence canvas pipeline for zoomed / AI-tracked / filtered video
+                recordStream = captureCanvas.captureStream(targetFps);
+            }
+
             state.recordedChunks = [];
-            const mimeTypes = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm', 'video/mp4'];
+            const mimeTypes = [
+                'video/mp4;codecs=avc1',
+                'video/webm;codecs=vp9',
+                'video/webm;codecs=vp8',
+                'video/webm',
+                'video/mp4'
+            ];
             let selectedMime = '';
             for (const mt of mimeTypes) {
                 if (MediaRecorder.isTypeSupported(mt)) { selectedMime = mt; break; }
             }
 
             try {
-                const bitrate = state.desiredHeight >= 2160 ? 28000000 : 16000000;
+                const bitrate = state.desiredHeight >= 2160 ? 36000000 : (targetFps >= 60 ? 24000000 : 16000000);
                 const options = { videoBitsPerSecond: bitrate };
                 if (selectedMime) options.mimeType = selectedMime;
-                state.mediaRecorder = new MediaRecorder(canvasStream, options);
+                state.mediaRecorder = new MediaRecorder(recordStream, options);
             } catch (e) {
                 showToast('動画録画を開始できませんでした');
                 return;
@@ -2495,26 +2579,36 @@
 
             state.mediaRecorder.ondataavailable = (e) => { if (e.data && e.data.size > 0) state.recordedChunks.push(e.data); };
             state.mediaRecorder.onstop = () => {
+                const durationSec = Math.max(1, (performance.now() - state.recordStartTime) / 1000);
                 const blob = new Blob(state.recordedChunks, { type: selectedMime || 'video/webm' });
                 const ext = (selectedMime && selectedMime.includes('mp4')) ? 'mp4' : 'webm';
-                const label = state.mode === 'tracking' ? 'AI距離追尾' : '無音動画';
-                saveMediaBlobToDB(blob, ext, label);
+                const label = state.mode === 'tracking' ? `AI追尾 ${targetFps}fps` : `動画 ${targetFps}fps`;
+                saveMediaBlobToDB(blob, ext, label, videoThumbDataUrl, durationSec);
                 showToast(`${label}をローカル保存しました`);
             };
 
-            state.mediaRecorder.start(200);
+            state.mediaRecorder.start(250);
             state.isRecording = true;
             state.recordStartTime = performance.now();
             updateShutterAppearance(true);
             document.getElementById('statusBadge').classList.remove('hidden');
             document.getElementById('statusBadge').classList.add('flex');
 
-            const feedRecordingFrame = () => {
-                if (!state.isRecording) return;
-                drawLosslessZoomedToCanvas(captureCtx, captureCanvas, false);
-                state.recordLoopId = requestAnimationFrame(feedRecordingFrame);
-            };
-            state.recordLoopId = requestAnimationFrame(feedRecordingFrame);
+            if (!state.usingDirectStreamRecord) {
+                if (typeof rawVideo.requestVideoFrameCallback === 'function') {
+                    const onVideoFrame = () => {
+                        if (!state.isRecording) return;
+                        drawLosslessZoomedToCanvas(captureCtx, captureCanvas, false);
+                        state.recordVfcId = rawVideo.requestVideoFrameCallback(onVideoFrame);
+                    };
+                    state.recordVfcId = rawVideo.requestVideoFrameCallback(onVideoFrame);
+                } else {
+                    const intervalMs = Math.max(8, Math.floor(1000 / targetFps));
+                    state.recordIntervalId = setInterval(() => {
+                        if (state.isRecording) drawLosslessZoomedToCanvas(captureCtx, captureCanvas, false);
+                    }, intervalMs);
+                }
+            }
 
             state.timerInterval = setInterval(() => {
                 updateStatusTimer((performance.now() - state.recordStartTime) / 1000);
@@ -2524,7 +2618,10 @@
         function stopSilentVideo() {
             if (state.mediaRecorder && state.isRecording) state.mediaRecorder.stop();
             state.isRecording = false;
-            cancelAnimationFrame(state.recordLoopId);
+            if (state.recordVfcId && typeof rawVideo.cancelVideoFrameCallback === 'function') {
+                rawVideo.cancelVideoFrameCallback(state.recordVfcId);
+            }
+            clearInterval(state.recordIntervalId);
             clearInterval(state.timerInterval);
             updateShutterAppearance(false);
             document.getElementById('statusBadge').classList.add('hidden');
@@ -2554,7 +2651,8 @@
             const names = { lighten: '長時間(光跡)', average: '長時間(シルキー)', star: '長時間(星空)' };
             const modeName = names[state.leBlendMode] || '長時間露光';
             longExposureCanvas.toBlob((blob) => {
-                if (blob) saveMediaBlobToDB(blob, 'jpg', modeName);
+                const leThumb = generateThumbnailDataUrl(longExposureCanvas, 380);
+                if (blob) saveMediaBlobToDB(blob, 'jpg', modeName, leThumb, 0);
                 longExposureCanvas.classList.add('hidden');
             }, 'image/jpeg', 0.98);
             updateShutterAppearance(false);
@@ -2754,6 +2852,13 @@
         // ============================================================================
         // IPHONE PHOTOS-STYLE GRID LIBRARY & DETAIL EDITOR NAVIGATION
         // ============================================================================
+        function formatVideoDuration(sec) {
+            const s = Math.max(1, Math.round(sec || 0));
+            const m = Math.floor(s / 60);
+            const rem = (s % 60).toString().padStart(2, '0');
+            return `${m}:${rem}`;
+        }
+
         function updateGalleryThumbnail() {
             const count = state.mediaItems.length;
             const badge = document.getElementById('mediaCountBadge');
@@ -2764,8 +2869,9 @@
                 badge.textContent = count;
                 badge.classList.remove('hidden');
                 const latest = state.mediaItems[0];
-                if (latest.type === 'image') {
-                    thumbImg.src = latest.url;
+                const previewSrc = latest.thumbDataUrl || (latest.type === 'image' ? latest.url : '');
+                if (previewSrc) {
+                    thumbImg.src = previewSrc;
                     thumbImg.classList.remove('hidden');
                     placeholder.classList.add('hidden');
                 } else {
@@ -2836,24 +2942,58 @@
             state.mediaItems.forEach((item, idx) => {
                 const isSelected = state.selectedIdsSet.has(item.id);
                 const cell = document.createElement('button');
-                cell.className = `relative aspect-square rounded-xl overflow-hidden bg-neutral-900 border ${isSelected ? 'border-2 border-amber-400 scale-[0.96]' : 'border-white/10'} group active:scale-95 transition`;
+                cell.type = 'button';
+                cell.className = `relative aspect-square w-full rounded-xl overflow-hidden bg-neutral-900 border ${isSelected ? 'border-2 border-amber-400 scale-[0.96]' : 'border-white/10'} group active:scale-95 transition`;
 
                 const badgeShort = item.label.split(' ')[0];
                 if (item.type === 'image') {
-                    cell.innerHTML = `
-                        <img src="${item.url}" class="w-full h-full object-cover" loading="lazy">
-                        <span class="absolute bottom-1 left-1 bg-black/75 text-[9px] font-semibold text-gray-200 px-1.5 py-0.5 rounded">${badgeShort}</span>
-                    `;
+                    const img = document.createElement('img');
+                    img.className = 'w-full h-full object-cover block';
+                    img.alt = item.label;
+                    img.src = item.url || item.thumbDataUrl || '';
+                    img.onerror = () => {
+                        if (item.thumbDataUrl && img.src !== item.thumbDataUrl) img.src = item.thumbDataUrl;
+                    };
+                    cell.appendChild(img);
+
+                    const tag = document.createElement('span');
+                    tag.className = 'absolute bottom-1 left-1 bg-black/75 text-[9px] font-semibold text-gray-200 px-1.5 py-0.5 rounded pointer-events-none';
+                    tag.textContent = badgeShort;
+                    cell.appendChild(tag);
                 } else {
-                    cell.innerHTML = `
-                        <video src="${item.url}" class="w-full h-full object-cover" muted preload="metadata"></video>
-                        <div class="absolute inset-0 bg-black/25 flex items-center justify-center">
-                            <div class="w-8 h-8 rounded-full bg-black/70 border border-white/30 flex items-center justify-center text-white">
-                                <i class="fa-solid fa-play text-xs ml-0.5"></i>
-                            </div>
+                    if (item.thumbDataUrl) {
+                        const vThumb = document.createElement('img');
+                        vThumb.className = 'w-full h-full object-cover block';
+                        vThumb.src = item.thumbDataUrl;
+                        vThumb.alt = item.label;
+                        cell.appendChild(vThumb);
+                    } else {
+                        const vidPreview = document.createElement('video');
+                        vidPreview.className = 'w-full h-full object-cover block';
+                        vidPreview.src = item.url;
+                        vidPreview.muted = true;
+                        vidPreview.playsInline = true;
+                        vidPreview.preload = 'metadata';
+                        vidPreview.onloadeddata = () => { try { vidPreview.currentTime = 0.1; } catch (e) {} };
+                        cell.appendChild(vidPreview);
+                    }
+
+                    const playWrap = document.createElement('div');
+                    playWrap.className = 'absolute inset-0 bg-black/25 flex items-center justify-center pointer-events-none';
+                    playWrap.innerHTML = `
+                        <div class="w-8 h-8 rounded-full bg-black/70 border border-white/30 flex items-center justify-center text-white shadow">
+                            <i class="fa-solid fa-play text-xs ml-0.5"></i>
                         </div>
-                        <span class="absolute bottom-1 left-1 bg-amber-400/90 text-[9px] font-bold text-black px-1.5 py-0.5 rounded">${badgeShort}</span>
                     `;
+                    cell.appendChild(playWrap);
+
+                    const bottomRow = document.createElement('div');
+                    bottomRow.className = 'absolute bottom-1 left-1 right-1 flex items-center justify-between pointer-events-none';
+                    bottomRow.innerHTML = `
+                        <span class="bg-amber-400/95 text-[9px] font-bold text-black px-1.5 py-0.5 rounded">${badgeShort}</span>
+                        <span class="bg-black/80 text-[9px] font-mono font-bold text-white px-1.5 py-0.5 rounded">${formatVideoDuration(item.durationSec)}</span>
+                    `;
+                    cell.appendChild(bottomRow);
                 }
 
                 if (state.isMultiSelectMode) {
@@ -2970,7 +3110,8 @@
         document.getElementById('saveEditedPhotoBtn').addEventListener('click', () => {
             bakeEditedPhotoToBlob((blob) => {
                 if (!blob) return;
-                saveMediaBlobToDB(blob, 'jpg', '編集済み');
+                const editedThumb = generateThumbnailDataUrl(document.getElementById('photoPreviewImg'), 380);
+                saveMediaBlobToDB(blob, 'jpg', '編集済み', editedThumb, 0);
                 editorState.isOpen = false;
                 document.getElementById('iphonePhotoEditorDeck').classList.add('hidden');
                 document.getElementById('galleryStrip').classList.remove('hidden');
@@ -3002,7 +3143,7 @@
                 editBtn.classList.remove('hidden');
                 editBtn.classList.add('flex');
 
-                pImg.src = current.url;
+                pImg.src = current.url || current.thumbDataUrl || '';
                 resetEditorValues();
                 applyPhotoStageTransform();
                 applyInstantGpuEditorPreview();
@@ -3011,6 +3152,8 @@
                 editBtn.classList.add('hidden');
                 editBtn.classList.remove('flex');
                 pVid.src = current.url;
+                pVid.playbackRate = 1.0;
+                pVid.defaultPlaybackRate = 1.0;
                 pVid.classList.remove('hidden');
             }
 
@@ -3023,10 +3166,15 @@
             strip.innerHTML = '';
             state.mediaItems.forEach((item, idx) => {
                 const btn = document.createElement('button');
+                btn.type = 'button';
                 btn.className = `relative h-13 w-13 rounded-xl overflow-hidden shrink-0 border-2 ${idx === state.selectedMediaIndex ? 'border-amber-400 scale-105' : 'border-white/15 opacity-70'}`;
-                btn.innerHTML = item.type === 'image'
-                    ? `<img src="${item.url}" class="w-full h-full object-cover">`
-                    : `<div class="w-full h-full bg-neutral-800 flex flex-col items-center justify-center text-amber-400"><i class="fa-solid fa-play text-xs"></i><span class="text-[8px] mt-0.5 text-white">VIDEO</span></div>`;
+                const stripThumb = item.thumbDataUrl || (item.type === 'image' ? item.url : '');
+                if (stripThumb) {
+                    btn.innerHTML = `<img src="${stripThumb}" class="w-full h-full object-cover">` +
+                        (item.type === 'video' ? `<span class="absolute bottom-0.5 right-0.5 bg-black/80 text-[8px] text-amber-300 px-1 rounded"><i class="fa-solid fa-play"></i></span>` : '');
+                } else {
+                    btn.innerHTML = `<div class="w-full h-full bg-neutral-800 flex flex-col items-center justify-center text-amber-400"><i class="fa-solid fa-play text-xs"></i><span class="text-[8px] mt-0.5 text-white">VIDEO</span></div>`;
+                }
                 btn.onclick = () => renderDetailViewer(idx);
                 strip.appendChild(btn);
             });
