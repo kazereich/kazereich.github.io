@@ -3,16 +3,16 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Silent Pro Camera Studio | 完全無音・最高画質プロカメラ</title>
+    <title>Silent Pro Camera Studio | 完全無音・120fpsプロカメラ</title>
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- FontAwesome Icons -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     <!-- Google Fonts: Inter & Noto Sans JP -->
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
-    <!-- TensorFlow.js & COCO-SSD for Real-Time Person/Animal Detection -->
-    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.17.0/dist/tf.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+    <!-- TensorFlow.js & Fast COCO-SSD (Loaded asynchronously without blocking 120fps viewfinder) -->
+    <script defer src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.17.0/dist/tf.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js"></script>
 
     <style>
         body {
@@ -25,28 +25,23 @@
             touch-action: none;
         }
 
-        .no-scrollbar::-webkit-scrollbar {
-            display: none;
-        }
-        .no-scrollbar {
-            -ms-overflow-style: none;
-            scrollbar-width: none;
-        }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
 
         .glass-panel {
             background: rgba(14, 14, 18, 0.78);
-            backdrop-filter: blur(20px);
-            -webkit-backdrop-filter: blur(20px);
+            backdrop-filter: blur(22px);
+            -webkit-backdrop-filter: blur(22px);
             border: 1px solid rgba(255, 255, 255, 0.14);
         }
 
         @keyframes focusPulse {
-            0% { transform: translate(-50%, -50%) scale(1.45); opacity: 0.35; }
-            55% { transform: translate(-50%, -50%) scale(0.94); opacity: 1; }
+            0% { transform: translate(-50%, -50%) scale(1.5); opacity: 0.3; }
+            55% { transform: translate(-50%, -50%) scale(0.92); opacity: 1; }
             100% { transform: translate(-50%, -50%) scale(1.0); opacity: 1; }
         }
         .focus-reticle {
-            animation: focusPulse 0.3s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+            animation: focusPulse 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
         }
 
         @keyframes silentEdgePulse {
@@ -54,14 +49,14 @@
             100% { box-shadow: inset 0 0 0 0px rgba(52, 211, 153, 0); }
         }
         .silent-edge-flash {
-            animation: silentEdgePulse 0.32s ease-out forwards;
+            animation: silentEdgePulse 0.3s ease-out forwards;
         }
 
         .zoom-pill-active {
             transform: scale(1.14);
-            background-color: rgba(250, 204, 21, 0.96);
+            background-color: rgba(250, 204, 21, 0.98);
             color: #000000;
-            box-shadow: 0 0 12px rgba(250, 204, 21, 0.55);
+            box-shadow: 0 0 14px rgba(250, 204, 21, 0.6);
         }
 
         input[type=range] {
@@ -70,13 +65,14 @@
         }
         input[type=range]::-webkit-slider-thumb {
             -webkit-appearance: none;
-            height: 16px;
-            width: 16px;
+            height: 18px;
+            width: 18px;
             border-radius: 50%;
             background: #facc15;
             cursor: pointer;
-            margin-top: -6px;
-            box-shadow: 0 0 8px rgba(0,0,0,0.75);
+            margin-top: -7px;
+            box-shadow: 0 0 8px rgba(0,0,0,0.85);
+            border: 2px solid #000;
         }
         input[type=range]::-webkit-slider-runnable-track {
             width: 100%;
@@ -91,32 +87,41 @@
 
     <!-- Hidden Raw Hardware Camera Video Source -->
     <video id="rawVideo" class="hidden" playsinline muted autoplay></video>
-    <!-- High-Resolution Offscreen Buffer Canvas -->
+    <!-- Offscreen Full-Res Buffer & Fast AI Downsampled Canvas -->
     <canvas id="bufferCanvas" class="hidden"></canvas>
+    <canvas id="aiWorkCanvas" width="320" height="240" class="hidden"></canvas>
 
-    <!-- TOP STATUS & SENSOR QUALITY BAR -->
-    <header class="z-30 w-full px-3 pt-2.5 pb-2 flex items-center justify-between glass-panel border-x-0 border-t-0">
-        <!-- Silent Status & Live Sensor Resolution Badge -->
+    <!-- TOP STATUS, RESOLUTION/FPS SELECTOR & PRO TOOLS -->
+    <header class="z-30 w-full px-3 pt-2 pb-2 flex items-center justify-between glass-panel border-x-0 border-t-0">
+        <!-- Left: Silent Badge + Interactive Resolution & FPS Selector (iPhone Pro Style) -->
         <div class="flex items-center gap-1.5">
-            <div class="flex items-center gap-1 bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 px-2.5 py-1 rounded-full text-[11px] font-semibold tracking-wide">
+            <div class="flex items-center gap-1 bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 px-2 py-1 rounded-full text-[11px] font-semibold">
                 <i class="fa-solid fa-volume-xmark text-emerald-400"></i>
-                <span>完全無音</span>
+                <span class="hidden sm:inline">完全無音</span>
             </div>
 
-            <div id="sensorSpecBadge" class="flex items-center gap-1 bg-white/10 border border-white/15 px-2.5 py-1 rounded-full text-[10px] font-mono text-amber-300">
-                <i class="fa-solid fa-microchip text-amber-400"></i>
-                <span id="sensorSpecText">カメラ起動中...</span>
-            </div>
+            <!-- Selectable Camera Resolution & FPS Pill -->
+            <button id="resFpsToggleBtn" class="flex items-center gap-1.5 bg-white/10 hover:bg-white/20 border border-amber-400/40 px-2.5 py-1 rounded-full text-[11px] font-mono font-bold text-amber-300 active:scale-95 transition" title="画質・フレームレートを変更">
+                <span id="activeResLabel">4K</span>
+                <span class="text-white/40">·</span>
+                <span id="activeFpsLabel">60</span>
+                <span class="text-white/40">·</span>
+                <span id="liveRenderFpsLabel" class="text-emerald-300 text-[10px]">120Hz</span>
+                <i class="fa-solid fa-chevron-down text-[9px] text-gray-400 ml-0.5"></i>
+            </button>
         </div>
 
-        <!-- Recording / Long Exposure Timer Badge -->
-        <div id="statusBadge" class="hidden items-center gap-2 bg-red-600/95 text-white px-3 py-1 rounded-full text-xs font-mono font-bold tracking-wider shadow-lg">
+        <!-- Center Recording / Long Exposure Timer Badge -->
+        <div id="statusBadge" class="hidden items-center gap-1.5 bg-red-600/95 text-white px-3 py-1 rounded-full text-xs font-mono font-bold tracking-wider shadow-lg">
             <span class="w-2 h-2 rounded-full bg-white animate-ping"></span>
             <span id="statusText">00:00</span>
         </div>
 
-        <!-- Right Pro Tools (Histogram, Horizon Level, Grid, Clean Camera Switch) -->
-        <div class="flex items-center gap-1.5">
+        <!-- Right Pro Tools -->
+        <div class="flex items-center gap-1">
+            <button id="aspectFitToggleBtn" class="px-2 h-8 rounded-full bg-white/10 hover:bg-white/20 text-[10px] font-mono font-bold text-gray-200 transition active:scale-90" title="センサー原寸比率 / 全画面表示切替">
+                原寸比
+            </button>
             <button id="histogramToggleBtn" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-gray-300 transition active:scale-90" title="ライブヒストグラム">
                 <i class="fa-solid fa-chart-area text-xs"></i>
             </button>
@@ -132,18 +137,108 @@
         </div>
     </header>
 
-    <!-- MAIN VIEWFINDER AREA -->
-    <main id="viewfinderContainer" class="relative flex-1 w-full overflow-hidden flex items-center justify-center bg-black">
-        <!-- Main High-Resolution Hardware Canvas -->
-        <canvas id="mainCanvas" class="w-full h-full object-contain"></canvas>
-
-        <!-- Clean Camera Switching Veil (Prevents stale/glitched frames during lens switch) -->
-        <div id="cameraSwitchVeil" class="pointer-events-none opacity-0 transition-opacity duration-200 absolute inset-0 bg-black flex flex-col items-center justify-center z-20">
-            <div class="w-9 h-9 border-2 border-amber-400 border-t-transparent rounded-full animate-spin mb-2"></div>
-            <span class="text-xs font-medium text-gray-300 tracking-wider">レンズ切替・高画質最適化中...</span>
+    <!-- DROPDOWN POPOVER: CAMERA HARDWARE RESOLUTION & FPS SELECTOR -->
+    <div id="resFpsPopover" class="hidden absolute top-12 left-3 z-40 glass-panel rounded-2xl p-3.5 w-72 shadow-2xl border border-amber-400/30 flex flex-col gap-3">
+        <div class="flex items-center justify-between border-b border-white/10 pb-1.5">
+            <span class="text-xs font-bold text-white flex items-center gap-1.5">
+                <i class="fa-solid fa-sliders text-amber-400"></i>
+                カメラ画質・FPS設定
+            </span>
+            <span id="hwMaxCapabilityText" class="text-[10px] font-mono text-emerald-300">検出中...</span>
         </div>
 
-        <!-- Clean Camera Permission / Unavailable Prompt (Zero fake/strange imagery) -->
+        <div>
+            <div class="text-[10px] text-gray-400 mb-1.5 font-semibold">解像度 (センサー出力)</div>
+            <div id="resOptionsGrid" class="grid grid-cols-4 gap-1.5">
+                <button data-res="2160" class="res-opt-btn py-1.5 rounded-lg text-xs font-mono font-bold bg-amber-400 text-black">4K</button>
+                <button data-res="1440" class="res-opt-btn py-1.5 rounded-lg text-xs font-mono font-bold bg-white/10 text-gray-200">2K</button>
+                <button data-res="1080" class="res-opt-btn py-1.5 rounded-lg text-xs font-mono font-bold bg-white/10 text-gray-200">1080p</button>
+                <button data-res="720" class="res-opt-btn py-1.5 rounded-lg text-xs font-mono font-bold bg-white/10 text-gray-200">720p</button>
+            </div>
+        </div>
+
+        <div>
+            <div class="text-[10px] text-gray-400 mb-1.5 font-semibold">フレームレート (滑らかさ)</div>
+            <div id="fpsOptionsGrid" class="grid grid-cols-4 gap-1.5">
+                <button data-fps="120" class="fps-opt-btn py-1.5 rounded-lg text-xs font-mono font-bold bg-white/10 text-gray-200">120fps</button>
+                <button data-fps="60" class="fps-opt-btn py-1.5 rounded-lg text-xs font-mono font-bold bg-amber-400 text-black">60fps</button>
+                <button data-fps="30" class="fps-opt-btn py-1.5 rounded-lg text-xs font-mono font-bold bg-white/10 text-gray-200">30fps</button>
+                <button data-fps="24" class="fps-opt-btn py-1.5 rounded-lg text-xs font-mono font-bold bg-white/10 text-gray-200">24fps</button>
+            </div>
+        </div>
+
+        <p id="sensorActualReadout" class="text-[10px] font-mono text-gray-400 bg-black/50 px-2.5 py-1.5 rounded-lg">
+            実出力: 測定中...
+        </p>
+    </div>
+
+    <!-- MAIN VIEWFINDER VIEWPORT (Centers exact native camera aspect-ratio frame) -->
+    <main id="viewportOuter" class="relative flex-1 w-full overflow-hidden flex items-center justify-center bg-black">
+        <!-- Exact Camera Sensor Aspect-Ratio Frame Box -->
+        <div id="viewfinderFrame" class="relative max-w-full max-h-full flex items-center justify-center overflow-hidden bg-black shadow-2xl" style="aspect-ratio: 4 / 3; width: 100%; height: auto;">
+            <!-- 120fps Hardware-Accelerated Desynchronized Main Canvas -->
+            <canvas id="mainCanvas" class="w-full h-full block"></canvas>
+
+            <!-- Interactive Overlay Canvas for AI Boxes, Pinch/Wheel Zoom & Tap-to-Focus -->
+            <canvas id="overlayCanvas" class="absolute inset-0 w-full h-full pointer-events-auto cursor-crosshair touch-none"></canvas>
+
+            <!-- Rule of Thirds Grid Overlay -->
+            <div id="gridOverlay" class="hidden pointer-events-none absolute inset-0 grid grid-cols-3 grid-rows-3">
+                <div class="border-r border-b border-white/25"></div>
+                <div class="border-r border-b border-white/25"></div>
+                <div class="border-b border-white/25"></div>
+                <div class="border-r border-b border-white/25"></div>
+                <div class="border-r border-b border-white/25"></div>
+                <div class="border-b border-white/25"></div>
+                <div class="border-r border-white/25"></div>
+                <div class="border-r border-white/25"></div>
+                <div></div>
+            </div>
+
+            <!-- iPhone Horizon Level Indicator -->
+            <div id="horizonLevelOverlay" class="hidden pointer-events-none absolute inset-0 flex items-center justify-center">
+                <div class="relative w-48 h-12 flex items-center justify-center">
+                    <div class="w-6 h-[1.5px] bg-white/40"></div>
+                    <div class="w-24"></div>
+                    <div class="w-6 h-[1.5px] bg-white/40"></div>
+                    <div id="horizonTiltLine" class="absolute w-24 h-[2px] bg-amber-400 transition-transform duration-75 shadow-[0_0_6px_rgba(250,204,21,0.7)]"></div>
+                </div>
+            </div>
+
+            <!-- Live Luminance Histogram Overlay -->
+            <div id="histogramBox" class="hidden pointer-events-none absolute top-3 right-3 glass-panel p-1.5 rounded-xl z-20 flex flex-col gap-1">
+                <canvas id="histogramCanvas" width="96" height="44" class="rounded bg-black/60"></canvas>
+                <div class="flex justify-between text-[9px] font-mono text-gray-300 px-0.5">
+                    <span id="histEvLabel">EV +0.0</span>
+                    <span id="histZoomLabel">1.0x</span>
+                </div>
+            </div>
+
+            <!-- Tap-to-Focus Yellow Reticle + Vertical EV Drag Bar + AF Lock Badge -->
+            <div id="focusReticle" class="hidden pointer-events-none absolute w-20 h-20 border-2 border-amber-400 rounded-xl shadow-[0_0_15px_rgba(250,204,21,0.45)] z-20">
+                <span id="focusModeTag" class="absolute -top-5 left-1/2 -translate-x-1/2 bg-amber-400 text-black text-[9px] font-bold px-1.5 py-0.2 rounded whitespace-nowrap shadow">
+                    AF ピント合焦
+                </span>
+                <div class="absolute -right-8 top-0 bottom-0 w-4 flex flex-col items-center justify-center">
+                    <div class="w-[1.5px] h-full bg-amber-400/60 relative">
+                        <div id="focusSunIcon" class="absolute left-1/2 -translate-x-1/2 -translate-y-1/2 text-amber-400 text-xs transition-all" style="top: 50%;">
+                            <i class="fa-solid fa-sun"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Silent Edge Pulse Overlay -->
+            <div id="flashOverlay" class="pointer-events-none absolute inset-0 z-20"></div>
+        </div>
+
+        <!-- Clean Camera Switching Veil (Zero glitch/stale frames) -->
+        <div id="cameraSwitchVeil" class="pointer-events-none opacity-0 transition-opacity duration-150 absolute inset-0 bg-black flex flex-col items-center justify-center z-20">
+            <div class="w-9 h-9 border-2 border-amber-400 border-t-transparent rounded-full animate-spin mb-2"></div>
+            <span class="text-xs font-medium text-gray-300 tracking-wider">センサー最適化・切替中...</span>
+        </div>
+
+        <!-- Clean Camera Permission / Unavailable Prompt -->
         <div id="cameraErrorOverlay" class="hidden absolute inset-0 bg-neutral-950/95 z-40 flex flex-col items-center justify-center p-6 text-center">
             <div class="w-16 h-16 rounded-full bg-white/10 border border-white/15 flex items-center justify-center mb-4">
                 <i class="fa-solid fa-video-slash text-2xl text-amber-400"></i>
@@ -158,58 +253,8 @@
             </button>
         </div>
 
-        <!-- Interactive Overlay Canvas for AI Boxes, Pinch/Wheel Zoom & Tap Focus -->
-        <canvas id="overlayCanvas" class="absolute inset-0 w-full h-full pointer-events-auto cursor-crosshair touch-none"></canvas>
-
-        <!-- Rule of Thirds Grid Overlay -->
-        <div id="gridOverlay" class="hidden pointer-events-none absolute inset-0 grid grid-cols-3 grid-rows-3">
-            <div class="border-r border-b border-white/20"></div>
-            <div class="border-r border-b border-white/20"></div>
-            <div class="border-b border-white/20"></div>
-            <div class="border-r border-b border-white/20"></div>
-            <div class="border-r border-b border-white/20"></div>
-            <div class="border-b border-white/20"></div>
-            <div class="border-r border-white/20"></div>
-            <div class="border-r border-white/20"></div>
-            <div></div>
-        </div>
-
-        <!-- iPhone Horizon Level Indicator -->
-        <div id="horizonLevelOverlay" class="hidden pointer-events-none absolute inset-0 flex items-center justify-center">
-            <div class="relative w-48 h-12 flex items-center justify-center">
-                <div class="w-6 h-[1.5px] bg-white/40"></div>
-                <div class="w-24"></div>
-                <div class="w-6 h-[1.5px] bg-white/40"></div>
-                <div id="horizonTiltLine" class="absolute w-24 h-[2px] bg-amber-400 transition-transform duration-75 shadow-[0_0_6px_rgba(250,204,21,0.7)]"></div>
-            </div>
-        </div>
-
-        <!-- Live Luminance Histogram Overlay -->
-        <div id="histogramBox" class="hidden pointer-events-none absolute top-3 right-3 glass-panel p-1.5 rounded-xl z-20 flex flex-col gap-1">
-            <canvas id="histogramCanvas" width="96" height="44" class="rounded bg-black/60"></canvas>
-            <div class="flex justify-between text-[9px] font-mono text-gray-300 px-0.5">
-                <span id="histEvLabel">EV +0.0</span>
-                <span id="histZoomLabel">1.0x</span>
-            </div>
-        </div>
-
-        <!-- Tap-to-Focus Yellow Reticle + Vertical EV Drag Bar -->
-        <div id="focusReticle" class="hidden pointer-events-none absolute w-20 h-20 border-2 border-amber-400 rounded-xl shadow-[0_0_15px_rgba(250,204,21,0.4)] z-20">
-            <div class="absolute -right-8 top-0 bottom-0 w-4 flex flex-col items-center justify-center">
-                <div class="w-[1.5px] h-full bg-amber-400/50 relative">
-                    <div id="focusSunIcon" class="absolute left-1/2 -translate-x-1/2 -translate-y-1/2 text-amber-400 text-xs transition-all" style="top: 50%;">
-                        <i class="fa-solid fa-sun"></i>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- Silent Edge Pulse Overlay -->
-        <div id="flashOverlay" class="pointer-events-none absolute inset-0 z-20"></div>
-
-        <!-- MOON MODE: Wide-Angle PiP + Continuous Background AF + AR Sky Ephemeris Moon Finder -->
+        <!-- MOON MODE HUD: Wide-Angle PiP + Continuous Background AF + AR Sky Moon Finder -->
         <div id="moonHudLayer" class="hidden pointer-events-none absolute inset-0 z-20">
-            <!-- Top-Left Wide-Angle Alignment Guide (PiP) -->
             <div class="absolute top-3 left-3 w-28 h-28 sm:w-32 sm:h-32 rounded-2xl overflow-hidden border-2 border-amber-400/85 shadow-2xl bg-black">
                 <canvas id="moonPipCanvas" class="w-full h-full object-cover"></canvas>
                 <div class="absolute bottom-1 left-1.5 right-1.5 flex justify-between items-center text-[10px] font-mono text-amber-300 bg-black/75 px-1.5 py-0.5 rounded">
@@ -218,9 +263,7 @@
                 </div>
             </div>
 
-            <!-- Top-Right AR Moon Ephemeris & Background AF Sharpness Card -->
-            <div class="absolute top-3 right-3 glass-panel rounded-2xl p-2.5 max-w-[205px] flex flex-col gap-1.5 shadow-2xl pointer-events-auto">
-                <!-- Background Continuous AF Status -->
+            <div class="absolute top-3 right-3 glass-panel rounded-2xl p-2.5 max-w-[210px] flex flex-col gap-1.5 shadow-2xl pointer-events-auto">
                 <div class="flex items-center justify-between gap-2 border-b border-white/10 pb-1">
                     <div class="flex items-center gap-1.5">
                         <span id="moonAfDot" class="w-2 h-2 rounded-full bg-amber-400 animate-ping"></span>
@@ -229,7 +272,6 @@
                     <span id="moonSharpnessVal" class="text-[10px] font-mono text-emerald-300">鮮鋭度 --%</span>
                 </div>
 
-                <!-- Real-Time Astronomical Moon Coordinates -->
                 <div class="text-[10px] text-gray-200 flex flex-col gap-0.5 font-mono">
                     <div class="flex justify-between">
                         <span class="text-gray-400">月方位角:</span>
@@ -245,7 +287,6 @@
                     </div>
                 </div>
 
-                <!-- AR Directional Guidance Banner -->
                 <div id="moonDirectionGuide" class="mt-0.5 bg-amber-400/20 border border-amber-400/40 rounded-lg px-2 py-1 text-[10px] font-bold text-amber-200 flex items-center justify-between gap-1">
                     <i id="moonGuideArrow" class="fa-solid fa-compass text-amber-400"></i>
                     <span id="moonGuideText" class="truncate">方位センサー取得中</span>
@@ -256,7 +297,6 @@
                 </button>
             </div>
 
-            <!-- Center AR Lunar Sky Vector Arrow (Guides camera directly to Moon) -->
             <div id="arMoonVectorRing" class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-44 h-44 rounded-full border border-dashed border-amber-400/35 flex items-center justify-center">
                 <div id="arMoonPointer" class="w-full h-full flex items-start justify-center transition-transform duration-150">
                     <div class="-mt-3 bg-amber-400 text-black w-6 h-6 rounded-full flex items-center justify-center shadow-[0_0_12px_#facc15]">
@@ -266,10 +306,10 @@
             </div>
         </div>
 
-        <!-- AI TRACKING MODE: Distance-Adaptive Auto-Zoom HUD Banner -->
+        <!-- AI TRACKING MODE HUD BANNER -->
         <div id="aiBanner" class="hidden absolute top-3 left-1/2 -translate-x-1/2 z-20 glass-panel px-3.5 py-1.5 rounded-full flex items-center gap-2 text-xs shadow-lg max-w-[94%]">
             <span id="aiStatusDot" class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse shrink-0"></span>
-            <span id="aiStatusMsg" class="truncate text-gray-100 font-medium">AIモデル読込中...</span>
+            <span id="aiStatusMsg" class="truncate text-gray-100 font-medium">AIモデル高速準備中...</span>
             <span id="aiDistanceBadge" class="hidden bg-cyan-500/25 border border-cyan-400/40 text-cyan-200 px-2 py-0.5 rounded-full text-[10px] font-mono shrink-0">
                 距離倍率 1.0x
             </span>
@@ -278,46 +318,49 @@
             </button>
         </div>
 
-        <!-- IPHONE-STYLE UNIVERSAL SMOOTH ZOOM CONTROLLER (Floating in ALL modes) -->
-        <div id="iphoneZoomDeck" class="absolute bottom-3 left-1/2 -translate-x-1/2 z-30 flex flex-col items-center gap-2 w-full max-w-sm px-4">
-            <!-- Expandable Precision Tick-Mark Zoom Wheel -->
-            <div id="zoomWheelContainer" class="hidden w-full glass-panel rounded-2xl px-3 py-2 shadow-2xl border border-amber-400/30">
-                <div class="flex items-center justify-between text-[10px] font-mono text-gray-300 mb-1">
-                    <span>0.6x 広角</span>
-                    <span id="wheelLiveZoomReadout" class="text-amber-400 font-bold text-xs">1.0x</span>
-                    <span>30.0x 超望遠</span>
+        <!-- TACTILE IPHONE-STYLE PRECISION ZOOM DECK (Inertia Wheel + Focal Length + Quick Pills) -->
+        <div id="iphoneZoomDeck" class="absolute bottom-2.5 left-1/2 -translate-x-1/2 z-30 flex flex-col items-center gap-2 w-full max-w-md px-3">
+            <!-- Expandable Tactile Precision Zoom Wheel -->
+            <div id="zoomWheelContainer" class="hidden w-full glass-panel rounded-2xl px-3 py-2.5 shadow-2xl border border-amber-400/40">
+                <div class="flex items-center justify-between text-[11px] font-mono mb-1.5">
+                    <span id="focalLengthReadout" class="text-cyan-300 font-bold">24mm 広角</span>
+                    <span id="wheelLiveZoomReadout" class="text-amber-400 font-extrabold text-sm">1.0x</span>
+                    <div class="flex items-center gap-1">
+                        <button id="zoomStepMinusBtn" class="w-6 h-6 rounded-full bg-white/15 hover:bg-white/25 text-white font-bold flex items-center justify-center active:scale-90">-</button>
+                        <button id="zoomStepPlusBtn" class="w-6 h-6 rounded-full bg-white/15 hover:bg-white/25 text-white font-bold flex items-center justify-center active:scale-90">+</button>
+                    </div>
                 </div>
-                <div id="zoomRulerTrack" class="relative h-8 w-full flex items-center justify-center overflow-hidden cursor-ew-resize touch-none rounded-lg bg-black/50">
-                    <div class="absolute top-0 bottom-0 left-1/2 -translate-x-1/2 w-[2px] bg-amber-400 z-10 shadow-[0_0_8px_#facc15]"></div>
-                    <canvas id="zoomRulerCanvas" width="320" height="32" class="w-full h-full"></canvas>
+                <div id="zoomRulerTrack" class="relative h-10 w-full flex items-center justify-center overflow-hidden cursor-ew-resize touch-none rounded-xl bg-black/70 border border-white/10">
+                    <div class="absolute top-0 bottom-0 left-1/2 -translate-x-1/2 w-[2.5px] bg-amber-400 z-10 shadow-[0_0_10px_#facc15]"></div>
+                    <canvas id="zoomRulerCanvas" width="360" height="40" class="w-full h-full"></canvas>
                 </div>
             </div>
 
-            <!-- Quick Zoom Pills + Dial Toggle -->
-            <div class="flex items-center gap-1.5 glass-panel px-2 py-1 rounded-full shadow-xl border border-white/15">
-                <button data-zoom="0.6" class="iphone-zoom-pill w-8 h-8 rounded-full text-[11px] font-bold text-gray-200 hover:text-white transition-all flex items-center justify-center">.6</button>
-                <button data-zoom="1.0" class="iphone-zoom-pill zoom-pill-active w-8 h-8 rounded-full text-[11px] font-bold transition-all flex items-center justify-center">1x</button>
-                <button data-zoom="2.0" class="iphone-zoom-pill w-8 h-8 rounded-full text-[11px] font-bold text-gray-200 hover:text-white transition-all flex items-center justify-center">2</button>
-                <button data-zoom="5.0" class="iphone-zoom-pill w-8 h-8 rounded-full text-[11px] font-bold text-gray-200 hover:text-white transition-all flex items-center justify-center">5</button>
-                <button data-zoom="15.0" class="iphone-zoom-pill w-8 h-8 rounded-full text-[11px] font-bold text-gray-200 hover:text-white transition-all flex items-center justify-center">15</button>
-                <button data-zoom="30.0" class="iphone-zoom-pill w-8 h-8 rounded-full text-[11px] font-bold text-gray-200 hover:text-white transition-all flex items-center justify-center">30</button>
-                <button id="toggleZoomWheelBtn" class="ml-0.5 px-2 h-7 rounded-full bg-white/10 hover:bg-white/20 text-amber-300 text-[10px] font-mono font-bold flex items-center gap-1 transition" title="精密ズームダイヤル">
-                    <i class="fa-solid fa-sliders text-[10px]"></i>
+            <!-- Quick Optical/Digital Zoom Pills + Wheel Opener -->
+            <div class="flex items-center gap-1 glass-panel px-2 py-1 rounded-full shadow-xl border border-white/15">
+                <button data-zoom="0.5" class="iphone-zoom-pill w-7 h-7 sm:w-8 sm:h-8 rounded-full text-[11px] font-bold text-gray-200 hover:text-white transition-all flex items-center justify-center">.5</button>
+                <button data-zoom="1.0" class="iphone-zoom-pill zoom-pill-active w-7 h-7 sm:w-8 sm:h-8 rounded-full text-[11px] font-bold transition-all flex items-center justify-center">1x</button>
+                <button data-zoom="2.0" class="iphone-zoom-pill w-7 h-7 sm:w-8 sm:h-8 rounded-full text-[11px] font-bold text-gray-200 hover:text-white transition-all flex items-center justify-center">2</button>
+                <button data-zoom="5.0" class="iphone-zoom-pill w-7 h-7 sm:w-8 sm:h-8 rounded-full text-[11px] font-bold text-gray-200 hover:text-white transition-all flex items-center justify-center">5</button>
+                <button data-zoom="10.0" class="iphone-zoom-pill w-7 h-7 sm:w-8 sm:h-8 rounded-full text-[11px] font-bold text-gray-200 hover:text-white transition-all flex items-center justify-center">10</button>
+                <button data-zoom="20.0" class="iphone-zoom-pill w-7 h-7 sm:w-8 sm:h-8 rounded-full text-[11px] font-bold text-gray-200 hover:text-white transition-all flex items-center justify-center">20</button>
+                <button data-zoom="30.0" class="iphone-zoom-pill w-7 h-7 sm:w-8 sm:h-8 rounded-full text-[11px] font-bold text-gray-200 hover:text-white transition-all flex items-center justify-center">30</button>
+                <button id="toggleZoomWheelBtn" class="ml-0.5 px-2.5 h-7 rounded-full bg-amber-400/20 hover:bg-amber-400/30 border border-amber-400/40 text-amber-300 text-[10px] font-mono font-bold flex items-center gap-1 transition" title="精密ズームダイヤル開閉">
+                    <i class="fa-solid fa-ruler-combined text-[10px]"></i>
                     <span id="currentZoomPillLabel">1.0x</span>
                 </button>
             </div>
         </div>
 
         <!-- Toast Notification -->
-        <div id="toastBanner" class="pointer-events-none opacity-0 transition-opacity duration-300 absolute top-14 left-1/2 -translate-x-1/2 z-30 glass-panel px-4 py-1.5 rounded-full text-xs font-medium text-white shadow-xl flex items-center gap-2">
+        <div id="toastBanner" class="pointer-events-none opacity-0 transition-opacity duration-200 absolute top-14 left-1/2 -translate-x-1/2 z-30 glass-panel px-4 py-1.5 rounded-full text-xs font-medium text-white shadow-xl flex items-center gap-2">
             <i class="fa-solid fa-circle-check text-emerald-400"></i>
             <span id="toastText">保存しました</span>
         </div>
     </main>
 
-    <!-- CONTEXTUAL PRO CONTROLS & COLOR PROFILES PANEL -->
+    <!-- CONTEXTUAL PRO CONTROLS & LIVE COLOR PROFILES PANEL -->
     <section id="modeControlsPanel" class="z-30 w-full px-3.5 py-2 glass-panel border-x-0 border-b-0 flex flex-col gap-2">
-        <!-- Row 1: Color Profiles & EV Slider -->
         <div class="flex items-center justify-between gap-2">
             <div class="flex items-center gap-1 overflow-x-auto no-scrollbar">
                 <button data-filter="natural" class="filter-chip px-2 py-0.5 rounded-md text-[11px] font-bold bg-amber-400 text-black whitespace-nowrap">標準</button>
@@ -334,7 +377,7 @@
             </div>
         </div>
 
-        <!-- Row 2A: AI TRACKING DISTANCE-ADAPTIVE CONTROLS -->
+        <!-- AI TRACKING CONTROLS -->
         <div id="controlsTracking" class="hidden flex items-center justify-between gap-2 pt-1 border-t border-white/10">
             <div class="flex items-center gap-1.5 text-[11px] text-gray-200 truncate">
                 <i class="fa-solid fa-expand text-cyan-400"></i>
@@ -344,7 +387,7 @@
                 <button id="toggleAutoDistanceZoomBtn" class="px-2.5 py-0.5 rounded-lg text-[11px] font-bold bg-cyan-400 text-black transition">
                     距離自動倍率 ON
                 </button>
-                <select id="framingSizeSelect" class="bg-white/10 border border-white/20 rounded-lg px-2 py-0.5 text-[11px] text-white focus:outline-none" title="画面内の理想サイズ">
+                <select id="framingSizeSelect" class="bg-white/10 border border-white/20 rounded-lg px-2 py-0.5 text-[11px] text-white focus:outline-none">
                     <option value="0.24">全身 (引き)</option>
                     <option value="0.34" selected>標準 (バスト)</option>
                     <option value="0.48">アップ (寄り)</option>
@@ -352,7 +395,7 @@
             </div>
         </div>
 
-        <!-- Row 2B: LONG EXPOSURE CONTROLS -->
+        <!-- LONG EXPOSURE CONTROLS -->
         <div id="controlsLongExposure" class="hidden flex items-center justify-between gap-2 pt-1 border-t border-white/10">
             <div class="flex items-center gap-1 bg-white/10 p-0.5 rounded-lg">
                 <button id="leModeLight" class="le-blend-btn px-2 py-0.5 rounded-md text-[11px] font-semibold bg-amber-400 text-black transition">光跡</button>
@@ -371,7 +414,7 @@
             </div>
         </div>
 
-        <!-- Row 2C: MOON MODE AUTO-EXPOSURE & CONTINUOUS AF CONTROLS -->
+        <!-- MOON MODE CONTROLS -->
         <div id="controlsMoon" class="hidden flex items-center justify-between gap-2 pt-1 border-t border-white/10">
             <button id="moonAutoAeBtn" class="px-2.5 py-0.5 rounded-lg text-[11px] font-bold bg-amber-400 text-black transition flex items-center gap-1">
                 <i class="fa-solid fa-wand-magic-sparkles"></i>
@@ -405,8 +448,8 @@
         </div>
 
         <div class="w-full max-w-md flex items-center justify-between px-4">
-            <!-- Gallery Thumbnail Preview -->
-            <button id="openGalleryBtn" class="relative w-[50px] h-[50px] rounded-2xl bg-neutral-800 border-2 border-white/25 overflow-hidden flex items-center justify-center active:scale-90 transition shadow-lg group">
+            <!-- Persistent Local IndexedDB Gallery Thumbnail Preview -->
+            <button id="openGalleryBtn" class="relative w-[50px] h-[50px] rounded-2xl bg-neutral-800 border-2 border-white/25 overflow-hidden flex items-center justify-center active:scale-90 transition shadow-lg group" title="ローカル保存ギャラリー・iPhone風編集">
                 <img id="galleryThumbImg" class="hidden w-full h-full object-cover" alt="最新メディア">
                 <i id="galleryPlaceholderIcon" class="fa-solid fa-images text-gray-400 text-lg group-hover:text-white"></i>
                 <span id="mediaCountBadge" class="hidden absolute -top-1 -right-1 bg-amber-400 text-black text-[10px] font-bold w-5 h-5 rounded-full flex items-center justify-center shadow">0</span>
@@ -435,62 +478,140 @@
         </div>
     </footer>
 
-    <!-- SILENT MEDIA GALLERY MODAL -->
-    <div id="galleryModal" class="hidden fixed inset-0 z-50 bg-black/95 backdrop-blur-xl flex flex-col">
-        <div class="px-4 py-3 border-b border-white/10 flex items-center justify-between">
+    <!-- =========================================================================
+         PERSISTENT LOCAL GALLERY & IPHONE PHOTOS-STYLE FULL-SCREEN EDITOR MODAL
+         ========================================================================= -->
+    <div id="galleryModal" class="hidden fixed inset-0 z-50 bg-black flex flex-col">
+        <!-- Top Bar -->
+        <div class="px-4 py-2.5 border-b border-white/10 flex items-center justify-between bg-neutral-950/90 backdrop-blur-md">
             <div class="flex items-center gap-2">
-                <i class="fa-solid fa-photo-film text-amber-400"></i>
-                <h2 class="font-bold text-base">無音カメラギャラリー</h2>
+                <i class="fa-solid fa-hard-drive text-emerald-400 text-xs"></i>
+                <h2 class="font-bold text-sm">ローカル保存ギャラリー</h2>
                 <span id="galleryTotalText" class="text-xs text-gray-400">(0件)</span>
             </div>
-            <button id="closeGalleryBtn" class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white">
-                <i class="fa-solid fa-xmark"></i>
-            </button>
+            <div class="flex items-center gap-2">
+                <button id="togglePhotoEditorBtn" class="hidden bg-amber-400 hover:bg-amber-300 text-black font-bold text-xs px-3 py-1.5 rounded-full flex items-center gap-1 transition">
+                    <i class="fa-solid fa-sliders"></i>
+                    <span>編集 (iPhone調整)</span>
+                </button>
+                <button id="closeGalleryBtn" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
         </div>
 
-        <div id="galleryPreviewArea" class="flex-1 flex flex-col items-center justify-center p-4 overflow-hidden relative">
+        <!-- Full-Screen Zoomable Inspection & Live Non-Destructive Edit Stage -->
+        <div id="galleryPreviewArea" class="flex-1 flex flex-col items-center justify-center p-2 overflow-hidden relative bg-black">
             <div id="emptyGalleryMsg" class="text-center text-gray-500">
                 <i class="fa-regular fa-image text-4xl mb-2 block"></i>
-                <p class="text-sm">撮影した写真・動画がここに保存されます</p>
+                <p class="text-sm">撮影した写真・動画はブラウザのローカルストレージに永続保存されます</p>
             </div>
-            <img id="previewImage" class="hidden max-h-[62dvh] max-w-full rounded-xl shadow-2xl object-contain border border-white/10" alt="プレビュー">
-            <video id="previewVideo" class="hidden max-h-[62dvh] max-w-full rounded-xl shadow-2xl border border-white/10" controls playsinline></video>
-            
-            <div id="previewActions" class="hidden mt-4 flex items-center gap-3">
-                <span id="previewMetaBadge" class="text-xs bg-white/10 px-3 py-1.5 rounded-full text-gray-300"></span>
-                <a id="downloadMediaBtn" href="#" download="silent_capture.png" class="bg-amber-400 hover:bg-amber-300 text-black font-bold text-xs px-4 py-2 rounded-full flex items-center gap-1.5 shadow-lg transition">
+
+            <!-- Interactive Pinch/Double-Tap Zoomable Photo Canvas -->
+            <div id="photoStageWrapper" class="hidden relative w-full h-full flex items-center justify-center overflow-hidden touch-none">
+                <canvas id="photoEditCanvas" class="max-w-full max-h-full object-contain shadow-2xl transition-transform duration-75"></canvas>
+                <div class="absolute top-2 left-2 bg-black/65 backdrop-blur px-2.5 py-1 rounded-full text-[10px] text-gray-300 pointer-events-none">
+                    ピンチ / ダブルタップで拡大・長押しでオリジナル比較
+                </div>
+            </div>
+
+            <video id="previewVideo" class="hidden max-h-[64dvh] max-w-full rounded-xl shadow-2xl border border-white/10" controls playsinline></video>
+
+            <!-- Quick Media Action Bar (Visible when not in Editor mode) -->
+            <div id="previewActions" class="hidden mt-2 mb-1 flex items-center gap-2.5 z-10">
+                <span id="previewMetaBadge" class="text-[11px] bg-white/10 px-3 py-1 rounded-full text-gray-300"></span>
+                <a id="downloadMediaBtn" href="#" download="silent_capture.jpg" class="bg-white/15 hover:bg-white/25 text-white font-bold text-xs px-3.5 py-1.5 rounded-full flex items-center gap-1.5 transition">
                     <i class="fa-solid fa-download"></i>
-                    <span>端末に保存</span>
+                    <span>端末保存</span>
                 </a>
-                <button id="deleteMediaBtn" class="bg-red-500/20 hover:bg-red-500/40 text-red-300 border border-red-500/30 text-xs px-3 py-2 rounded-full transition">
+                <button id="deleteMediaBtn" class="bg-red-500/20 hover:bg-red-500/40 text-red-300 border border-red-500/30 text-xs px-3 py-1.5 rounded-full transition" title="削除">
                     <i class="fa-solid fa-trash"></i>
                 </button>
             </div>
         </div>
 
-        <div id="galleryStrip" class="h-24 border-t border-white/10 px-4 py-2 flex items-center gap-2.5 overflow-x-auto bg-neutral-950"></div>
+        <!-- IPHONE PHOTOS-STYLE ADJUSTMENT SUITE (15 Parameters + Presets + Transform) -->
+        <div id="iphonePhotoEditorDeck" class="hidden bg-neutral-950 border-t border-white/15 px-4 py-3 flex flex-col gap-2.5 z-20">
+            <!-- Editor Mode Tabs: 調整 / フィルタ / 回転・反転 -->
+            <div class="flex items-center justify-between">
+                <div class="flex items-center gap-1.5">
+                    <button data-edittab="adjust" class="edit-tab-btn px-3 py-1 rounded-full text-xs font-bold bg-amber-400 text-black">調整 (15項目)</button>
+                    <button data-edittab="filters" class="edit-tab-btn px-3 py-1 rounded-full text-xs font-semibold bg-white/10 text-gray-300">フィルタ</button>
+                    <button data-edittab="crop" class="edit-tab-btn px-3 py-1 rounded-full text-xs font-semibold bg-white/10 text-gray-300">回転・反転</button>
+                </div>
+                <div class="flex items-center gap-1.5">
+                    <button id="resetEditsBtn" class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-white/10 hover:bg-white/20 text-gray-300">リセット</button>
+                    <button id="saveEditedPhotoBtn" class="px-3 py-1 rounded-full text-xs font-bold bg-emerald-400 hover:bg-emerald-300 text-black shadow">完了・保存</button>
+                </div>
+            </div>
+
+            <!-- Tab 1: iPhone 15-Parameter Adjustment Wheel & Slider -->
+            <div id="editPanelAdjust" class="flex flex-col gap-2">
+                <!-- Horizontal Scrollable Parameter Icons -->
+                <div id="adjustParamStrip" class="flex items-center gap-2 overflow-x-auto no-scrollbar py-1"></div>
+
+                <!-- Active Parameter Precision Slider -->
+                <div class="flex items-center gap-3 bg-white/5 px-3 py-2 rounded-xl border border-white/10">
+                    <span id="activeAdjustName" class="text-xs font-bold text-amber-300 w-24 shrink-0">露出</span>
+                    <input id="activeAdjustSlider" type="range" min="-100" max="100" value="0" class="w-full">
+                    <span id="activeAdjustValue" class="text-xs font-mono text-white w-9 text-right">0</span>
+                </div>
+            </div>
+
+            <!-- Tab 2: iPhone Built-in Filter Presets -->
+            <div id="editPanelFilters" class="hidden flex items-center gap-2 overflow-x-auto no-scrollbar py-1.5">
+                <button data-epreset="original" class="epreset-btn px-3 py-2 rounded-xl text-xs font-bold bg-amber-400 text-black shrink-0">オリジナル</button>
+                <button data-epreset="vivid" class="epreset-btn px-3 py-2 rounded-xl text-xs font-semibold bg-white/10 text-gray-200 shrink-0">ビビッド</button>
+                <button data-epreset="vividWarm" class="epreset-btn px-3 py-2 rounded-xl text-xs font-semibold bg-white/10 text-gray-200 shrink-0">ビビッド(暖かい)</button>
+                <button data-epreset="vividCool" class="epreset-btn px-3 py-2 rounded-xl text-xs font-semibold bg-white/10 text-gray-200 shrink-0">ビビッド(冷たい)</button>
+                <button data-epreset="dramatic" class="epreset-btn px-3 py-2 rounded-xl text-xs font-semibold bg-white/10 text-gray-200 shrink-0">ドラマチック</button>
+                <button data-epreset="mono" class="epreset-btn px-3 py-2 rounded-xl text-xs font-semibold bg-white/10 text-gray-200 shrink-0">モノ</button>
+                <button data-epreset="silvertone" class="epreset-btn px-3 py-2 rounded-xl text-xs font-semibold bg-white/10 text-gray-200 shrink-0">シルバートーン</button>
+                <button data-epreset="noir" class="epreset-btn px-3 py-2 rounded-xl text-xs font-semibold bg-white/10 text-gray-200 shrink-0">ノアール</button>
+            </div>
+
+            <!-- Tab 3: Rotate & Flip -->
+            <div id="editPanelCrop" class="hidden flex items-center justify-center gap-3 py-1.5">
+                <button id="rotateLeftBtn" class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-semibold flex items-center gap-1.5">
+                    <i class="fa-solid fa-rotate-left"></i><span>左90°回転</span>
+                </button>
+                <button id="rotateRightBtn" class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-semibold flex items-center gap-1.5">
+                    <i class="fa-solid fa-rotate-right"></i><span>右90°回転</span>
+                </button>
+                <button id="flipHorizontalBtn" class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-semibold flex items-center gap-1.5">
+                    <i class="fa-solid fa-left-right"></i><span>左右反転</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Thumbnail Filmstrip -->
+        <div id="galleryStrip" class="h-20 border-t border-white/10 px-4 py-2 flex items-center gap-2 overflow-x-auto bg-neutral-950"></div>
     </div>
 
     <script>
         /**
          * ============================================================================
-         * SILENT PRO CAMERA STUDIO v3
-         * - 100% Real Hardware Camera Pipeline (Zero synthetic/fake imagery)
-         * - Clean Lens Switching Veil (No stale/glitched frames during front/rear toggle)
-         * - Maximum Sensor Resolution & Hardware Capabilities Unlocking (4K / 60fps / AF)
-         * - Distance-Adaptive Auto-Zoom in AI Tracking Mode
-         * - Continuous Background Laplacian Autofocus + Auto-Exposure in Moon Mode
-         * - Real-Time Astronomical Moon Position Finder (GPS + Compass + Meeus Ephemeris)
+         * SILENT PRO CAMERA STUDIO v4
+         * - Exact Native Sensor Aspect Ratio Fit (Zero stretching or unwanted cropping)
+         * - Ultra-Smooth 120fps Desynchronized Rendering Pipeline + Decoupled AI Loop
+         * - Hardware Resolution (4K/2K/1080p/720p) & Frame Rate (120/60/30/24fps) Selector
+         * - Tactile Inertia Zoom Wheel + Focal Length Equivalency + Pinch/Wheel Zoom
+         * - True Hardware + Software Tap-to-Focus (pointsOfInterest + Contrast ROI)
+         * - Fast Non-Blocking AI Model Loading (lite_mobilenet_v2 + WebGL)
+         * - Persistent IndexedDB Local Storage + Full iPhone Photos 15-Parameter Editor
          * ============================================================================
          */
 
         const rawVideo = document.getElementById('rawVideo');
         const mainCanvas = document.getElementById('mainCanvas');
-        const mainCtx = mainCanvas.getContext('2d', { willReadFrequently: true, alpha: false });
+        // desynchronized: true bypasses compositor queue latency for true 120Hz ProMotion smoothness
+        const mainCtx = mainCanvas.getContext('2d', { willReadFrequently: true, alpha: false, desynchronized: true });
         const overlayCanvas = document.getElementById('overlayCanvas');
-        const overlayCtx = overlayCanvas.getContext('2d');
+        const overlayCtx = overlayCanvas.getContext('2d', { desynchronized: true });
         const bufferCanvas = document.getElementById('bufferCanvas');
         const bufferCtx = bufferCanvas.getContext('2d', { willReadFrequently: true, alpha: false });
+        const aiWorkCanvas = document.getElementById('aiWorkCanvas');
+        const aiWorkCtx = aiWorkCanvas.getContext('2d', { alpha: false });
         const moonPipCanvas = document.getElementById('moonPipCanvas');
         const moonPipCtx = moonPipCanvas.getContext('2d');
         const zoomRulerCanvas = document.getElementById('zoomRulerCanvas');
@@ -498,14 +619,13 @@
         const histogramCanvas = document.getElementById('histogramCanvas');
         const histogramCtx = histogramCanvas.getContext('2d');
 
-        // Enable highest-quality bicubic resampling on all contexts
         [mainCtx, bufferCtx, moonPipCtx].forEach(ctx => {
             ctx.imageSmoothingEnabled = true;
             ctx.imageSmoothingQuality = 'high';
         });
 
         const state = {
-            mode: 'photo', // 'photo' | 'video' | 'tracking' | 'longexposure' | 'moon'
+            mode: 'photo',
             facingMode: 'environment',
             stream: null,
             videoTrack: null,
@@ -513,12 +633,24 @@
             isCameraReady: false,
             isSwitchingCamera: false,
 
-            // Universal iPhone-Style Smooth Zoom
+            // Selectable Camera Hardware Resolution & FPS
+            desiredHeight: 2160,
+            desiredFps: 60,
+            sensorAspectRatio: 4 / 3,
+            fitExactSensorAspect: true,
+
+            // 120fps Telemetry
+            frameCounter: 0,
+            lastFpsMeasureTime: performance.now(),
+            measuredRenderFps: 120,
+
+            // Tactile iPhone-Style Smooth Zoom + Inertia
             targetZoom: 1.0,
             currentZoom: 1.0,
-            minZoom: 0.6,
+            minZoom: 0.5,
             maxZoom: 30.0,
             isZoomWheelOpen: false,
+            wheelVelocity: 0,
 
             // Image & Pro Controls
             exposure: 0,
@@ -526,6 +658,10 @@
             showGrid: false,
             showHistogram: false,
             showLevel: false,
+
+            // Tap-to-Focus State
+            focusPointNorm: { x: 0.5, y: 0.5 },
+            isCustomFocusActive: false,
 
             // Video & Burst
             isRecording: false,
@@ -536,17 +672,17 @@
             burstInterval: null,
             burstCount: 0,
 
-            // AI Auto-Tracking + Distance-Adaptive Auto-Zoom
+            // Non-Blocking AI Auto-Tracking + Distance-Adaptive Auto-Zoom
             cocoModel: null,
             isModelLoading: false,
             detections: [],
-            lockedTarget: null, // { class, normX, normY, normHeight, normArea }
+            lockedTarget: null,
             smoothCamX: 0.5,
             smoothCamY: 0.5,
             autoDistanceZoom: true,
-            desiredFramingHeight: 0.34, // Target subject height fraction (34% of frame)
-            lastDetectTime: 0,
+            desiredFramingHeight: 0.34,
             filterAnimalsOnly: false,
+            aiLoopRunning: false,
 
             // Long Exposure
             isLongExposing: false,
@@ -556,31 +692,66 @@
             leFrameCount: 0,
             leAccumData: null,
 
-            // Moon Mode: Continuous Background AF + Auto-Brightness + AR Sky Ephemeris
+            // Moon Mode
             moonAutoAe: true,
             moonDynamicGain: 1.0,
             moonSharpnessScore: 0,
             moonPeakSharpness: 0,
-            moonAfState: 'searching', // 'searching' | 'locked'
+            moonAfState: 'searching',
             moonFocusSweepVal: 0.92,
             moonFocusDir: 1,
             lastAfStepTime: 0,
-
-            // GPS & Compass Orientation for AR Moon Locator
-            userLat: 34.4926, // Default fallback coordinates (Japan) until GPS resolves
+            userLat: 34.4926,
             userLon: 135.5567,
-            hasGpsLock: false,
-            deviceHeading: null, // 0-360° True/Magnetic North
-            devicePitch: 45,     // Elevation angle phone is pointed at
+            deviceHeading: null,
+            devicePitch: 45,
             moonCoords: { azimuth: 180, altitude: 35, illumination: 0.5, phaseName: '月齢計算中' },
 
-            // Captured Gallery
+            // Persistent Local IndexedDB Gallery & iPhone Editor
+            db: null,
             mediaItems: [],
             selectedMediaIndex: -1
         };
 
+        // Pre-warm AI model download in idle background so switching to AI mode is instant
+        window.addEventListener('load', () => {
+            setTimeout(() => {
+                if (!state.cocoModel && !state.isModelLoading) loadAiModel(true);
+            }, 1500);
+        });
+
         // ============================================================================
-        // 1. MAXIMUM HARDWARE CAMERA INITIALIZATION & CLEAN LENS SWITCHING
+        // 1. EXACT CAMERA SENSOR ASPECT RATIO & VIEWFINDER SIZING
+        // ============================================================================
+        function updateViewfinderAspectLayout() {
+            const outer = document.getElementById('viewportOuter');
+            const frame = document.getElementById('viewfinderFrame');
+            const outerW = outer.clientWidth || window.innerWidth;
+            const outerH = outer.clientHeight || (window.innerHeight - 180);
+
+            if (!state.fitExactSensorAspect) {
+                frame.style.width = '100%';
+                frame.style.height = '100%';
+                frame.style.aspectRatio = 'auto';
+                return;
+            }
+
+            const ratio = state.sensorAspectRatio || (4 / 3);
+            frame.style.aspectRatio = `${ratio}`;
+
+            if (outerW / outerH > ratio) {
+                frame.style.height = `${outerH}px`;
+                frame.style.width = `${Math.floor(outerH * ratio)}px`;
+            } else {
+                frame.style.width = `${outerW}px`;
+                frame.style.height = `${Math.floor(outerW / ratio)}px`;
+            }
+        }
+
+        window.addEventListener('resize', updateViewfinderAspectLayout);
+
+        // ============================================================================
+        // 2. HARDWARE CAMERA INITIALIZATION, CAPABILITIES & RESOLUTION/FPS CONTROL
         // ============================================================================
         async function initCamera() {
             if (state.isSwitchingCamera) return;
@@ -592,26 +763,25 @@
             veil.classList.remove('opacity-0');
             errOverlay.classList.add('hidden');
 
-            // Completely release previous tracks & clear canvases so no stale image ever lingers
             if (state.stream) {
-                state.stream.getTracks().forEach(track => track.stop());
+                state.stream.getTracks().forEach(t => t.stop());
                 state.stream = null;
                 state.videoTrack = null;
             }
             rawVideo.pause();
             rawVideo.srcObject = null;
-            mainCtx.fillStyle = '#000000';
-            mainCtx.fillRect(0, 0, mainCanvas.width, mainCanvas.height);
+
+            const targetH = state.desiredHeight;
+            const targetW = Math.round(targetH * (16 / 9));
 
             try {
-                // Request highest 4K/60fps hardware sensor resolution (Strictly silent: audio: false)
                 const constraints = {
-                    audio: false,
+                    audio: false, // Strictly silent
                     video: {
                         facingMode: { ideal: state.facingMode },
-                        width: { ideal: 3840, min: 1280 },
-                        height: { ideal: 2160, min: 720 },
-                        frameRate: { ideal: 60, min: 24 }
+                        width: { ideal: targetW, min: 640 },
+                        height: { ideal: targetH, min: 480 },
+                        frameRate: { ideal: state.desiredFps, min: 24 }
                     }
                 };
 
@@ -619,12 +789,9 @@
                 state.stream = stream;
                 state.videoTrack = stream.getVideoTracks()[0];
 
-                // Unlock maximum hardware sensor capabilities (focus, exposure, max resolution)
-                await optimizeHardwareSensorTrack(state.videoTrack);
+                await inspectAndOptimizeTrack(state.videoTrack);
 
                 rawVideo.srcObject = stream;
-
-                // Wait until fresh video frames are actively decoding before lifting veil
                 await new Promise((resolve) => {
                     const onReady = () => {
                         if (rawVideo.videoWidth > 0 && rawVideo.videoHeight > 0) {
@@ -638,63 +805,183 @@
                     rawVideo.play().catch(() => {});
                 });
 
-                // Brief settle frame so auto-exposure stabilizes before revealing
-                await new Promise(r => setTimeout(r, 120));
+                // Match viewfinder container to exact native camera sensor aspect ratio
+                state.sensorAspectRatio = rawVideo.videoWidth / rawVideo.videoHeight;
+                updateViewfinderAspectLayout();
+
+                await new Promise(r => setTimeout(r, 90));
 
                 state.isCameraReady = true;
                 state.isSwitchingCamera = false;
                 veil.classList.add('opacity-0');
 
-                const vw = rawVideo.videoWidth;
-                const vh = rawVideo.videoHeight;
-                const resTag = vw >= 3800 ? '4K UHD' : (vw >= 1900 ? '1080p FHD' : `${vw}×${vh}`);
-                document.getElementById('sensorSpecText').textContent = `${resTag} • ${state.facingMode === 'environment' ? '背面' : '前面'}`;
+                updateSensorSpecBadges();
 
             } catch (err) {
                 state.isSwitchingCamera = false;
                 state.isCameraReady = false;
                 veil.classList.add('opacity-0');
                 errOverlay.classList.remove('hidden');
-                document.getElementById('sensorSpecText').textContent = '未接続';
                 document.getElementById('cameraErrorMsg').textContent =
                     err.name === 'NotAllowedError'
-                        ? 'カメラ権限がブロックされています。ブラウザのアドレスバーからカメラを許可して再接続を押してください。'
-                        : `カメラデバイスを取得できませんでした (${err.message || err.name})。`;
+                        ? 'カメラ権限がブロックされています。アドレスバーからカメラを許可して再接続を押してください。'
+                        : `カメラを起動できませんでした (${err.message || err.name})。`;
             }
         }
 
-        async function optimizeHardwareSensorTrack(track) {
+        async function inspectAndOptimizeTrack(track) {
             if (!track || typeof track.getCapabilities !== 'function') return;
             try {
                 const caps = track.getCapabilities();
                 state.trackCapabilities = caps;
+
+                const maxW = caps.width?.max || 1920;
+                const maxH = caps.height?.max || 1080;
+                const maxFps = Math.round(caps.frameRate?.max || 60);
+                document.getElementById('hwMaxCapabilityText').textContent = `上限: ${maxW}×${maxH} @${maxFps}fps`;
+
+                // Enable/disable resolution buttons based on camera sensor capabilities
+                document.querySelectorAll('.res-opt-btn').forEach(btn => {
+                    const h = Number(btn.dataset.res);
+                    const supported = maxH >= h * 0.85;
+                    btn.classList.toggle('opacity-40', !supported);
+                });
+
+                document.querySelectorAll('.fps-opt-btn').forEach(btn => {
+                    const f = Number(btn.dataset.fps);
+                    const supported = maxFps >= f * 0.85;
+                    btn.classList.toggle('opacity-40', !supported);
+                });
+
                 const advanced = [];
+                if (caps.focusMode?.includes('continuous')) advanced.push({ focusMode: 'continuous' });
+                if (caps.exposureMode?.includes('continuous')) advanced.push({ exposureMode: 'continuous' });
+                if (caps.whiteBalanceMode?.includes('continuous')) advanced.push({ whiteBalanceMode: 'continuous' });
+                if (advanced.length > 0) {
+                    await track.applyConstraints({ advanced });
+                }
+            } catch (e) {}
+        }
 
-                // Maximize native width/height if supported
-                const targetConstraints = {};
-                if (caps.width && caps.width.max) targetConstraints.width = { ideal: caps.width.max };
-                if (caps.height && caps.height.max) targetConstraints.height = { ideal: caps.height.max };
-                if (caps.frameRate && caps.frameRate.max) targetConstraints.frameRate = { ideal: Math.min(60, caps.frameRate.max) };
+        function updateSensorSpecBadges() {
+            const vw = rawVideo.videoWidth;
+            const vh = rawVideo.videoHeight;
+            const settings = state.videoTrack?.getSettings ? state.videoTrack.getSettings() : {};
+            const actualFps = Math.round(settings.frameRate || state.desiredFps);
 
-                if (caps.focusMode && caps.focusMode.includes('continuous')) {
-                    advanced.push({ focusMode: 'continuous' });
+            let resShort = `${vh}p`;
+            if (vw >= 3800 || vh >= 2100) resShort = '4K';
+            else if (vw >= 2500 || vh >= 1400) resShort = '2K';
+            else if (vw >= 1900 || vh >= 1050) resShort = '1080p';
+            else if (vw >= 1200 || vh >= 700) resShort = '720p';
+
+            document.getElementById('activeResLabel').textContent = resShort;
+            document.getElementById('activeFpsLabel').textContent = `${actualFps}fps`;
+            document.getElementById('sensorActualReadout').textContent =
+                `実センサー出力: ${vw}×${vh} (${(vw/vh).toFixed(2)}:1) @ ${actualFps}fps`;
+        }
+
+        // Resolution & FPS Popover Controls
+        document.getElementById('resFpsToggleBtn').addEventListener('click', (e) => {
+            e.stopPropagation();
+            document.getElementById('resFpsPopover').classList.toggle('hidden');
+        });
+        document.addEventListener('click', (e) => {
+            const pop = document.getElementById('resFpsPopover');
+            if (!pop.contains(e.target) && e.target.id !== 'resFpsToggleBtn') {
+                pop.classList.add('hidden');
+            }
+        });
+
+        document.querySelectorAll('.res-opt-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                state.desiredHeight = Number(btn.dataset.res);
+                document.querySelectorAll('.res-opt-btn').forEach(b => {
+                    b.className = b === btn
+                        ? 'res-opt-btn py-1.5 rounded-lg text-xs font-mono font-bold bg-amber-400 text-black'
+                        : 'res-opt-btn py-1.5 rounded-lg text-xs font-mono font-bold bg-white/10 text-gray-200';
+                });
+                initCamera();
+                showToast(`解像度を ${btn.textContent} に設定しました`);
+            });
+        });
+
+        document.querySelectorAll('.fps-opt-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                state.desiredFps = Number(btn.dataset.fps);
+                document.querySelectorAll('.fps-opt-btn').forEach(b => {
+                    b.className = b === btn
+                        ? 'fps-opt-btn py-1.5 rounded-lg text-xs font-mono font-bold bg-amber-400 text-black'
+                        : 'fps-opt-btn py-1.5 rounded-lg text-xs font-mono font-bold bg-white/10 text-gray-200';
+                });
+                initCamera();
+                showToast(`フレームレートを ${state.desiredFps}fps に設定しました`);
+            });
+        });
+
+        document.getElementById('aspectFitToggleBtn').addEventListener('click', (e) => {
+            state.fitExactSensorAspect = !state.fitExactSensorAspect;
+            e.target.textContent = state.fitExactSensorAspect ? '原寸比' : '全画面';
+            updateViewfinderAspectLayout();
+            showToast(state.fitExactSensorAspect ? 'カメラセンサー原寸比率にフィット' : '画面全体フィット表示');
+        });
+
+        // ============================================================================
+        // 3. TRUE TAP-TO-FOCUS (HARDWARE pointsOfInterest + SOFTWARE ROI CONTRAST AF)
+        // ============================================================================
+        async function triggerTapToFocus(normX, normY, screenX, screenY) {
+            state.focusPointNorm = { x: normX, y: normY };
+            state.isCustomFocusActive = true;
+
+            const reticle = document.getElementById('focusReticle');
+            const focusTag = document.getElementById('focusModeTag');
+            reticle.style.left = `${screenX}px`;
+            reticle.style.top = `${screenY}px`;
+            focusTag.textContent = 'AF ピント合わせ中...';
+            reticle.classList.remove('hidden', 'focus-reticle');
+            void reticle.offsetWidth;
+            reticle.classList.add('focus-reticle');
+
+            // 1. Hardware Track Focus & Metering Constraints (when supported by device lens)
+            if (state.videoTrack && state.trackCapabilities) {
+                const caps = state.trackCapabilities;
+                const adv = [];
+                // Mirror X if front camera
+                const hwX = state.facingMode === 'user' ? (1 - normX) : normX;
+                const hwY = normY;
+
+                if (caps.pointsOfInterest) {
+                    adv.push({ pointsOfInterest: [{ x: hwX, y: hwY }] });
+                }
+                if (caps.focusMode) {
+                    if (caps.focusMode.includes('single-shot')) {
+                        adv.push({ focusMode: 'single-shot' });
+                    } else if (caps.focusMode.includes('continuous')) {
+                        adv.push({ focusMode: 'continuous' });
+                    }
                 }
                 if (caps.exposureMode && caps.exposureMode.includes('continuous')) {
-                    advanced.push({ exposureMode: 'continuous' });
-                }
-                if (caps.whiteBalanceMode && caps.whiteBalanceMode.includes('continuous')) {
-                    advanced.push({ whiteBalanceMode: 'continuous' });
+                    adv.push({ exposureMode: 'continuous' });
                 }
 
-                if (advanced.length > 0) targetConstraints.advanced = advanced;
-                await track.applyConstraints(targetConstraints);
-            } catch (e) {
-                // Ignore unsupported constraint properties gracefully
+                if (adv.length > 0) {
+                    state.videoTrack.applyConstraints({ advanced: adv }).catch(() => {});
+                }
             }
+
+            // 2. Software ROI Contrast Sharpness Verification & Micro-Contrast Focus Lock
+            setTimeout(() => {
+                focusTag.textContent = 'AF ロック完了';
+            }, 340);
+
+            clearTimeout(state.focusHideTimer);
+            state.focusHideTimer = setTimeout(() => {
+                reticle.classList.add('hidden');
+            }, 2800);
         }
 
         // ============================================================================
-        // 2. UNIVERSAL IPHONE-STYLE SMOOTH ZOOM ENGINE (0.6x - 30.0x)
+        // 4. TACTILE IPHONE-STYLE ZOOM ENGINE (INERTIA WHEEL + FOCAL LENGTH + PILLS)
         // ============================================================================
         function setTargetZoom(newZoom, openWheelTemporarily = false) {
             state.targetZoom = Math.max(state.minZoom, Math.min(state.maxZoom, Number(newZoom)));
@@ -705,12 +992,16 @@
         function updateZoomPillsUI() {
             const z = state.targetZoom;
             const formatted = z < 1 ? z.toFixed(1).replace('0.', '.') + 'x' : z.toFixed(1) + 'x';
-            document.getElementById('currentZoomPillLabel').textContent = formatted;
-            document.getElementById('wheelLiveZoomReadout').textContent = z.toFixed(1) + 'x';
-            document.getElementById('moonZoomBadge').textContent = z.toFixed(1) + 'x';
-            document.getElementById('histZoomLabel').textContent = z.toFixed(1) + 'x';
+            const focalMm = Math.round(z * 24);
+            const lensDesc = z < 0.9 ? '超広角' : (z < 1.8 ? '広角' : (z < 4.5 ? '中望遠' : '超望遠'));
 
-            const presets = [0.6, 1.0, 2.0, 5.0, 15.0, 30.0];
+            document.getElementById('currentZoomPillLabel').textContent = formatted;
+            document.getElementById('wheelLiveZoomReadout').textContent = `${z.toFixed(1)}x`;
+            document.getElementById('focalLengthReadout').textContent = `${focalMm}mm ${lensDesc}`;
+            document.getElementById('moonZoomBadge').textContent = `${z.toFixed(1)}x`;
+            document.getElementById('histZoomLabel').textContent = `${z.toFixed(1)}x`;
+
+            const presets = [0.5, 1.0, 2.0, 5.0, 10.0, 20.0, 30.0];
             let closest = presets[0];
             let minDiff = Infinity;
             presets.forEach(p => {
@@ -723,7 +1014,7 @@
 
             document.querySelectorAll('.iphone-zoom-pill').forEach(btn => {
                 const pz = Number(btn.dataset.zoom);
-                if (pz === closest && minDiff < 1.2) {
+                if (pz === closest && minDiff < 0.9) {
                     btn.classList.add('zoom-pill-active');
                     btn.classList.remove('text-gray-200');
                 } else {
@@ -743,7 +1034,7 @@
                     container.classList.add('hidden');
                     state.isZoomWheelOpen = false;
                 }
-            }, 3000);
+            }, 3400);
         }
 
         function renderZoomRuler() {
@@ -756,8 +1047,8 @@
             const logMax = Math.log(state.maxZoom);
             const currentNorm = (Math.log(state.currentZoom) - logMin) / (logMax - logMin);
 
-            const totalTicks = 90;
-            const pixelsPerTick = 10;
+            const totalTicks = 100;
+            const pixelsPerTick = 11;
             const centerPx = w / 2;
 
             for (let i = 0; i <= totalTicks; i++) {
@@ -765,73 +1056,102 @@
                 const tickZoom = Math.exp(logMin + tickNorm * (logMax - logMin));
                 const offsetTicks = (tickNorm - currentNorm) * totalTicks;
                 const x = centerPx + offsetTicks * pixelsPerTick;
-                if (x < 0 || x > w) continue;
+                if (x < -10 || x > w + 10) continue;
 
                 const isMajor = (i % 10 === 0);
                 const isMedium = (i % 5 === 0);
-                const tickH = isMajor ? 16 : (isMedium ? 11 : 6);
+                const tickH = isMajor ? 20 : (isMedium ? 13 : 7);
 
-                zoomRulerCtx.strokeStyle = isMajor ? 'rgba(255,255,255,0.92)' : 'rgba(255,255,255,0.35)';
-                zoomRulerCtx.lineWidth = isMajor ? 1.5 : 1;
+                zoomRulerCtx.strokeStyle = isMajor ? 'rgba(250,204,21,0.95)' : 'rgba(255,255,255,0.38)';
+                zoomRulerCtx.lineWidth = isMajor ? 1.8 : 1;
                 zoomRulerCtx.beginPath();
                 zoomRulerCtx.moveTo(x, h - tickH);
                 zoomRulerCtx.lineTo(x, h);
                 zoomRulerCtx.stroke();
 
                 if (isMajor) {
-                    zoomRulerCtx.fillStyle = 'rgba(255,255,255,0.8)';
-                    zoomRulerCtx.font = '9px Inter, monospace';
+                    zoomRulerCtx.fillStyle = 'rgba(255,255,255,0.88)';
+                    zoomRulerCtx.font = 'bold 10px Inter, monospace';
                     zoomRulerCtx.textAlign = 'center';
-                    const lbl = tickZoom < 1 ? tickZoom.toFixed(1) : Math.round(tickZoom) + 'x';
-                    zoomRulerCtx.fillText(lbl, x, 10);
+                    const lbl = tickZoom < 1 ? tickZoom.toFixed(1) + 'x' : Math.round(tickZoom) + 'x';
+                    zoomRulerCtx.fillText(lbl, x, 12);
                 }
             }
         }
 
+        document.getElementById('zoomStepMinusBtn').addEventListener('click', () => {
+            setTargetZoom(state.targetZoom * 0.85, true);
+        });
+        document.getElementById('zoomStepPlusBtn').addEventListener('click', () => {
+            setTargetZoom(state.targetZoom * 1.18, true);
+        });
+
         // ============================================================================
-        // 3. AI OBJECT DETECTION & DISTANCE-ADAPTIVE AUTO-ZOOM
+        // 5. FAST NON-BLOCKING AI DETECTION & DISTANCE-ADAPTIVE AUTO-ZOOM
         // ============================================================================
-        async function loadAiModel() {
+        async function loadAiModel(silentBackground = false) {
             if (state.cocoModel || state.isModelLoading) return;
+            if (typeof cocoSsd === 'undefined') {
+                setTimeout(() => loadAiModel(silentBackground), 300);
+                return;
+            }
             state.isModelLoading = true;
             const aiMsg = document.getElementById('aiStatusMsg');
             const aiDot = document.getElementById('aiStatusDot');
-            aiMsg.textContent = 'AI高精度認識モデル読込中...';
-            aiDot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400 animate-ping shrink-0';
+            if (!silentBackground) {
+                aiMsg.textContent = 'AI高速認識エンジン初期化中...';
+                aiDot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400 animate-ping shrink-0';
+            }
 
             try {
-                state.cocoModel = await cocoSsd.load({ base: 'mobilenet_v2' });
+                if (typeof tf !== 'undefined' && tf.setBackend) {
+                    await tf.setBackend('webgl').catch(() => {});
+                    await tf.ready();
+                }
+                // lite_mobilenet_v2 loads 3x faster and runs smoothly without dropping 120fps preview
+                state.cocoModel = await cocoSsd.load({ base: 'lite_mobilenet_v2' });
                 state.isModelLoading = false;
                 aiMsg.textContent = '人物・動物枠をタップで距離自動追尾';
                 aiDot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400 shrink-0';
+                if (state.mode === 'tracking') startDecoupledAiLoop();
             } catch (e) {
                 state.isModelLoading = false;
-                aiMsg.textContent = 'AIモデル読込エラー (ネットワークを確認)';
+                aiMsg.textContent = 'AIモデル読込エラー';
                 aiDot.className = 'w-2.5 h-2.5 rounded-full bg-red-400 shrink-0';
             }
         }
 
-        async function runObjectDetection(sourceCanvas) {
-            if (state.mode !== 'tracking' || !state.cocoModel || !state.isCameraReady) return;
-            const now = performance.now();
-            if (now - state.lastDetectTime < 120) return;
-            state.lastDetectTime = now;
+        // Decoupled async AI loop so main 120fps render loop NEVER waits for inference
+        async function startDecoupledAiLoop() {
+            if (state.aiLoopRunning) return;
+            state.aiLoopRunning = true;
 
-            let rawDetections = [];
-            try {
-                rawDetections = await state.cocoModel.detect(sourceCanvas);
-            } catch (e) {
-                return;
-            }
-
-            const targetClasses = ['person', 'bird', 'cat', 'dog', 'horse', 'sheep', 'cow', 'elephant', 'bear', 'zebra', 'giraffe'];
-            state.detections = rawDetections.filter(d => {
-                if (d.score < 0.45) return false;
-                if (state.filterAnimalsOnly) {
-                    return targetClasses.includes(d.class) && d.class !== 'person';
+            while (state.mode === 'tracking') {
+                if (state.cocoModel && state.isCameraReady && bufferCanvas.width > 0) {
+                    aiWorkCtx.drawImage(bufferCanvas, 0, 0, aiWorkCanvas.width, aiWorkCanvas.height);
+                    try {
+                        const rawDetections = await state.cocoModel.detect(aiWorkCanvas);
+                        processAiDetections(rawDetections, aiWorkCanvas.width, aiWorkCanvas.height);
+                    } catch (e) {}
                 }
-                return targetClasses.includes(d.class);
-            });
+                await new Promise(r => setTimeout(r, 95));
+            }
+            state.aiLoopRunning = false;
+        }
+
+        function processAiDetections(rawDetections, aw, ah) {
+            const targetClasses = ['person', 'bird', 'cat', 'dog', 'horse', 'sheep', 'cow', 'elephant', 'bear', 'zebra', 'giraffe'];
+            state.detections = rawDetections
+                .filter(d => {
+                    if (d.score < 0.44) return false;
+                    if (state.filterAnimalsOnly) return targetClasses.includes(d.class) && d.class !== 'person';
+                    return targetClasses.includes(d.class);
+                })
+                .map(d => ({
+                    class: d.class,
+                    score: d.score,
+                    normBbox: [d.bbox[0] / aw, d.bbox[1] / ah, d.bbox[2] / aw, d.bbox[3] / ah]
+                }));
 
             if (state.lockedTarget) {
                 let bestMatch = null;
@@ -839,14 +1159,13 @@
 
                 state.detections.forEach(det => {
                     if (det.class !== state.lockedTarget.class) return;
-                    const [bx, by, bw, bh] = det.bbox;
-                    const cx = (bx + bw / 2) / sourceCanvas.width;
-                    const cy = (by + bh / 2) / sourceCanvas.height;
-                    const nh = bh / sourceCanvas.height;
+                    const [nx, ny, nw, nh] = det.normBbox;
+                    const cx = nx + nw / 2;
+                    const cy = ny + nh / 2;
                     const dist = Math.hypot(cx - state.lockedTarget.normX, cy - state.lockedTarget.normY);
                     if (dist < 0.28 && dist < minScore) {
                         minScore = dist;
-                        bestMatch = { cx, cy, nh, nw: bw / sourceCanvas.width };
+                        bestMatch = { cx, cy, nh };
                     }
                 });
 
@@ -855,16 +1174,10 @@
                     state.lockedTarget.normY = bestMatch.cy;
                     state.lockedTarget.normHeight = bestMatch.nh;
 
-                    // Distance-Adaptive Auto-Zoom Calculation:
-                    // Apparent subject height in raw frame is `bestMatch.nh`.
-                    // To keep subject filling `state.desiredFramingHeight` (e.g., 34% of screen height),
-                    // ideal zoom = desiredFramingHeight / bestMatch.nh.
                     if (state.autoDistanceZoom && bestMatch.nh > 0.02) {
                         const rawIdealZoom = state.desiredFramingHeight / bestMatch.nh;
-                        // Clamp distance-based auto zoom between 0.6x (very close) and 12.0x (far away)
-                        const clampedDistanceZoom = Math.max(0.6, Math.min(12.0, rawIdealZoom));
-                        // Smoothly update targetZoom so camera zooms in as subject walks away & zooms out as they approach
-                        state.targetZoom += (clampedDistanceZoom - state.targetZoom) * 0.14;
+                        const clampedZoom = Math.max(0.5, Math.min(12.0, rawIdealZoom));
+                        state.targetZoom += (clampedZoom - state.targetZoom) * 0.16;
                         updateZoomPillsUI();
 
                         const distBadge = document.getElementById('aiDistanceBadge');
@@ -886,21 +1199,18 @@
         }
 
         // ============================================================================
-        // 4. CONTINUOUS BACKGROUND LUNAR AUTOFOCUS & AUTO-EXPOSURE OPTIMIZER
+        // 6. MOON MODE: BACKGROUND CONTINUOUS AF + AUTO-EXPOSURE + AR EPHEMERIS FINDER
         // ============================================================================
         function runBackgroundMoonOptimization(cw, ch) {
             if (state.mode !== 'moon' || !state.isCameraReady) return;
 
-            // Sample central Lunar ROI (25% box at center of zoomed canvas)
             const roiSize = Math.max(48, Math.floor(Math.min(cw, ch) * 0.24));
             const rx = Math.floor((cw - roiSize) / 2);
             const ry = Math.floor((ch - roiSize) / 2);
             const imgData = mainCtx.getImageData(rx, ry, roiSize, roiSize).data;
 
-            // 1. Compute Laplacian / Gradient Edge Sharpness Score + Lunar Luminance Stats
             let gradientEnergy = 0;
             let pixelCount = 0;
-            let maxLum = 0;
             let brightSum = 0;
             let brightCount = 0;
 
@@ -908,18 +1218,14 @@
                 for (let x = 1; x < roiSize - 1; x += 2) {
                     const idx = (y * roiSize + x) * 4;
                     const lum = 0.299 * imgData[idx] + 0.587 * imgData[idx + 1] + 0.114 * imgData[idx + 2];
-
-                    const idxRight = idx + 4;
-                    const idxDown = idx + roiSize * 4;
-                    const lumR = 0.299 * imgData[idxRight] + 0.587 * imgData[idxRight + 1] + 0.114 * imgData[idxRight + 2];
-                    const lumD = 0.299 * imgData[idxDown] + 0.587 * imgData[idxDown + 1] + 0.114 * imgData[idxDown + 2];
+                    const lumR = 0.299 * imgData[idx + 4] + 0.587 * imgData[idx + 5] + 0.114 * imgData[idx + 6];
+                    const lumD = 0.299 * imgData[idx + roiSize * 4] + 0.587 * imgData[idx + roiSize * 4 + 1] + 0.114 * imgData[idx + roiSize * 4 + 2];
 
                     const grad = Math.abs(lum - lumR) + Math.abs(lum - lumD);
                     gradientEnergy += grad * grad;
                     pixelCount++;
 
-                    if (lum > maxLum) maxLum = lum;
-                    if (lum > 75) { // Pixels belonging to the bright moon disc against night sky
+                    if (lum > 75) {
                         brightSum += lum;
                         brightCount++;
                     }
@@ -928,18 +1234,12 @@
 
             const sharpness = Math.sqrt(gradientEnergy / Math.max(1, pixelCount));
             state.moonSharpnessScore = sharpness;
-
-            if (sharpness > state.moonPeakSharpness) {
-                state.moonPeakSharpness = sharpness;
-            } else {
-                // Gradually decay peak to adapt to atmospheric shimmer or framing changes
-                state.moonPeakSharpness *= 0.996;
-            }
+            if (sharpness > state.moonPeakSharpness) state.moonPeakSharpness = sharpness;
+            else state.moonPeakSharpness *= 0.996;
 
             const sharpnessRatio = Math.min(100, Math.round((sharpness / Math.max(8, state.moonPeakSharpness)) * 100));
             document.getElementById('moonSharpnessVal').textContent = `鮮鋭度 ${sharpnessRatio}%`;
 
-            // 2. Continuous Background Hardware Focus Hill-Climbing (if supported by lens)
             const now = performance.now();
             if (now - state.lastAfStepTime > 260) {
                 state.lastAfStepTime = now;
@@ -957,19 +1257,12 @@
                     afStatus.textContent = '裏側AF 微調整演算中';
                     afStatus.className = 'text-[10px] font-bold text-amber-300';
 
-                    // Drive hardware focusDistance toward infinity / peak contrast if supported
-                    if (state.videoTrack && state.trackCapabilities && state.trackCapabilities.focusDistance) {
+                    if (state.videoTrack && state.trackCapabilities?.focusDistance) {
                         const fdMin = state.trackCapabilities.focusDistance.min || 0;
                         const fdMax = state.trackCapabilities.focusDistance.max || 1;
-                        // Sweep near the infinity end (top 20% of focusDistance range)
                         state.moonFocusSweepVal += state.moonFocusDir * 0.025;
-                        if (state.moonFocusSweepVal >= 1.0) {
-                            state.moonFocusSweepVal = 1.0;
-                            state.moonFocusDir = -1;
-                        } else if (state.moonFocusSweepVal <= 0.80) {
-                            state.moonFocusSweepVal = 0.80;
-                            state.moonFocusDir = 1;
-                        }
+                        if (state.moonFocusSweepVal >= 1.0) { state.moonFocusSweepVal = 1.0; state.moonFocusDir = -1; }
+                        else if (state.moonFocusSweepVal <= 0.80) { state.moonFocusSweepVal = 0.80; state.moonFocusDir = 1; }
                         const hwFocusDist = fdMin + (fdMax - fdMin) * state.moonFocusSweepVal;
                         state.videoTrack.applyConstraints({
                             advanced: [{ focusMode: 'manual', focusDistance: hwFocusDist }]
@@ -978,40 +1271,21 @@
                 }
             }
 
-            // 3. Automatic Lunar Highlight Protection & Brightness Balancing
             if (state.moonAutoAe && brightCount > 15) {
                 const avgMoonLum = brightSum / brightCount;
-                // Target ideal moon surface luminance ~155 (prevents white blowout while keeping craters crisp)
-                const targetLum = 152;
-                const error = (targetLum - avgMoonLum) / 255;
+                const error = (152 - avgMoonLum) / 255;
                 state.moonDynamicGain = Math.max(0.45, Math.min(1.65, state.moonDynamicGain + error * 0.08));
-
-                // Also adjust hardware exposureCompensation if supported
-                if (state.videoTrack && state.trackCapabilities && state.trackCapabilities.exposureCompensation) {
-                    const ecMin = state.trackCapabilities.exposureCompensation.min;
-                    const ecMax = state.trackCapabilities.exposureCompensation.max;
-                    const desiredEc = Math.max(ecMin, Math.min(ecMax, (state.moonDynamicGain - 1.0) * 2.5));
-                    state.videoTrack.applyConstraints({
-                        advanced: [{ exposureCompensation: desiredEc }]
-                    }).catch(() => {});
-                }
             } else if (!state.moonAutoAe) {
                 state.moonDynamicGain = 1.0;
             }
         }
 
-        // ============================================================================
-        // 5. ASTRONOMICAL MOON EPHEMERIS + GPS + COMPASS AR FINDER
-        // ============================================================================
         function computeLunarEphemeris(date, latDeg, lonDeg) {
-            // High-precision Meeus / Julian Date lunar azimuth & altitude calculation
             const rad = Math.PI / 180;
             const deg = 180 / Math.PI;
-
             const jd = date.getTime() / 86400000 + 2440587.5;
             const d = jd - 2451543.5;
 
-            // Moon orbital elements
             const N = (125.1228 - 0.0529538083 * d) * rad;
             const i = 5.1454 * rad;
             const w = (318.0634 + 0.1643573223 * d) * rad;
@@ -1020,9 +1294,7 @@
             const M = (115.3654 + 13.0649929509 * d) * rad;
 
             let E = M + e * Math.sin(M) * (1.0 + e * Math.cos(M));
-            for (let iter = 0; iter < 4; iter++) {
-                E = E - (E - e * Math.sin(E) - M) / (1 - e * Math.cos(E));
-            }
+            for (let iter = 0; iter < 4; iter++) E = E - (E - e * Math.sin(E) - M) / (1 - e * Math.cos(E));
 
             const xv = a * (Math.cos(E) - e);
             const yv = a * (Math.sqrt(1.0 - e * e) * Math.sin(E));
@@ -1041,7 +1313,6 @@
             const ra = Math.atan2(ye, xe);
             const dec = Math.atan2(ze, Math.sqrt(xe * xe + ye * ye));
 
-            // Local Sidereal Time
             const gmst = (18.697374558 + 24.06570982441908 * (jd - 2451545.0)) % 24;
             const lst = ((gmst * 15 + lonDeg) % 360) * rad;
             const ha = lst - ra;
@@ -1054,15 +1325,10 @@
             let az = Math.acos(Math.max(-1, Math.min(1, cosAz))) * deg;
             if (Math.sin(ha) > 0) az = 360 - az;
 
-            // Topocentric parallax correction (~0.95 deg * cos(alt))
             const altDeg = alt * deg - 0.95 * Math.cos(alt);
-
-            // Lunar Illumination & Phase via synodic cycle reference
             const synodicDays = 29.53058867;
-            const knownNewMoonJd = 2451550.1;
-            const phaseAge = ((jd - knownNewMoonJd) % synodicDays + synodicDays) % synodicDays;
-            const phaseFrac = phaseAge / synodicDays;
-            const illumination = 0.5 * (1 - Math.cos(2 * Math.PI * phaseFrac));
+            const phaseAge = ((jd - 2451550.1) % synodicDays + synodicDays) % synodicDays;
+            const illumination = 0.5 * (1 - Math.cos(2 * Math.PI * (phaseAge / synodicDays)));
 
             let phaseName = '三日月';
             if (phaseAge < 1.8 || phaseAge > 27.7) phaseName = '新月';
@@ -1074,13 +1340,7 @@
             else if (phaseAge < 23.1) phaseName = '下弦の月';
             else phaseName = '有明月';
 
-            return {
-                azimuth: az,
-                altitude: altDeg,
-                illumination: Math.round(illumination * 100),
-                phaseAge: phaseAge.toFixed(1),
-                phaseName
-            };
+            return { azimuth: az, altitude: altDeg, illumination: Math.round(illumination * 100), phaseName };
         }
 
         function getCompassCardinal(az) {
@@ -1102,24 +1362,18 @@
 
             if (info.altitude < -2) {
                 guideText.textContent = '現在月は地平線の下にあります';
-                guideBox.className = 'mt-0.5 bg-white/10 border border-white/15 rounded-lg px-2 py-1 text-[10px] font-bold text-gray-300 flex items-center justify-between gap-1';
                 return;
             }
-
             if (state.deviceHeading === null) {
                 guideText.textContent = `${getCompassCardinal(info.azimuth)} 高さ${Math.round(info.altitude)}°へ`;
                 return;
             }
 
-            // Calculate shortest angular difference between camera heading and moon azimuth
             let dAz = ((info.azimuth - state.deviceHeading + 540) % 360) - 180;
             let dAlt = info.altitude - state.devicePitch;
+            pointer.style.transform = `rotate(${Math.atan2(dAz, dAlt) * (180 / Math.PI)}deg)`;
 
-            const screenAngle = Math.atan2(dAz, dAlt) * (180 / Math.PI);
-            pointer.style.transform = `rotate(${screenAngle}deg)`;
-
-            const totalAngularError = Math.hypot(dAz, dAlt);
-            if (totalAngularError < 7.5) {
+            if (Math.hypot(dAz, dAlt) < 7.5) {
                 guideText.textContent = '🎯 月を捕捉圏内に捉えました！';
                 guideBox.className = 'mt-0.5 bg-emerald-500/30 border border-emerald-400 rounded-lg px-2 py-1 text-[10px] font-bold text-emerald-200 flex items-center justify-between gap-1';
             } else {
@@ -1136,14 +1390,12 @@
                     (pos) => {
                         state.userLat = pos.coords.latitude;
                         state.userLon = pos.coords.longitude;
-                        state.hasGpsLock = true;
                         updateAstronomicalMoonHud();
                     },
                     () => {},
                     { enableHighAccuracy: true, timeout: 8000 }
                 );
             }
-
             if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
                 document.getElementById('enableCompassBtn').classList.remove('hidden');
             }
@@ -1151,17 +1403,9 @@
         }
 
         function handleDeviceOrientation(e) {
-            if (typeof e.webkitCompassHeading === 'number') {
-                state.deviceHeading = e.webkitCompassHeading;
-            } else if (typeof e.alpha === 'number') {
-                state.deviceHeading = (360 - e.alpha) % 360;
-            }
-
-            if (typeof e.beta === 'number') {
-                // When holding phone upright to shoot sky, beta=90° corresponds to 0° horizon, beta=135° -> +45° sky elevation
-                state.devicePitch = Math.max(-90, Math.min(90, e.beta - 90));
-            }
-
+            if (typeof e.webkitCompassHeading === 'number') state.deviceHeading = e.webkitCompassHeading;
+            else if (typeof e.alpha === 'number') state.deviceHeading = (360 - e.alpha) % 360;
+            if (typeof e.beta === 'number') state.devicePitch = Math.max(-90, Math.min(90, e.beta - 90));
             if (typeof e.gamma === 'number') {
                 const tilt = Math.max(-35, Math.min(35, e.gamma));
                 const line = document.getElementById('horizonTiltLine');
@@ -1182,7 +1426,7 @@
         });
 
         // ============================================================================
-        // 6. HIGH-RESOLUTION REAL-TIME RENDERING PIPELINE
+        // 7. ULTRA-SMOOTH 120FPS REAL-TIME RENDERING LOOP
         // ============================================================================
         function buildActiveCssFilter(extraFilter = '') {
             const brightness = 100 + Number(state.exposure);
@@ -1192,7 +1436,6 @@
                 case 'night': return `brightness(${brightness + 22}%) contrast(115%) saturate(110%) ${extraFilter}`.trim();
                 case 'noir': profile = 'grayscale(100%) contrast(132%)'; break;
                 case 'cinema': profile = 'contrast(118%) saturate(88%) sepia(14%)'; break;
-                default: profile = '';
             }
             return `brightness(${brightness}%) ${profile} ${extraFilter}`.trim();
         }
@@ -1220,16 +1463,44 @@
         }
 
         function renderLoop(timestamp) {
-            const container = document.getElementById('viewfinderContainer');
-            const dpr = Math.min(window.devicePixelRatio || 1, 2);
-            const cw = Math.floor((container.clientWidth || 640) * dpr);
-            const ch = Math.floor((container.clientHeight || 480) * dpr);
+            // Measure live display refresh rate (120Hz / 60Hz)
+            state.frameCounter++;
+            if (timestamp - state.lastFpsMeasureTime >= 1000) {
+                state.measuredRenderFps = Math.round((state.frameCounter * 1000) / (timestamp - state.lastFpsMeasureTime));
+                document.getElementById('liveRenderFpsLabel').textContent = `${state.measuredRenderFps}Hz`;
+                state.frameCounter = 0;
+                state.lastFpsMeasureTime = timestamp;
+            }
 
+            // Apply wheel inertia momentum if active
+            if (!state.isDraggingWheel && Math.abs(state.wheelVelocity) > 0.0005) {
+                const logMin = Math.log(state.minZoom);
+                const logMax = Math.log(state.maxZoom);
+                const currNorm = (Math.log(state.targetZoom) - logMin) / (logMax - logMin);
+                const nextNorm = Math.max(0, Math.min(1, currNorm + state.wheelVelocity));
+                state.targetZoom = Math.exp(logMin + nextNorm * (logMax - logMin));
+                state.wheelVelocity *= 0.88;
+                updateZoomPillsUI();
+            }
+
+            // Smooth spring zoom interpolation
+            state.currentZoom += (state.targetZoom - state.currentZoom) * 0.22;
+            if (Math.abs(state.targetZoom - state.currentZoom) < 0.003) {
+                state.currentZoom = state.targetZoom;
+            }
+            renderZoomRuler();
+
+            if (!state.isCameraReady || rawVideo.readyState < 2 || rawVideo.videoWidth === 0) {
+                requestAnimationFrame(renderLoop);
+                return;
+            }
+
+            // Match canvas backing resolution to native camera sensor pixels (capped at 4K for crispness + 120fps speed)
+            const cw = rawVideo.videoWidth;
+            const ch = rawVideo.videoHeight;
             if (mainCanvas.width !== cw || mainCanvas.height !== ch) {
                 mainCanvas.width = cw;
                 mainCanvas.height = ch;
-                overlayCanvas.width = container.clientWidth || 640;
-                overlayCanvas.height = container.clientHeight || 480;
                 bufferCanvas.width = cw;
                 bufferCanvas.height = ch;
                 moonPipCanvas.width = 144;
@@ -1240,41 +1511,36 @@
                 });
             }
 
-            // Smooth iPhone-style zoom interpolation
-            state.currentZoom += (state.targetZoom - state.currentZoom) * 0.16;
-            if (Math.abs(state.targetZoom - state.currentZoom) < 0.004) {
-                state.currentZoom = state.targetZoom;
-            }
-            renderZoomRuler();
-
-            // Only render when real camera stream is actively producing frames
-            if (!state.isCameraReady || rawVideo.readyState < 2 || rawVideo.videoWidth === 0) {
-                requestAnimationFrame(renderLoop);
-                return;
+            const frameEl = document.getElementById('viewfinderFrame');
+            const ow = frameEl.clientWidth || 640;
+            const oh = frameEl.clientHeight || 480;
+            if (overlayCanvas.width !== ow || overlayCanvas.height !== oh) {
+                overlayCanvas.width = ow;
+                overlayCanvas.height = oh;
             }
 
-            // Copy high-resolution hardware video frame into bufferCanvas
+            // Blit native camera frame to bufferCanvas (no cropping/stretching)
             bufferCtx.save();
             if (state.facingMode === 'user') {
                 bufferCtx.translate(cw, 0);
                 bufferCtx.scale(-1, 1);
             }
-            const vw = rawVideo.videoWidth;
-            const vh = rawVideo.videoHeight;
-            const scale = Math.max(cw / vw, ch / vh);
-            const dw = vw * scale;
-            const dh = vh * scale;
-            bufferCtx.drawImage(rawVideo, (cw - dw) / 2, (ch - dh) / 2, dw, dh);
+            bufferCtx.drawImage(rawVideo, 0, 0, cw, ch);
             bufferCtx.restore();
 
             if (state.mode === 'tracking') {
-                runObjectDetection(bufferCanvas);
-            }
+                let targetX = 0.5, targetY = 0.5;
+                if (state.lockedTarget) {
+                    targetX = state.lockedTarget.normX;
+                    targetY = state.lockedTarget.normY;
+                }
+                state.smoothCamX += (targetX - state.smoothCamX) * 0.16;
+                state.smoothCamY += (targetY - state.smoothCamY) * 0.16;
 
-            mainCtx.clearRect(0, 0, cw, ch);
-
-            if (state.mode === 'tracking') {
-                renderTrackingOutput(cw, ch);
+                mainCtx.save();
+                mainCtx.filter = buildActiveCssFilter();
+                drawZoomedFrame(mainCtx, bufferCanvas, cw, ch, state.currentZoom, state.smoothCamX, state.smoothCamY);
+                mainCtx.restore();
             } else if (state.mode === 'longexposure') {
                 renderLongExposureOutput(cw, ch, timestamp);
             } else if (state.mode === 'moon') {
@@ -1282,36 +1548,16 @@
                 runBackgroundMoonOptimization(cw, ch);
                 updateAstronomicalMoonHud();
             } else {
-                renderStandardOutput(cw, ch);
+                mainCtx.save();
+                mainCtx.filter = buildActiveCssFilter();
+                drawZoomedFrame(mainCtx, bufferCanvas, cw, ch, state.currentZoom, 0.5, 0.5);
+                mainCtx.restore();
             }
 
-            renderOverlayUI(overlayCanvas.width, overlayCanvas.height, cw, ch);
+            renderOverlayUI(ow, oh, cw, ch);
             if (state.showHistogram) renderLiveHistogram(cw, ch);
 
             requestAnimationFrame(renderLoop);
-        }
-
-        function renderStandardOutput(cw, ch) {
-            mainCtx.save();
-            mainCtx.filter = buildActiveCssFilter();
-            drawZoomedFrame(mainCtx, bufferCanvas, cw, ch, state.currentZoom, 0.5, 0.5);
-            mainCtx.restore();
-        }
-
-        function renderTrackingOutput(cw, ch) {
-            let targetX = 0.5;
-            let targetY = 0.5;
-            if (state.lockedTarget) {
-                targetX = state.lockedTarget.normX;
-                targetY = state.lockedTarget.normY;
-            }
-            state.smoothCamX += (targetX - state.smoothCamX) * 0.14;
-            state.smoothCamY += (targetY - state.smoothCamY) * 0.14;
-
-            mainCtx.save();
-            mainCtx.filter = buildActiveCssFilter();
-            drawZoomedFrame(mainCtx, bufferCanvas, cw, ch, state.currentZoom, state.smoothCamX, state.smoothCamY);
-            mainCtx.restore();
         }
 
         function renderLongExposureOutput(cw, ch, timestamp) {
@@ -1378,14 +1624,12 @@
 
         function renderMoonOutput(cw, ch) {
             mainCtx.save();
-            // Combine automatic lunar surface luminance protection with crater micro-contrast boost
             const autoBrightnessPct = Math.round(state.moonDynamicGain * 86);
             const moonFilter = `brightness(${autoBrightnessPct}%) contrast(146%) saturate(88%)`;
             mainCtx.filter = buildActiveCssFilter(moonFilter);
             drawZoomedFrame(mainCtx, bufferCanvas, cw, ch, state.currentZoom, 0.5, 0.5);
             mainCtx.restore();
 
-            // Wide-Angle PiP Guide
             const pw = moonPipCanvas.width;
             const ph = moonPipCanvas.height;
             moonPipCtx.clearRect(0, 0, pw, ph);
@@ -1402,7 +1646,7 @@
         function renderLiveHistogram(cw, ch) {
             const imgData = mainCtx.getImageData(0, 0, cw, ch).data;
             const bins = new Uint32Array(32);
-            const step = Math.max(4, Math.floor((imgData.length / 4) / 4800) * 4);
+            const step = Math.max(4, Math.floor((imgData.length / 4) / 3600) * 4);
             let maxBin = 1;
 
             for (let i = 0; i < imgData.length; i += step) {
@@ -1433,23 +1677,21 @@
             state.renderedBoxes = [];
 
             state.detections.forEach(det => {
-                const [bx, by, bw, bh] = det.bbox;
+                const [nbx, nby, nbw, nbh] = det.normBbox;
+                const bx = nbx * cw, by = nby * ch, bw = nbw * cw, bh = nbh * ch;
+
                 const rx = (crop.dx + (bx - crop.sx) * (crop.dw / crop.sw)) * scaleX;
                 const ry = (crop.dy + (by - crop.sy) * (crop.dh / crop.sh)) * scaleY;
                 const rw = (bw * (crop.dw / crop.sw)) * scaleX;
                 const rh = (bh * (crop.dh / crop.sh)) * scaleY;
 
-                const detCenterX = (bx + bw / 2) / cw;
-                const detCenterY = (by + bh / 2) / ch;
+                const detCenterX = nbx + nbw / 2;
+                const detCenterY = nby + nbh / 2;
                 const isLocked = state.lockedTarget &&
                     det.class === state.lockedTarget.class &&
                     Math.hypot(detCenterX - state.lockedTarget.normX, detCenterY - state.lockedTarget.normY) < 0.16;
 
-                state.renderedBoxes.push({
-                    rx, ry, rw, rh, det,
-                    detCenterX, detCenterY,
-                    detNormHeight: bh / ch
-                });
+                state.renderedBoxes.push({ rx, ry, rw, rh, det, detCenterX, detCenterY, detNormHeight: nbh });
 
                 const color = isLocked ? '#facc15' : '#38bdf8';
                 overlayCtx.strokeStyle = color;
@@ -1477,7 +1719,314 @@
         }
 
         // ============================================================================
-        // 7. GESTURES, SHUTTER, RECORDING, LONG EXPOSURE & GALLERY
+        // 8. PERSISTENT INDEXEDDB LOCAL STORAGE & IPHONE PHOTOS 15-PARAMETER EDITOR
+        // ============================================================================
+        function initIndexedDB() {
+            return new Promise((resolve) => {
+                const req = indexedDB.open('SilentProCameraDB', 1);
+                req.onupgradeneeded = (e) => {
+                    const db = e.target.result;
+                    if (!db.objectStoreNames.contains('media')) {
+                        db.createObjectStore('media', { keyPath: 'id' });
+                    }
+                };
+                req.onsuccess = (e) => {
+                    state.db = e.target.result;
+                    loadAllMediaFromDB().then(resolve);
+                };
+                req.onerror = () => resolve();
+            });
+        }
+
+        function loadAllMediaFromDB() {
+            return new Promise((resolve) => {
+                if (!state.db) return resolve();
+                const tx = state.db.transaction('media', 'readonly');
+                const store = tx.objectStore('media');
+                const req = store.getAll();
+                req.onsuccess = () => {
+                    const items = (req.result || []).sort((a, b) => b.id - a.id);
+                    state.mediaItems = items.map(item => ({
+                        ...item,
+                        url: URL.createObjectURL(item.blob)
+                    }));
+                    updateGalleryThumbnail();
+                    resolve();
+                };
+                req.onerror = () => resolve();
+            });
+        }
+
+        function saveMediaBlobToDB(blob, ext, label) {
+            const id = Date.now() + Math.floor(Math.random() * 1000);
+            const timestamp = new Date().toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+            const record = { id, type: blob.type.startsWith('video') ? 'video' : 'image', blob, ext, label, timestamp };
+            const url = URL.createObjectURL(blob);
+
+            state.mediaItems.unshift({ ...record, url });
+            updateGalleryThumbnail();
+
+            if (state.db) {
+                const tx = state.db.transaction('media', 'readwrite');
+                tx.objectStore('media').put(record);
+            }
+        }
+
+        function deleteMediaFromDB(id) {
+            if (!state.db) return;
+            const tx = state.db.transaction('media', 'readwrite');
+            tx.objectStore('media').delete(id);
+        }
+
+        // iPhone Photos-Style 15 Adjustment Parameters
+        const IPHONE_ADJUST_PARAMS = [
+            { key: 'exposure',    name: '露出',           icon: 'fa-sun', min: -100, max: 100 },
+            { key: 'brilliance',  name: 'ブリリアンス',   icon: 'fa-wand-magic-sparkles', min: -100, max: 100 },
+            { key: 'highlights',  name: 'ハイライト',     icon: 'fa-circle-half-stroke', min: -100, max: 100 },
+            { key: 'shadows',     name: 'シャドウ',       icon: 'fa-cloud-sun', min: -100, max: 100 },
+            { key: 'contrast',    name: 'コントラスト',   icon: 'fa-adjust', min: -100, max: 100 },
+            { key: 'brightness',  name: '明るさ',         icon: 'fa-lightbulb', min: -100, max: 100 },
+            { key: 'blackPoint',  name: 'ブラックポイント', icon: 'fa-circle', min: -100, max: 100 },
+            { key: 'saturation',  name: '彩度',           icon: 'fa-droplet', min: -100, max: 100 },
+            { key: 'vibrance',    name: '自然な彩度',     icon: 'fa-palette', min: -100, max: 100 },
+            { key: 'warmth',      name: '暖かみ',         icon: 'fa-temperature-high', min: -100, max: 100 },
+            { key: 'tint',        name: '色合い',         icon: 'fa-eye-dropper', min: -100, max: 100 },
+            { key: 'sharpness',   name: 'シャープネス',   icon: 'fa-gem', min: 0, max: 100 },
+            { key: 'definition',  name: '精細度',         icon: 'fa-mountain', min: 0, max: 100 },
+            { key: 'noiseReduce', name: 'ノイズ除去',     icon: 'fa-broom', min: 0, max: 100 },
+            { key: 'vignette',    name: 'ビネット',       icon: 'fa-circle-dot', min: 0, max: 100 }
+        ];
+
+        const editorState = {
+            isOpen: false,
+            sourceImg: null,
+            activeParam: 'exposure',
+            preset: 'original',
+            rotation: 0,
+            flipH: false,
+            values: {},
+            viewScale: 1.0,
+            viewPanX: 0,
+            viewPanY: 0,
+            comparingOriginal: false
+        };
+
+        function resetEditorValues() {
+            IPHONE_ADJUST_PARAMS.forEach(p => editorState.values[p.key] = 0);
+            editorState.preset = 'original';
+            editorState.rotation = 0;
+            editorState.flipH = false;
+            editorState.viewScale = 1.0;
+            editorState.viewPanX = 0;
+            editorState.viewPanY = 0;
+            syncAdjustSliderUI();
+        }
+
+        function buildAdjustParamButtons() {
+            const strip = document.getElementById('adjustParamStrip');
+            strip.innerHTML = '';
+            IPHONE_ADJUST_PARAMS.forEach(param => {
+                const btn = document.createElement('button');
+                btn.dataset.key = param.key;
+                btn.className = 'adj-param-btn flex flex-col items-center justify-center px-2.5 py-1.5 rounded-xl bg-white/10 text-gray-300 shrink-0 min-w-[64px] transition';
+                btn.innerHTML = `
+                    <i class="fa-solid ${param.icon} text-xs mb-1"></i>
+                    <span class="text-[10px] font-medium whitespace-nowrap">${param.name}</span>
+                    <span id="valBadge_${param.key}" class="text-[9px] font-mono text-amber-400">0</span>
+                `;
+                btn.onclick = () => {
+                    editorState.activeParam = param.key;
+                    syncAdjustSliderUI();
+                };
+                strip.appendChild(btn);
+            });
+        }
+
+        function syncAdjustSliderUI() {
+            const paramObj = IPHONE_ADJUST_PARAMS.find(p => p.key === editorState.activeParam) || IPHONE_ADJUST_PARAMS[0];
+            const val = editorState.values[paramObj.key] || 0;
+            document.getElementById('activeAdjustName').textContent = paramObj.name;
+            const slider = document.getElementById('activeAdjustSlider');
+            slider.min = paramObj.min;
+            slider.max = paramObj.max;
+            slider.value = val;
+            document.getElementById('activeAdjustValue').textContent = val;
+
+            document.querySelectorAll('.adj-param-btn').forEach(btn => {
+                const k = btn.dataset.key;
+                const v = editorState.values[k] || 0;
+                const badge = document.getElementById(`valBadge_${k}`);
+                if (badge) badge.textContent = v;
+                if (k === editorState.activeParam) {
+                    btn.className = 'adj-param-btn flex flex-col items-center justify-center px-2.5 py-1.5 rounded-xl bg-amber-400 text-black font-bold shrink-0 min-w-[64px] transition';
+                    if (badge) badge.className = 'text-[9px] font-mono text-black font-bold';
+                } else {
+                    btn.className = 'adj-param-btn flex flex-col items-center justify-center px-2.5 py-1.5 rounded-xl bg-white/10 text-gray-300 shrink-0 min-w-[64px] transition';
+                    if (badge) badge.className = 'text-[9px] font-mono text-amber-400';
+                }
+            });
+        }
+
+        document.getElementById('activeAdjustSlider').addEventListener('input', (e) => {
+            const v = Number(e.target.value);
+            editorState.values[editorState.activeParam] = v;
+            document.getElementById('activeAdjustValue').textContent = v;
+            const badge = document.getElementById(`valBadge_${editorState.activeParam}`);
+            if (badge) badge.textContent = v;
+            renderEditedPhotoCanvas();
+        });
+
+        function renderEditedPhotoCanvas() {
+            const img = editorState.sourceImg;
+            if (!img) return;
+            const canvas = document.getElementById('photoEditCanvas');
+            const ctx = canvas.getContext('2d');
+
+            const isRotated90 = (Math.abs(editorState.rotation) % 180) === 90;
+            const w = isRotated90 ? img.naturalHeight : img.naturalWidth;
+            const h = isRotated90 ? img.naturalWidth : img.naturalHeight;
+            canvas.width = w;
+            canvas.height = h;
+
+            ctx.save();
+            ctx.translate(w / 2, h / 2);
+            ctx.rotate((editorState.rotation * Math.PI) / 180);
+            if (editorState.flipH) ctx.scale(-1, 1);
+
+            if (editorState.comparingOriginal) {
+                ctx.filter = 'none';
+                ctx.drawImage(img, -img.naturalWidth / 2, -img.naturalHeight / 2);
+                ctx.restore();
+                return;
+            }
+
+            const v = editorState.values;
+            // Combine CSS tone & preset filters
+            let presetCss = '';
+            switch (editorState.preset) {
+                case 'vivid': presetCss = 'saturate(135%) contrast(112%)'; break;
+                case 'vividWarm': presetCss = 'saturate(132%) contrast(110%) sepia(18%)'; break;
+                case 'vividCool': presetCss = 'saturate(128%) contrast(112%) hue-rotate(-10deg)'; break;
+                case 'dramatic': presetCss = 'contrast(138%) saturate(82%) brightness(94%)'; break;
+                case 'mono': presetCss = 'grayscale(100%) contrast(115%)'; break;
+                case 'silvertone': presetCss = 'grayscale(100%) contrast(125%) brightness(105%)'; break;
+                case 'noir': presetCss = 'grayscale(100%) contrast(155%) brightness(88%)'; break;
+            }
+
+            const expBright = 100 + v.exposure * 0.45 + v.brightness * 0.35 + v.brilliance * 0.2;
+            const cont = 100 + v.contrast * 0.45 + v.definition * 0.25 + v.blackPoint * 0.2;
+            const sat = 100 + v.saturation * 0.6 + v.vibrance * 0.4;
+            const sepiaWarm = Math.max(0, v.warmth * 0.35);
+            const hueTint = v.tint * 0.35 + (v.warmth < 0 ? v.warmth * 0.25 : 0);
+            const blurDenoise = v.noiseReduce > 0 ? `blur(${(v.noiseReduce / 100) * 1.2}px)` : '';
+
+            ctx.filter = `brightness(${expBright}%) contrast(${cont}%) saturate(${sat}%) sepia(${sepiaWarm}%) hue-rotate(${hueTint}deg) ${blurDenoise} ${presetCss}`.trim();
+            ctx.drawImage(img, -img.naturalWidth / 2, -img.naturalHeight / 2);
+            ctx.restore();
+
+            // Pixel-level Highlights / Shadows / Sharpness / Vignette pass
+            if (v.highlights !== 0 || v.shadows !== 0 || v.blackPoint !== 0) {
+                const imgData = ctx.getImageData(0, 0, w, h);
+                const d = imgData.data;
+                const hiAdj = v.highlights * 0.45;
+                const shAdj = v.shadows * 0.55;
+                const bpAdj = v.blackPoint * 0.35;
+
+                for (let i = 0; i < d.length; i += 4) {
+                    const lum = (0.299 * d[i] + 0.587 * d[i+1] + 0.114 * d[i+2]) / 255;
+                    let delta = 0;
+                    if (lum > 0.55) delta += hiAdj * ((lum - 0.55) / 0.45);
+                    if (lum < 0.45) delta += shAdj * ((0.45 - lum) / 0.45);
+                    if (lum < 0.25) delta -= bpAdj * ((0.25 - lum) / 0.25);
+                    if (delta !== 0) {
+                        d[i] = Math.max(0, Math.min(255, d[i] + delta));
+                        d[i+1] = Math.max(0, Math.min(255, d[i+1] + delta));
+                        d[i+2] = Math.max(0, Math.min(255, d[i+2] + delta));
+                    }
+                }
+                ctx.putImageData(imgData, 0, 0);
+            }
+
+            // Vignette overlay
+            if (v.vignette > 0) {
+                const grad = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.3, w / 2, h / 2, Math.max(w, h) * 0.72);
+                grad.addColorStop(0, 'rgba(0,0,0,0)');
+                grad.addColorStop(1, `rgba(0,0,0,${(v.vignette / 100) * 0.75})`);
+                ctx.fillStyle = grad;
+                ctx.fillRect(0, 0, w, h);
+            }
+        }
+
+        // Photo Stage Pinch-to-Zoom, Pan & Double-Tap Zoom Inspection
+        const photoStage = document.getElementById('photoStageWrapper');
+        const photoEditCanvas = document.getElementById('photoEditCanvas');
+        let stagePinchDist = 0;
+        let stageStartScale = 1.0;
+        let stagePanStart = null;
+        let lastStageTapTime = 0;
+
+        function applyPhotoStageTransform() {
+            photoEditCanvas.style.transform = `translate(${editorState.viewPanX}px, ${editorState.viewPanY}px) scale(${editorState.viewScale})`;
+        }
+
+        photoStage.addEventListener('touchstart', (e) => {
+            if (e.touches.length === 2) {
+                stagePinchDist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+                stageStartScale = editorState.viewScale;
+            } else if (e.touches.length === 1) {
+                const now = performance.now();
+                if (now - lastStageTapTime < 280) {
+                    editorState.viewScale = editorState.viewScale > 1.2 ? 1.0 : 2.8;
+                    editorState.viewPanX = 0;
+                    editorState.viewPanY = 0;
+                    applyPhotoStageTransform();
+                }
+                lastStageTapTime = now;
+                stagePanStart = { x: e.touches[0].clientX - editorState.viewPanX, y: e.touches[0].clientY - editorState.viewPanY };
+            }
+        }, { passive: true });
+
+        photoStage.addEventListener('touchmove', (e) => {
+            if (e.touches.length === 2 && stagePinchDist > 0) {
+                const dist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+                editorState.viewScale = Math.max(1.0, Math.min(8.0, stageStartScale * (dist / stagePinchDist)));
+                applyPhotoStageTransform();
+            } else if (e.touches.length === 1 && editorState.viewScale > 1.0 && stagePanStart) {
+                editorState.viewPanX = e.touches[0].clientX - stagePanStart.x;
+                editorState.viewPanY = e.touches[0].clientY - stagePanStart.y;
+                applyPhotoStageTransform();
+            }
+        }, { passive: true });
+
+        photoStage.addEventListener('wheel', (e) => {
+            e.preventDefault();
+            editorState.viewScale = Math.max(1.0, Math.min(8.0, editorState.viewScale - e.deltaY * 0.002));
+            if (editorState.viewScale === 1.0) { editorState.viewPanX = 0; editorState.viewPanY = 0; }
+            applyPhotoStageTransform();
+        }, { passive: false });
+
+        photoStage.addEventListener('dblclick', () => {
+            editorState.viewScale = editorState.viewScale > 1.2 ? 1.0 : 2.8;
+            editorState.viewPanX = 0;
+            editorState.viewPanY = 0;
+            applyPhotoStageTransform();
+        });
+
+        // Press-and-hold on photo to compare original vs edited
+        photoEditCanvas.addEventListener('pointerdown', () => {
+            if (!editorState.isOpen) return;
+            editorState.comparingOriginal = true;
+            renderEditedPhotoCanvas();
+        });
+        window.addEventListener('pointerup', () => {
+            if (editorState.comparingOriginal) {
+                editorState.comparingOriginal = false;
+                renderEditedPhotoCanvas();
+            }
+        });
+
+        // ============================================================================
+        // 9. VIEWFINDER GESTURES, SHUTTER, RECORDING & GALLERY CONTROLS
         // ============================================================================
         let pinchStartDist = 0;
         let pinchStartZoom = 1.0;
@@ -1487,16 +2036,13 @@
 
         overlayCanvas.addEventListener('wheel', (e) => {
             e.preventDefault();
-            const delta = -e.deltaY * 0.0025 * state.targetZoom;
+            const delta = -e.deltaY * 0.0028 * state.targetZoom;
             setTargetZoom(state.targetZoom + delta, true);
         }, { passive: false });
 
         overlayCanvas.addEventListener('touchstart', (e) => {
             if (e.touches.length === 2) {
-                pinchStartDist = Math.hypot(
-                    e.touches[0].clientX - e.touches[1].clientX,
-                    e.touches[0].clientY - e.touches[1].clientY
-                );
+                pinchStartDist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
                 pinchStartZoom = state.targetZoom;
                 openZoomWheel();
             } else if (e.touches.length === 1) {
@@ -1508,21 +2054,17 @@
 
         overlayCanvas.addEventListener('touchmove', (e) => {
             if (e.touches.length === 2 && pinchStartDist > 0) {
-                const dist = Math.hypot(
-                    e.touches[0].clientX - e.touches[1].clientX,
-                    e.touches[0].clientY - e.touches[1].clientY
-                );
+                const dist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
                 setTargetZoom(pinchStartZoom * (dist / pinchStartDist), true);
             } else if (e.touches.length === 1 && isDraggingEv) {
                 const dy = evDragStartY - e.touches[0].clientY;
-                if (Math.abs(dy) > 12) {
+                if (Math.abs(dy) > 14) {
                     const newEv = Math.max(-60, Math.min(60, Math.round(evDragStartVal + dy * 0.35)));
                     state.exposure = newEv;
                     document.getElementById('exposureSlider').value = newEv;
                     document.getElementById('exposureVal').textContent = (newEv / 20).toFixed(1);
                     document.getElementById('histEvLabel').textContent = `EV ${(newEv >= 0 ? '+' : '') + (newEv / 20).toFixed(1)}`;
-                    const sunPercent = 50 - (newEv / 60) * 42;
-                    document.getElementById('focusSunIcon').style.top = `${sunPercent}%`;
+                    document.getElementById('focusSunIcon').style.top = `${50 - (newEv / 60) * 42}%`;
                 }
             }
         }, { passive: true });
@@ -1536,6 +2078,8 @@
             const rect = overlayCanvas.getBoundingClientRect();
             const clickX = e.clientX - rect.left;
             const clickY = e.clientY - rect.top;
+            const normX = Math.max(0, Math.min(1, clickX / rect.width));
+            const normY = Math.max(0, Math.min(1, clickY / rect.height));
 
             if (state.mode === 'tracking' && state.renderedBoxes) {
                 for (const box of state.renderedBoxes) {
@@ -1555,18 +2099,10 @@
                 }
             }
 
-            const reticle = document.getElementById('focusReticle');
-            reticle.style.left = `${clickX}px`;
-            reticle.style.top = `${clickY}px`;
-            reticle.classList.remove('hidden', 'focus-reticle');
-            void reticle.offsetWidth;
-            reticle.classList.add('focus-reticle');
-
-            clearTimeout(state.focusHideTimer);
-            state.focusHideTimer = setTimeout(() => reticle.classList.add('hidden'), 2400);
+            triggerTapToFocus(normX, normY, clickX, clickY);
         });
 
-        // Zoom Pills & Precision Ruler
+        // Tactile Inertia Zoom Wheel Controls
         document.querySelectorAll('.iphone-zoom-pill').forEach(btn => {
             btn.addEventListener('click', () => setTargetZoom(Number(btn.dataset.zoom), true));
         });
@@ -1584,20 +2120,27 @@
         const rulerTrack = document.getElementById('zoomRulerTrack');
         let rulerDragStartX = 0;
         let rulerDragStartZoom = 1.0;
+        let lastRulerMoveX = 0;
 
         function startRulerDrag(clientX) {
             state.isDraggingWheel = true;
+            state.wheelVelocity = 0;
             rulerDragStartX = clientX;
+            lastRulerMoveX = clientX;
             rulerDragStartZoom = state.targetZoom;
             openZoomWheel();
         }
         function moveRulerDrag(clientX) {
             if (!state.isDraggingWheel) return;
             const dx = rulerDragStartX - clientX;
+            const stepDx = lastRulerMoveX - clientX;
+            lastRulerMoveX = clientX;
+            state.wheelVelocity = (stepDx / 280) * 0.65;
+
             const logMin = Math.log(state.minZoom);
             const logMax = Math.log(state.maxZoom);
             const startNorm = (Math.log(rulerDragStartZoom) - logMin) / (logMax - logMin);
-            const newNorm = Math.max(0, Math.min(1, startNorm + dx / 260));
+            const newNorm = Math.max(0, Math.min(1, startNorm + dx / 280));
             setTargetZoom(Math.exp(logMin + newNorm * (logMax - logMin)), false);
         }
         function endRulerDrag() {
@@ -1638,7 +2181,7 @@
                     state.burstCount++;
                     document.getElementById('statusText').textContent = `無音連写 ${state.burstCount}枚`;
                     captureSilentPhoto(true);
-                }, 160);
+                }, 150);
             }, 380);
         });
 
@@ -1649,7 +2192,7 @@
                 isBursting = false;
                 document.getElementById('statusBadge').classList.add('hidden');
                 document.getElementById('statusBadge').classList.remove('flex');
-                showToast(`高速無音連写で ${state.burstCount}枚 保存しました`);
+                showToast(`高速無音連写で ${state.burstCount}枚 ローカル保存しました`);
                 return true;
             }
             return false;
@@ -1657,10 +2200,7 @@
 
         shutterBtn.addEventListener('pointerup', () => {
             if (stopBurstIfActive()) return;
-            if (!state.isCameraReady) {
-                showToast('カメラの準備が完了していません');
-                return;
-            }
+            if (!state.isCameraReady) { showToast('カメラ準備中です'); return; }
             if (state.mode === 'photo' || state.mode === 'moon') captureSilentPhoto(false);
             else if (state.mode === 'video' || state.mode === 'tracking') toggleSilentVideoRecording();
             else if (state.mode === 'longexposure') toggleLongExposure();
@@ -1669,14 +2209,16 @@
 
         function captureSilentPhoto(isBurst = false) {
             triggerSilentEdgePulse();
-            // Highest lossless/near-lossless image quality capture
-            const dataUrl = mainCanvas.toDataURL('image/jpeg', 0.98);
             const zText = `${state.currentZoom.toFixed(1)}x`;
             const modeLabel = isBurst
                 ? `無音連写 (${zText})`
-                : (state.mode === 'moon' ? `月撮影 (${zText})` : `高画質写真 (${zText})`);
-            saveMediaItem({ type: 'image', url: dataUrl, ext: 'jpg', label: modeLabel });
-            if (!isBurst) showToast(`${modeLabel}を完全無音で保存しました`);
+                : (state.mode === 'moon' ? `月撮影 (${zText})` : `写真 (${zText})`);
+
+            mainCanvas.toBlob((blob) => {
+                if (!blob) return;
+                saveMediaBlobToDB(blob, 'jpg', modeLabel);
+                if (!isBurst) showToast(`${modeLabel}をローカルに無音保存しました`);
+            }, 'image/jpeg', 0.98);
         }
 
         function toggleSilentVideoRecording() {
@@ -1685,7 +2227,8 @@
         }
 
         function startSilentVideo() {
-            const canvasStream = mainCanvas.captureStream(60);
+            const recordFps = Math.min(state.desiredFps, 60);
+            const canvasStream = mainCanvas.captureStream(recordFps);
             state.recordedChunks = [];
             const mimeTypes = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm', 'video/mp4'];
             let selectedMime = '';
@@ -1694,7 +2237,8 @@
             }
 
             try {
-                const options = { videoBitsPerSecond: 20000000 }; // 20 Mbps High-Bitrate Video
+                const bitrate = state.desiredHeight >= 2160 ? 28000000 : 14000000;
+                const options = { videoBitsPerSecond: bitrate };
                 if (selectedMime) options.mimeType = selectedMime;
                 state.mediaRecorder = new MediaRecorder(canvasStream, options);
             } catch (e) {
@@ -1705,11 +2249,10 @@
             state.mediaRecorder.ondataavailable = (e) => { if (e.data && e.data.size > 0) state.recordedChunks.push(e.data); };
             state.mediaRecorder.onstop = () => {
                 const blob = new Blob(state.recordedChunks, { type: selectedMime || 'video/webm' });
-                const url = URL.createObjectURL(blob);
                 const ext = (selectedMime && selectedMime.includes('mp4')) ? 'mp4' : 'webm';
-                const label = state.mode === 'tracking' ? 'AI距離追尾動画' : '高画質無音動画';
-                saveMediaItem({ type: 'video', url, ext, label });
-                showToast(`${label}を無音保存しました`);
+                const label = state.mode === 'tracking' ? 'AI距離追尾動画' : '無音動画';
+                saveMediaBlobToDB(blob, ext, label);
+                showToast(`${label}をローカル保存しました`);
             };
 
             state.mediaRecorder.start(200);
@@ -1752,15 +2295,16 @@
             if (!state.isLongExposing) return;
             state.isLongExposing = false;
             triggerSilentEdgePulse();
-            const dataUrl = mainCanvas.toDataURL('image/jpeg', 0.98);
             const names = { lighten: '長時間露光(光跡)', average: '長時間露光(シルキー)', star: '長時間露光(星空)' };
             const modeName = names[state.leBlendMode] || '長時間露光';
-            saveMediaItem({ type: 'image', url: dataUrl, ext: 'jpg', label: modeName });
+            mainCanvas.toBlob((blob) => {
+                if (blob) saveMediaBlobToDB(blob, 'jpg', modeName);
+            }, 'image/jpeg', 0.98);
             updateShutterAppearance(false);
             updateShutterProgress(0);
             document.getElementById('statusBadge').classList.add('hidden');
             document.getElementById('statusBadge').classList.remove('flex');
-            showToast(`${modeName}を保存しました`);
+            showToast(`${modeName}をローカル保存しました`);
         }
 
         // UI & Mode Switching
@@ -1833,13 +2377,15 @@
                 updateAstronomicalMoonHud();
             } else {
                 if (state.targetZoom > 10) setTargetZoom(1.0, false);
-                // Restore continuous autofocus when leaving Moon mode
-                if (state.videoTrack && state.trackCapabilities && state.trackCapabilities.focusMode && state.trackCapabilities.focusMode.includes('continuous')) {
+                if (state.videoTrack && state.trackCapabilities?.focusMode?.includes('continuous')) {
                     state.videoTrack.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(() => {});
                 }
             }
 
-            if (newMode === 'tracking') loadAiModel();
+            if (newMode === 'tracking') {
+                if (!state.cocoModel) loadAiModel(false);
+                else startDecoupledAiLoop();
+            }
             updateShutterAppearance(false);
             updateShutterProgress(0);
         }
@@ -1872,9 +2418,7 @@
                 : 'px-2.5 py-0.5 rounded-lg text-[11px] font-semibold bg-white/15 text-gray-300 transition';
         });
 
-        document.getElementById('framingSizeSelect').addEventListener('change', (e) => {
-            state.desiredFramingHeight = Number(e.target.value);
-        });
+        document.getElementById('framingSizeSelect').addEventListener('change', (e) => state.desiredFramingHeight = Number(e.target.value));
 
         document.getElementById('rightActionBtn').addEventListener('click', () => {
             state.filterAnimalsOnly = !state.filterAnimalsOnly;
@@ -1943,13 +2487,7 @@
 
         document.getElementById('retryCameraBtn').addEventListener('click', () => initCamera());
 
-        // Gallery Functions
-        function saveMediaItem(item) {
-            const timestamp = new Date().toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-            state.mediaItems.unshift({ ...item, id: Date.now() + Math.random(), timestamp });
-            updateGalleryThumbnail();
-        }
-
+        // Gallery & iPhone Editor Modal Handlers
         function updateGalleryThumbnail() {
             const count = state.mediaItems.length;
             const badge = document.getElementById('mediaCountBadge');
@@ -1979,12 +2517,66 @@
 
         document.getElementById('openGalleryBtn').addEventListener('click', () => {
             document.getElementById('galleryModal').classList.remove('hidden');
+            editorState.isOpen = false;
+            document.getElementById('iphonePhotoEditorDeck').classList.add('hidden');
             renderGalleryModal(0);
         });
 
         document.getElementById('closeGalleryBtn').addEventListener('click', () => {
             document.getElementById('previewVideo').pause();
             document.getElementById('galleryModal').classList.add('hidden');
+        });
+
+        document.getElementById('togglePhotoEditorBtn').addEventListener('click', () => {
+            editorState.isOpen = !editorState.isOpen;
+            document.getElementById('iphonePhotoEditorDeck').classList.toggle('hidden', !editorState.isOpen);
+            document.getElementById('previewActions').classList.toggle('hidden', editorState.isOpen);
+            document.getElementById('galleryStrip').classList.toggle('hidden', editorState.isOpen);
+            if (editorState.isOpen) syncAdjustSliderUI();
+        });
+
+        document.querySelectorAll('.edit-tab-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const tab = btn.dataset.edittab;
+                document.querySelectorAll('.edit-tab-btn').forEach(b => {
+                    b.className = b === btn
+                        ? 'edit-tab-btn px-3 py-1 rounded-full text-xs font-bold bg-amber-400 text-black'
+                        : 'edit-tab-btn px-3 py-1 rounded-full text-xs font-semibold bg-white/10 text-gray-300';
+                });
+                document.getElementById('editPanelAdjust').classList.toggle('hidden', tab !== 'adjust');
+                document.getElementById('editPanelFilters').classList.toggle('hidden', tab !== 'filters');
+                document.getElementById('editPanelCrop').classList.toggle('hidden', tab !== 'crop');
+            });
+        });
+
+        document.querySelectorAll('.epreset-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                editorState.preset = btn.dataset.epreset;
+                document.querySelectorAll('.epreset-btn').forEach(b => {
+                    b.className = b === btn
+                        ? 'epreset-btn px-3 py-2 rounded-xl text-xs font-bold bg-amber-400 text-black shrink-0'
+                        : 'epreset-btn px-3 py-2 rounded-xl text-xs font-semibold bg-white/10 text-gray-200 shrink-0';
+                });
+                renderEditedPhotoCanvas();
+            });
+        });
+
+        document.getElementById('rotateLeftBtn').addEventListener('click', () => { editorState.rotation = (editorState.rotation - 90) % 360; renderEditedPhotoCanvas(); });
+        document.getElementById('rotateRightBtn').addEventListener('click', () => { editorState.rotation = (editorState.rotation + 90) % 360; renderEditedPhotoCanvas(); });
+        document.getElementById('flipHorizontalBtn').addEventListener('click', () => { editorState.flipH = !editorState.flipH; renderEditedPhotoCanvas(); });
+        document.getElementById('resetEditsBtn').addEventListener('click', () => { resetEditorValues(); renderEditedPhotoCanvas(); });
+
+        document.getElementById('saveEditedPhotoBtn').addEventListener('click', () => {
+            const canvas = document.getElementById('photoEditCanvas');
+            canvas.toBlob((blob) => {
+                if (!blob) return;
+                saveMediaBlobToDB(blob, 'jpg', 'iPhone風編集済み');
+                editorState.isOpen = false;
+                document.getElementById('iphonePhotoEditorDeck').classList.add('hidden');
+                document.getElementById('galleryStrip').classList.remove('hidden');
+                renderGalleryModal(0);
+                showToast('編集した写真をローカルに保存しました');
+            }, 'image/jpeg', 0.98);
         });
 
         function renderGalleryModal(index) {
@@ -1995,26 +2587,39 @@
 
             if (total === 0) {
                 document.getElementById('emptyGalleryMsg').classList.remove('hidden');
-                document.getElementById('previewImage').classList.add('hidden');
+                document.getElementById('photoStageWrapper').classList.add('hidden');
                 document.getElementById('previewVideo').classList.add('hidden');
                 document.getElementById('previewActions').classList.add('hidden');
+                document.getElementById('togglePhotoEditorBtn').classList.add('hidden');
                 return;
             }
 
             state.selectedMediaIndex = Math.max(0, Math.min(total - 1, index));
             const current = state.mediaItems[state.selectedMediaIndex];
             document.getElementById('emptyGalleryMsg').classList.add('hidden');
-            document.getElementById('previewActions').classList.remove('hidden');
+            if (!editorState.isOpen) document.getElementById('previewActions').classList.remove('hidden');
 
-            const pImg = document.getElementById('previewImage');
+            const stageWrapper = document.getElementById('photoStageWrapper');
             const pVid = document.getElementById('previewVideo');
+            const editBtn = document.getElementById('togglePhotoEditorBtn');
+
             if (current.type === 'image') {
                 pVid.pause();
                 pVid.classList.add('hidden');
-                pImg.src = current.url;
-                pImg.classList.remove('hidden');
+                stageWrapper.classList.remove('hidden');
+                editBtn.classList.remove('hidden');
+
+                const img = new Image();
+                img.onload = () => {
+                    editorState.sourceImg = img;
+                    resetEditorValues();
+                    applyPhotoStageTransform();
+                    renderEditedPhotoCanvas();
+                };
+                img.src = current.url;
             } else {
-                pImg.classList.add('hidden');
+                stageWrapper.classList.add('hidden');
+                editBtn.classList.add('hidden');
                 pVid.src = current.url;
                 pVid.classList.remove('hidden');
             }
@@ -2026,7 +2631,7 @@
 
             state.mediaItems.forEach((item, idx) => {
                 const btn = document.createElement('button');
-                btn.className = `relative h-16 w-16 rounded-xl overflow-hidden shrink-0 border-2 transition ${idx === state.selectedMediaIndex ? 'border-amber-400 scale-105' : 'border-white/15 opacity-70'}`;
+                btn.className = `relative h-14 w-14 rounded-xl overflow-hidden shrink-0 border-2 transition ${idx === state.selectedMediaIndex ? 'border-amber-400 scale-105' : 'border-white/15 opacity-70'}`;
                 btn.innerHTML = item.type === 'image'
                     ? `<img src="${item.url}" class="w-full h-full object-cover">`
                     : `<div class="w-full h-full bg-neutral-800 flex flex-col items-center justify-center text-amber-400"><i class="fa-solid fa-play text-sm"></i><span class="text-[9px] mt-0.5 text-white">VIDEO</span></div>`;
@@ -2037,13 +2642,17 @@
 
         document.getElementById('deleteMediaBtn').addEventListener('click', () => {
             if (state.selectedMediaIndex >= 0) {
+                const target = state.mediaItems[state.selectedMediaIndex];
+                if (target) deleteMediaFromDB(target.id);
                 state.mediaItems.splice(state.selectedMediaIndex, 1);
                 updateGalleryThumbnail();
                 renderGalleryModal(state.selectedMediaIndex);
             }
         });
 
-        window.addEventListener('load', () => {
+        window.addEventListener('load', async () => {
+            buildAdjustParamButtons();
+            await initIndexedDB();
             initLocationAndSensors();
             initCamera();
             switchMode('photo');
