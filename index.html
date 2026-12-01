@@ -1,1854 +1,2054 @@
 <!DOCTYPE html>
 <html lang="ja" class="dark">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Smart Hearing & WDRC Studio - リアルタイム集音・聴覚アシスト</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
-  <script>
-    tailwind.config = {
-      darkMode: 'class',
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ['Inter', 'sans-serif'],
-            mono: ['JetBrains Mono', 'monospace'],
-          },
-          colors: {
-            slate: {
-              850: '#131c2e',
-              925: '#0b1120',
-              950: '#060a14',
-            }
-          }
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Silent Pro Camera Studio | 完全無音・最高画質プロカメラ</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <!-- Google Fonts: Inter & Noto Sans JP -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+    <!-- TensorFlow.js & COCO-SSD for Real-Time Person/Animal Detection -->
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.17.0/dist/tf.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js"></script>
+
+    <style>
+        body {
+            font-family: 'Inter', 'Noto Sans JP', sans-serif;
+            background-color: #000000;
+            color: #ffffff;
+            overflow: hidden;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none;
         }
-      }
-    }
-  </script>
-  <style>
-    /* カスタムレンジスライダー */
-    input[type="range"] {
-      -webkit-appearance: none;
-      appearance: none;
-      background: transparent;
-      cursor: pointer;
-    }
-    input[type="range"]::-webkit-slider-runnable-track {
-      height: 5px;
-      border-radius: 999px;
-      background: #1e293b;
-      border: 1px solid #334155;
-    }
-    input[type="range"]::-webkit-slider-thumb {
-      -webkit-appearance: none;
-      appearance: none;
-      margin-top: -6px;
-      background-color: #10b981;
-      height: 16px;
-      width: 16px;
-      border-radius: 50%;
-      box-shadow: 0 0 10px rgba(16, 185, 129, 0.7);
-      transition: transform 0.1s ease, background-color 0.15s ease;
-    }
-    input[type="range"]::-webkit-slider-thumb:hover {
-      transform: scale(1.18);
-      background-color: #34d399;
-    }
-    input[type="range"].amber-thumb::-webkit-slider-thumb {
-      background-color: #f59e0b;
-      box-shadow: 0 0 10px rgba(245, 158, 11, 0.7);
-    }
-    input[type="range"].cyan-thumb::-webkit-slider-thumb {
-      background-color: #22d3ee;
-      box-shadow: 0 0 10px rgba(34, 211, 238, 0.7);
-    }
-    input[type="range"]:disabled {
-      opacity: 0.35;
-      cursor: not-allowed;
-    }
 
-    /* サイバーDSPグリッド背景 */
-    .dsp-grid-bg {
-      background-image:
-        linear-gradient(to right, rgba(30, 41, 59, 0.38) 1px, transparent 1px),
-        linear-gradient(to bottom, rgba(30, 41, 59, 0.38) 1px, transparent 1px);
-      background-size: 26px 26px;
-    }
-  </style>
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+
+        .glass-panel {
+            background: rgba(14, 14, 18, 0.78);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+        }
+
+        @keyframes focusPulse {
+            0% { transform: translate(-50%, -50%) scale(1.45); opacity: 0.35; }
+            55% { transform: translate(-50%, -50%) scale(0.94); opacity: 1; }
+            100% { transform: translate(-50%, -50%) scale(1.0); opacity: 1; }
+        }
+        .focus-reticle {
+            animation: focusPulse 0.3s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+
+        @keyframes silentEdgePulse {
+            0% { box-shadow: inset 0 0 0 4px rgba(52, 211, 153, 0.95); }
+            100% { box-shadow: inset 0 0 0 0px rgba(52, 211, 153, 0); }
+        }
+        .silent-edge-flash {
+            animation: silentEdgePulse 0.32s ease-out forwards;
+        }
+
+        .zoom-pill-active {
+            transform: scale(1.14);
+            background-color: rgba(250, 204, 21, 0.96);
+            color: #000000;
+            box-shadow: 0 0 12px rgba(250, 204, 21, 0.55);
+        }
+
+        input[type=range] {
+            -webkit-appearance: none;
+            background: transparent;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 16px;
+            width: 16px;
+            border-radius: 50%;
+            background: #facc15;
+            cursor: pointer;
+            margin-top: -6px;
+            box-shadow: 0 0 8px rgba(0,0,0,0.75);
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 4px;
+            cursor: pointer;
+            background: rgba(255, 255, 255, 0.25);
+            border-radius: 2px;
+        }
+    </style>
 </head>
-<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col selection:bg-emerald-500/30 font-sans">
+<body class="h-[100dvh] w-screen flex flex-col justify-between relative bg-black">
 
-  <!-- ハウリング防止・安全警告バナー -->
-  <div class="bg-amber-950/90 border-b border-amber-500/40 px-4 py-2 text-amber-200 shadow-lg">
-    <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs">
-      <div class="flex items-start sm:items-center gap-2">
-        <span class="text-sm leading-none mt-0.5 sm:mt-0">🎧</span>
-        <div>
-          <strong class="font-bold text-amber-300">ハウリング防止のお願い：</strong>
-          <span>「ライブマイク」で集音出力を行う際は、<span class="underline decoration-amber-400 font-semibold">必ず有線イヤホンを着け、デバイスの音量を小さめ</span>にしてお使いください（スピーカー出力は「キーン」というハウリングの原因になります）。</span>
+    <!-- Hidden Raw Hardware Camera Video Source -->
+    <video id="rawVideo" class="hidden" playsinline muted autoplay></video>
+    <!-- High-Resolution Offscreen Buffer Canvas -->
+    <canvas id="bufferCanvas" class="hidden"></canvas>
+
+    <!-- TOP STATUS & SENSOR QUALITY BAR -->
+    <header class="z-30 w-full px-3 pt-2.5 pb-2 flex items-center justify-between glass-panel border-x-0 border-t-0">
+        <!-- Silent Status & Live Sensor Resolution Badge -->
+        <div class="flex items-center gap-1.5">
+            <div class="flex items-center gap-1 bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 px-2.5 py-1 rounded-full text-[11px] font-semibold tracking-wide">
+                <i class="fa-solid fa-volume-xmark text-emerald-400"></i>
+                <span>完全無音</span>
+            </div>
+
+            <div id="sensorSpecBadge" class="flex items-center gap-1 bg-white/10 border border-white/15 px-2.5 py-1 rounded-full text-[10px] font-mono text-amber-300">
+                <i class="fa-solid fa-microchip text-amber-400"></i>
+                <span id="sensorSpecText">カメラ起動中...</span>
+            </div>
         </div>
-      </div>
-      <div class="flex items-center gap-2 self-end sm:self-center">
-        <span id="engineBadge" class="text-[11px] font-mono bg-slate-900/90 border border-emerald-500/40 text-emerald-300 px-2.5 py-0.5 rounded-full whitespace-nowrap">
-          WDRC DSP: 待機中
-        </span>
-      </div>
-    </div>
-  </div>
 
-  <!-- メインコンテナ -->
-  <main class="flex-1 max-w-7xl w-full mx-auto p-3 sm:p-5 space-y-4">
-
-    <!-- ヘッダー＆メインコントロール -->
-    <header class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-slate-900/85 border border-slate-800 p-4 rounded-2xl shadow-xl">
-      <div class="flex items-center gap-3.5">
-        <div class="relative flex items-center justify-center w-11 h-11 rounded-xl bg-emerald-500/10 border border-emerald-500/30 shrink-0">
-          <div id="statusDot" class="w-3.5 h-3.5 rounded-full bg-slate-500 transition-colors"></div>
-          <div id="statusPing" class="hidden absolute w-3.5 h-3.5 rounded-full bg-emerald-400 animate-ping"></div>
+        <!-- Recording / Long Exposure Timer Badge -->
+        <div id="statusBadge" class="hidden items-center gap-2 bg-red-600/95 text-white px-3 py-1 rounded-full text-xs font-mono font-bold tracking-wider shadow-lg">
+            <span class="w-2 h-2 rounded-full bg-white animate-ping"></span>
+            <span id="statusText">00:00</span>
         </div>
-        <div>
-          <h1 class="text-lg sm:text-2xl font-bold tracking-tight text-white flex flex-wrap items-center gap-2">
-            Smart Hearing & WDRC Studio
-            <span class="text-[11px] font-mono font-bold px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">集音・聴覚アシスト</span>
-          </h1>
-          <p class="text-slate-400 text-xs mt-0.5">
-            小さな声は大きく持ち上げ、近くの大きな声は小さく抑え込む「ワイドダイナミックレンジ圧縮（WDRC）」リアルタイム処理
-          </p>
-        </div>
-      </div>
 
-      <div class="flex flex-wrap items-center gap-2.5">
-        <button id="startBtn" class="flex-1 sm:flex-none px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 active:scale-[0.98] text-slate-950 font-bold text-sm transition shadow-lg shadow-emerald-500/20 flex items-center justify-center gap-2">
-          <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
-          集音エンジン開始
-        </button>
-        <button id="stopBtn" disabled class="flex-1 sm:flex-none px-5 py-2.5 rounded-xl bg-rose-600/90 hover:bg-rose-500 disabled:bg-slate-800 disabled:text-slate-500 active:scale-[0.98] text-white font-bold text-sm transition flex items-center justify-center gap-2">
-          <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M6 6h12v12H6z"/></svg>
-          停止
-        </button>
-      </div>
+        <!-- Right Pro Tools (Histogram, Horizon Level, Grid, Clean Camera Switch) -->
+        <div class="flex items-center gap-1.5">
+            <button id="histogramToggleBtn" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-gray-300 transition active:scale-90" title="ライブヒストグラム">
+                <i class="fa-solid fa-chart-area text-xs"></i>
+            </button>
+            <button id="levelToggleBtn" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-gray-300 transition active:scale-90" title="水平器">
+                <i class="fa-solid fa-ruler-horizontal text-xs"></i>
+            </button>
+            <button id="gridToggleBtn" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-gray-300 transition active:scale-90" title="グリッド線">
+                <i class="fa-solid fa-border-all text-xs"></i>
+            </button>
+            <button id="flipCameraBtn" class="w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 border border-white/20 flex items-center justify-center text-white transition active:scale-90" title="前面/背面カメラ切替">
+                <i class="fa-solid fa-camera-rotate text-xs"></i>
+            </button>
+        </div>
     </header>
 
-    <!-- 通知・メッセージエリア（alert()代替） -->
-    <div id="messageBox" class="hidden rounded-xl px-4 py-3 text-xs sm:text-sm border transition-all"></div>
+    <!-- MAIN VIEWFINDER AREA -->
+    <main id="viewfinderContainer" class="relative flex-1 w-full overflow-hidden flex items-center justify-center bg-black">
+        <!-- Main High-Resolution Hardware Canvas -->
+        <canvas id="mainCanvas" class="w-full h-full object-contain"></canvas>
 
-    <!-- リアルタイム動作ステータスバー（双方向ゲインメーター含む） -->
-    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-      <!-- 1. 入力音量レベル -->
-      <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-3.5 flex flex-col justify-between">
-        <div class="flex items-center justify-between">
-          <span class="text-[11px] font-mono text-slate-400 uppercase tracking-wider">元の入力音量 (マイク)</span>
-          <span id="inputZoneBadge" class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-800 text-slate-400">待機中</span>
-        </div>
-        <div class="flex items-baseline justify-between mt-1.5">
-          <span id="metricInDb" class="text-xl sm:text-2xl font-mono font-bold text-cyan-400">-∞ dB</span>
-          <span id="metricInDesc" class="text-[11px] text-slate-400">---</span>
-        </div>
-      </div>
-
-      <!-- 2. リアルタイム・自動ゲイン補正量（双方向メーター） -->
-      <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-3.5 flex flex-col justify-between">
-        <div class="flex items-center justify-between">
-          <span class="text-[11px] font-mono text-slate-400 uppercase tracking-wider">自動音量補正 (WDRC)</span>
-          <span id="metricGainDb" class="text-sm font-mono font-bold text-emerald-400">+0.0 dB</span>
-        </div>
-        <!-- 中央ゼロの双方向バー -->
-        <div class="mt-2 space-y-1">
-          <div class="relative w-full h-3 bg-slate-950 rounded-full border border-slate-800 overflow-hidden">
-            <!-- 中央線 -->
-            <div class="absolute left-1/2 top-0 bottom-0 w-0.5 bg-slate-600 z-10"></div>
-            <!-- 抑制バー（左へ伸びる：アンバー） -->
-            <div id="gainReduceBar" class="absolute right-1/2 top-0 bottom-0 bg-amber-500 transition-all duration-75" style="width: 0%;"></div>
-            <!-- 増幅バー（右へ伸びる：エメラルド） -->
-            <div id="gainBoostBar" class="absolute left-1/2 top-0 bottom-0 bg-emerald-400 transition-all duration-75" style="width: 0%;"></div>
-          </div>
-          <div class="flex justify-between text-[9px] font-mono text-slate-500">
-            <span>◀ 大音量を抑制 (-dB)</span>
-            <span>0</span>
-            <span>小音量を増幅 (+dB) ▶</span>
-          </div>
-        </div>
-      </div>
-
-      <!-- 3. 処理後の出力音量 -->
-      <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-3.5 flex flex-col justify-between">
-        <div class="flex items-center justify-between">
-          <span class="text-[11px] font-mono text-slate-400 uppercase tracking-wider">調整後の出力音量</span>
-          <span id="limiterActiveBadge" class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-800 text-slate-400">SAFE</span>
-        </div>
-        <div class="flex items-baseline justify-between mt-1.5">
-          <span id="metricOutDb" class="text-xl sm:text-2xl font-mono font-bold text-emerald-400">-∞ dB</span>
-          <span class="text-[11px] font-mono text-slate-400">均一化出力</span>
-        </div>
-      </div>
-
-      <!-- 4. 現在の適応状態 -->
-      <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-3.5 flex flex-col justify-between">
-        <span class="text-[11px] font-mono text-slate-400 uppercase tracking-wider">現在のダイナミック動作</span>
-        <div class="mt-1">
-          <div id="metricActionState" class="text-sm sm:text-base font-bold text-white truncate">エンジン停止中</div>
-          <div id="metricActionSub" class="text-[11px] text-slate-400 truncate mt-0.5">小さな音は増幅・大きな音は抑制</div>
-        </div>
-      </div>
-    </section>
-
-    <!-- シーン別ワンタッチプリセット -->
-    <section class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-xl space-y-2.5">
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
-        <h2 class="text-xs sm:text-sm font-bold text-white flex items-center gap-2">
-          <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
-          シーン別ワンタッチ・プリセット（目的に合わせて自動最適化）
-        </h2>
-        <span id="activePresetLabel" class="text-[11px] font-mono text-emerald-400">現在: バランス集音（標準）</span>
-      </div>
-
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-        <button type="button" data-preset="balanced" class="preset-btn text-left p-3 rounded-xl border transition bg-emerald-500/15 border-emerald-500 text-white">
-          <div class="font-bold text-xs flex items-center justify-between">
-            <span>🌿 バランス集音（標準）</span>
-            <span class="text-[10px] font-mono text-emerald-300">標準</span>
-          </div>
-          <p class="text-[11px] text-slate-300 mt-1">小さい音を自然に持ち上げ、近くの声は適度に抑えて聞きやすくします。</p>
-        </button>
-
-        <button type="button" data-preset="whisper" class="preset-btn text-left p-3 rounded-xl border transition bg-slate-950 border-slate-800 text-slate-300 hover:border-slate-700">
-          <div class="font-bold text-xs flex items-center justify-between text-white">
-            <span>👂 遠くの声・ささやき強調</span>
-            <span class="text-[10px] font-mono text-cyan-300">高感度</span>
-          </div>
-          <p class="text-[11px] text-slate-400 mt-1">弱音ブーストを最大化し、人の声の輪郭（2.2kHz）をくっきり強調します。</p>
-        </button>
-
-        <button type="button" data-preset="cafe" class="preset-btn text-left p-3 rounded-xl border transition bg-slate-950 border-slate-800 text-slate-300 hover:border-slate-700">
-          <div class="font-bold text-xs flex items-center justify-between text-white">
-            <span>☕ 騒がしい場所（カフェ・街中）</span>
-            <span class="text-[10px] font-mono text-amber-300">強抑制</span>
-          </div>
-          <p class="text-[11px] text-slate-400 mt-1">空調の低いゴロゴロ音をカットし、近くの大きな話し声の圧迫感を抑えます。</p>
-        </button>
-
-        <button type="button" data-preset="lecture" class="preset-btn text-left p-3 rounded-xl border transition bg-slate-950 border-slate-800 text-slate-300 hover:border-slate-700">
-          <div class="font-bold text-xs flex items-center justify-between text-white">
-            <span>📺 講義・テレビ視聴モード</span>
-            <span class="text-[10px] font-mono text-fuchsia-300">均一化</span>
-          </div>
-          <p class="text-[11px] text-slate-400 mt-1">離れた音源をクリアに拾いつつ、拍手やCMなどの急な大音量を強力に抑えます。</p>
-        </button>
-      </div>
-    </section>
-
-    <!-- 可視化エリア：I/Oダイナミック・カーブ ＆ Before/Afterデュアル波形 -->
-    <section class="grid grid-cols-1 lg:grid-cols-12 gap-4">
-
-      <!-- ① I/O ダイナミック・カーブモニター (5カラム) -->
-      <div class="lg:col-span-5 bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-xl flex flex-col justify-between space-y-2.5">
-        <div class="flex items-center justify-between">
-          <div>
-            <h2 class="text-xs sm:text-sm font-bold text-white flex items-center gap-2">
-              <span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
-              WDRC 入出力ダイナミックカーブ
-            </h2>
-            <p class="text-[11px] text-slate-400">点線(1:1)より上＝増幅、下＝抑制。光る点が現在の音声位置</p>
-          </div>
+        <!-- Clean Camera Switching Veil (Prevents stale/glitched frames during lens switch) -->
+        <div id="cameraSwitchVeil" class="pointer-events-none opacity-0 transition-opacity duration-200 absolute inset-0 bg-black flex flex-col items-center justify-center z-20">
+            <div class="w-9 h-9 border-2 border-amber-400 border-t-transparent rounded-full animate-spin mb-2"></div>
+            <span class="text-xs font-medium text-gray-300 tracking-wider">レンズ切替・高画質最適化中...</span>
         </div>
 
-        <div id="curveContainer" class="relative w-full h-56 sm:h-64 bg-slate-950 dsp-grid-bg rounded-xl border border-slate-800 overflow-hidden">
-          <canvas id="curveCanvas" class="block w-full h-full"></canvas>
-        </div>
-
-        <div class="flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono text-slate-400 pt-0.5">
-          <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-slate-500 inline-block"></span>ノイズ抑制帯</span>
-          <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-emerald-400 inline-block"></span>弱音ブースト帯</span>
-          <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-amber-400 inline-block"></span>強音抑制帯</span>
-        </div>
-      </div>
-
-      <!-- ② Before / After デュアル波形モニター (7カラム) -->
-      <div class="lg:col-span-7 bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-xl flex flex-col justify-between space-y-2.5">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 class="text-xs sm:text-sm font-bold text-white flex items-center gap-2">
-              <span class="w-2.5 h-2.5 rounded-full bg-cyan-400"></span>
-              Before / After リアルタイム波形比較
-            </h2>
-            <p class="text-[11px] text-slate-400">小さい波（水色）が大きく育ち（緑色）、大きすぎる波はコンパクトに収まります</p>
-          </div>
-
-          <div class="flex items-center gap-3 text-xs font-medium">
-            <span class="flex items-center gap-1.5 text-cyan-400">
-              <span class="w-3 h-1 bg-cyan-400/70 rounded-full inline-block"></span>
-              元の音 (Before)
-            </span>
-            <span class="flex items-center gap-1.5 text-emerald-400">
-              <span class="w-3 h-1 bg-emerald-400 rounded-full inline-block"></span>
-              処理後 (After)
-            </span>
-          </div>
-        </div>
-
-        <div id="waveContainer" class="relative w-full h-56 sm:h-64 bg-slate-950 dsp-grid-bg rounded-xl border border-slate-800 overflow-hidden">
-          <canvas id="waveCanvas" class="block w-full h-full"></canvas>
-          <div id="waveOverlay" class="absolute inset-0 flex items-center justify-center bg-slate-950/75 backdrop-blur-[1px] text-slate-300 text-xs sm:text-sm text-center px-4">
-            「集音エンジン開始」を押すと、弱音増幅・強音抑制のリアルタイム動作が始まります
-          </div>
-        </div>
-
-        <div class="flex items-center justify-between text-[11px] font-mono text-slate-400">
-          <span>※ 音量の大きさに関わらず全体の波形が見やすいよう最適表示しています</span>
-          <span id="peakReductionLabel" class="text-amber-300">ピーク抑制: 0.0 dB</span>
-        </div>
-      </div>
-
-    </section>
-
-    <!-- コントロールパネル：入力＆イヤホン設定 / WDRCパラメータ / 音声明瞭化EQ -->
-    <section class="grid grid-cols-1 lg:grid-cols-3 gap-4">
-
-      <!-- パネル1：入力ソース・イヤホンマイク選択・出力モード -->
-      <div class="bg-slate-900/85 border border-slate-800 rounded-2xl p-4 space-y-3.5">
-        <div class="flex items-center justify-between border-b border-slate-800 pb-2.5">
-          <h2 class="font-bold text-sm text-white flex items-center gap-2">
-            <span class="bg-cyan-500/20 text-cyan-400 w-5 h-5 rounded flex items-center justify-center text-xs font-mono">1</span>
-            入力ソース ＆ イヤホン設定
-          </h2>
-          <button id="refreshDevicesBtn" type="button" class="text-[11px] font-mono bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-slate-700 px-2 py-1 rounded-lg transition">
-            🔄 デバイス更新
-          </button>
-        </div>
-
-        <!-- 入力ソース切替 -->
-        <div class="grid grid-cols-2 gap-2">
-          <button type="button" data-source="sim" class="source-btn py-2 px-2.5 rounded-xl text-xs font-bold border transition bg-emerald-500/15 border-emerald-500 text-emerald-300">
-            🗣️ 声量変化テスト音源
-          </button>
-          <button type="button" data-source="mic" class="source-btn py-2 px-2.5 rounded-xl text-xs font-bold border transition bg-slate-950 border-slate-800 text-slate-400 hover:text-white">
-            🎧 ライブマイク集音
-          </button>
-        </div>
-
-        <!-- テスト音源シナリオ説明（シミュレーター時表示） -->
-        <div id="simInfoBox" class="bg-slate-950/90 border border-slate-800 rounded-xl p-2.5 text-[11px] text-slate-300 space-y-1">
-          <div class="font-semibold text-emerald-400 flex items-center justify-between">
-            <span>現在のテスト音声フェーズ:</span>
-            <span id="simPhaseBadge" class="font-mono text-xs text-white">遠くのささやき声</span>
-          </div>
-          <p class="text-slate-400 text-[10px]">
-            「遠くの小さな声 → 普通の会話 → 近くの大きな声」と自動変化し、出力音量が一定に保たれる様子を安全に試せます。
-          </p>
-        </div>
-
-        <!-- マイク入力デバイス選択 -->
-        <div class="space-y-1.5 bg-slate-950/80 p-3 rounded-xl border border-slate-800/90">
-          <div class="flex items-center justify-between">
-            <label for="micDeviceSelect" class="text-xs font-semibold text-slate-300">🎙️ 使用するマイク</label>
-            <span id="deviceCountBadge" class="text-[10px] font-mono text-slate-400">未スキャン</span>
-          </div>
-          <select id="micDeviceSelect" class="w-full bg-slate-900 border border-slate-700 text-slate-100 text-xs rounded-lg px-2.5 py-2 focus:outline-none focus:border-emerald-500">
-            <option value="">「ライブマイク集音」または「デバイス更新」で一覧取得</option>
-          </select>
-
-          <div class="pt-1 space-y-1">
-            <label for="outDeviceSelect" class="text-[11px] text-slate-400 flex items-center justify-between">
-              <span>🔊 出力先イヤホン</span>
-              <span id="sinkSupportBadge" class="text-[10px] font-mono text-slate-500">OS標準出力を使用</span>
-            </label>
-            <select id="outDeviceSelect" disabled class="w-full bg-slate-900/60 border border-slate-800 text-slate-400 text-xs rounded-lg px-2.5 py-1.5 focus:outline-none">
-              <option value="">OS標準のイヤホン/スピーカー出力</option>
-            </select>
-          </div>
-        </div>
-
-        <!-- オーディオ出力モード切替 -->
-        <div class="space-y-1.5">
-          <label class="text-xs text-slate-300 font-semibold block">イヤホン音声出力モード</label>
-          <div class="grid grid-cols-2 gap-1.5 bg-slate-950 p-1 rounded-xl border border-slate-800">
-            <button type="button" data-out="mute" class="out-btn py-2 px-2 rounded-lg text-xs font-bold transition text-slate-400 hover:text-white">
-              🔇 モニターのみ(ミュート)
+        <!-- Clean Camera Permission / Unavailable Prompt (Zero fake/strange imagery) -->
+        <div id="cameraErrorOverlay" class="hidden absolute inset-0 bg-neutral-950/95 z-40 flex flex-col items-center justify-center p-6 text-center">
+            <div class="w-16 h-16 rounded-full bg-white/10 border border-white/15 flex items-center justify-center mb-4">
+                <i class="fa-solid fa-video-slash text-2xl text-amber-400"></i>
+            </div>
+            <h2 class="text-base font-bold text-white mb-1.5">カメラへのアクセスが必要です</h2>
+            <p id="cameraErrorMsg" class="text-xs text-gray-400 max-w-xs leading-relaxed mb-5">
+                ブラウザの設定でカメラ権限を許可してください。完全無音で動作し、音声は一切録音されません。
+            </p>
+            <button id="retryCameraBtn" class="bg-amber-400 hover:bg-amber-300 text-black font-bold text-xs px-5 py-2.5 rounded-full shadow-lg active:scale-95 transition flex items-center gap-2">
+                <i class="fa-solid fa-rotate-right"></i>
+                <span>カメラを再接続する</span>
             </button>
-            <button type="button" data-out="on" class="out-btn py-2 px-2 rounded-lg text-xs font-bold transition bg-emerald-500 text-slate-950 shadow">
-              🎧 集音出力 ON
+        </div>
+
+        <!-- Interactive Overlay Canvas for AI Boxes, Pinch/Wheel Zoom & Tap Focus -->
+        <canvas id="overlayCanvas" class="absolute inset-0 w-full h-full pointer-events-auto cursor-crosshair touch-none"></canvas>
+
+        <!-- Rule of Thirds Grid Overlay -->
+        <div id="gridOverlay" class="hidden pointer-events-none absolute inset-0 grid grid-cols-3 grid-rows-3">
+            <div class="border-r border-b border-white/20"></div>
+            <div class="border-r border-b border-white/20"></div>
+            <div class="border-b border-white/20"></div>
+            <div class="border-r border-b border-white/20"></div>
+            <div class="border-r border-b border-white/20"></div>
+            <div class="border-b border-white/20"></div>
+            <div class="border-r border-white/20"></div>
+            <div class="border-r border-white/20"></div>
+            <div></div>
+        </div>
+
+        <!-- iPhone Horizon Level Indicator -->
+        <div id="horizonLevelOverlay" class="hidden pointer-events-none absolute inset-0 flex items-center justify-center">
+            <div class="relative w-48 h-12 flex items-center justify-center">
+                <div class="w-6 h-[1.5px] bg-white/40"></div>
+                <div class="w-24"></div>
+                <div class="w-6 h-[1.5px] bg-white/40"></div>
+                <div id="horizonTiltLine" class="absolute w-24 h-[2px] bg-amber-400 transition-transform duration-75 shadow-[0_0_6px_rgba(250,204,21,0.7)]"></div>
+            </div>
+        </div>
+
+        <!-- Live Luminance Histogram Overlay -->
+        <div id="histogramBox" class="hidden pointer-events-none absolute top-3 right-3 glass-panel p-1.5 rounded-xl z-20 flex flex-col gap-1">
+            <canvas id="histogramCanvas" width="96" height="44" class="rounded bg-black/60"></canvas>
+            <div class="flex justify-between text-[9px] font-mono text-gray-300 px-0.5">
+                <span id="histEvLabel">EV +0.0</span>
+                <span id="histZoomLabel">1.0x</span>
+            </div>
+        </div>
+
+        <!-- Tap-to-Focus Yellow Reticle + Vertical EV Drag Bar -->
+        <div id="focusReticle" class="hidden pointer-events-none absolute w-20 h-20 border-2 border-amber-400 rounded-xl shadow-[0_0_15px_rgba(250,204,21,0.4)] z-20">
+            <div class="absolute -right-8 top-0 bottom-0 w-4 flex flex-col items-center justify-center">
+                <div class="w-[1.5px] h-full bg-amber-400/50 relative">
+                    <div id="focusSunIcon" class="absolute left-1/2 -translate-x-1/2 -translate-y-1/2 text-amber-400 text-xs transition-all" style="top: 50%;">
+                        <i class="fa-solid fa-sun"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Silent Edge Pulse Overlay -->
+        <div id="flashOverlay" class="pointer-events-none absolute inset-0 z-20"></div>
+
+        <!-- MOON MODE: Wide-Angle PiP + Continuous Background AF + AR Sky Ephemeris Moon Finder -->
+        <div id="moonHudLayer" class="hidden pointer-events-none absolute inset-0 z-20">
+            <!-- Top-Left Wide-Angle Alignment Guide (PiP) -->
+            <div class="absolute top-3 left-3 w-28 h-28 sm:w-32 sm:h-32 rounded-2xl overflow-hidden border-2 border-amber-400/85 shadow-2xl bg-black">
+                <canvas id="moonPipCanvas" class="w-full h-full object-cover"></canvas>
+                <div class="absolute bottom-1 left-1.5 right-1.5 flex justify-between items-center text-[10px] font-mono text-amber-300 bg-black/75 px-1.5 py-0.5 rounded">
+                    <span>広角ガイド</span>
+                    <span id="moonZoomBadge">15.0x</span>
+                </div>
+            </div>
+
+            <!-- Top-Right AR Moon Ephemeris & Background AF Sharpness Card -->
+            <div class="absolute top-3 right-3 glass-panel rounded-2xl p-2.5 max-w-[205px] flex flex-col gap-1.5 shadow-2xl pointer-events-auto">
+                <!-- Background Continuous AF Status -->
+                <div class="flex items-center justify-between gap-2 border-b border-white/10 pb-1">
+                    <div class="flex items-center gap-1.5">
+                        <span id="moonAfDot" class="w-2 h-2 rounded-full bg-amber-400 animate-ping"></span>
+                        <span id="moonAfStatus" class="text-[10px] font-bold text-amber-300">裏側AF演算中...</span>
+                    </div>
+                    <span id="moonSharpnessVal" class="text-[10px] font-mono text-emerald-300">鮮鋭度 --%</span>
+                </div>
+
+                <!-- Real-Time Astronomical Moon Coordinates -->
+                <div class="text-[10px] text-gray-200 flex flex-col gap-0.5 font-mono">
+                    <div class="flex justify-between">
+                        <span class="text-gray-400">月方位角:</span>
+                        <span id="moonAzimuthText" class="text-white font-semibold">計算中...</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-gray-400">月高度:</span>
+                        <span id="moonAltitudeText" class="text-white font-semibold">--°</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-gray-400">月齢/輝面:</span>
+                        <span id="moonPhaseText" class="text-amber-300">--%</span>
+                    </div>
+                </div>
+
+                <!-- AR Directional Guidance Banner -->
+                <div id="moonDirectionGuide" class="mt-0.5 bg-amber-400/20 border border-amber-400/40 rounded-lg px-2 py-1 text-[10px] font-bold text-amber-200 flex items-center justify-between gap-1">
+                    <i id="moonGuideArrow" class="fa-solid fa-compass text-amber-400"></i>
+                    <span id="moonGuideText" class="truncate">方位センサー取得中</span>
+                </div>
+
+                <button id="enableCompassBtn" class="hidden w-full bg-amber-400 text-black font-bold text-[10px] py-1 rounded-lg active:scale-95 transition">
+                    コンパス・位置情報を有効化
+                </button>
+            </div>
+
+            <!-- Center AR Lunar Sky Vector Arrow (Guides camera directly to Moon) -->
+            <div id="arMoonVectorRing" class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-44 h-44 rounded-full border border-dashed border-amber-400/35 flex items-center justify-center">
+                <div id="arMoonPointer" class="w-full h-full flex items-start justify-center transition-transform duration-150">
+                    <div class="-mt-3 bg-amber-400 text-black w-6 h-6 rounded-full flex items-center justify-center shadow-[0_0_12px_#facc15]">
+                        <i class="fa-solid fa-moon text-xs"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- AI TRACKING MODE: Distance-Adaptive Auto-Zoom HUD Banner -->
+        <div id="aiBanner" class="hidden absolute top-3 left-1/2 -translate-x-1/2 z-20 glass-panel px-3.5 py-1.5 rounded-full flex items-center gap-2 text-xs shadow-lg max-w-[94%]">
+            <span id="aiStatusDot" class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse shrink-0"></span>
+            <span id="aiStatusMsg" class="truncate text-gray-100 font-medium">AIモデル読込中...</span>
+            <span id="aiDistanceBadge" class="hidden bg-cyan-500/25 border border-cyan-400/40 text-cyan-200 px-2 py-0.5 rounded-full text-[10px] font-mono shrink-0">
+                距離倍率 1.0x
+            </span>
+            <button id="unlockTargetBtn" class="hidden bg-red-500/85 hover:bg-red-500 text-white px-2 py-0.5 rounded-full text-[11px] font-bold shrink-0">
+                解除
             </button>
-          </div>
         </div>
 
-        <!-- マスター出力音量 -->
-        <div class="space-y-1 pt-1">
-          <div class="flex justify-between text-xs">
-            <label for="masterVolSlider" class="text-slate-300 font-medium">マスター出力音量</label>
-            <span id="masterVolVal" class="font-mono text-emerald-400 font-bold">65%</span>
-          </div>
-          <input type="range" id="masterVolSlider" min="0" max="100" value="65" step="1" class="w-full">
-          <p class="text-[10px] text-slate-500">イヤホンで聞く最終的な全体ボリュームを調整します。</p>
-        </div>
-      </div>
+        <!-- IPHONE-STYLE UNIVERSAL SMOOTH ZOOM CONTROLLER (Floating in ALL modes) -->
+        <div id="iphoneZoomDeck" class="absolute bottom-3 left-1/2 -translate-x-1/2 z-30 flex flex-col items-center gap-2 w-full max-w-sm px-4">
+            <!-- Expandable Precision Tick-Mark Zoom Wheel -->
+            <div id="zoomWheelContainer" class="hidden w-full glass-panel rounded-2xl px-3 py-2 shadow-2xl border border-amber-400/30">
+                <div class="flex items-center justify-between text-[10px] font-mono text-gray-300 mb-1">
+                    <span>0.6x 広角</span>
+                    <span id="wheelLiveZoomReadout" class="text-amber-400 font-bold text-xs">1.0x</span>
+                    <span>30.0x 超望遠</span>
+                </div>
+                <div id="zoomRulerTrack" class="relative h-8 w-full flex items-center justify-center overflow-hidden cursor-ew-resize touch-none rounded-lg bg-black/50">
+                    <div class="absolute top-0 bottom-0 left-1/2 -translate-x-1/2 w-[2px] bg-amber-400 z-10 shadow-[0_0_8px_#facc15]"></div>
+                    <canvas id="zoomRulerCanvas" width="320" height="32" class="w-full h-full"></canvas>
+                </div>
+            </div>
 
-      <!-- パネル2：WDRC ダイナミック圧縮・増幅コントロール -->
-      <div class="bg-slate-900/85 border border-slate-800 rounded-2xl p-4 space-y-3">
-        <h2 class="font-bold text-sm text-white flex items-center gap-2 border-b border-slate-800 pb-2.5">
-          <span class="bg-emerald-500/20 text-emerald-400 w-5 h-5 rounded flex items-center justify-center text-xs font-mono">2</span>
-          WDRC 自動音量調整（弱音増幅・強音抑制）
-        </h2>
-
-        <!-- 弱音ブースト -->
-        <div class="space-y-1">
-          <div class="flex justify-between text-xs">
-            <label for="softBoostSlider" class="text-slate-200 font-medium">小さな音の増幅量 (弱音ブースト)</label>
-            <span id="softBoostVal" class="font-mono text-emerald-400 font-bold">+16.0 dB</span>
-          </div>
-          <input type="range" id="softBoostSlider" min="0" max="24" value="16" step="0.5" class="w-full">
-          <p class="text-[10px] text-slate-400">遠くのささやき声や小さな物音をどれだけ持ち上げるか設定します。</p>
-        </div>
-
-        <!-- 強音コンプレッション比 -->
-        <div class="space-y-1">
-          <div class="flex justify-between text-xs">
-            <label for="compRatioSlider" class="text-slate-200 font-medium">大きな音の抑制強さ (圧縮比)</label>
-            <span id="compRatioVal" class="font-mono text-amber-400 font-bold">6.0 : 1</span>
-          </div>
-          <input type="range" id="compRatioSlider" min="1.0" max="12.0" value="6.0" step="0.5" class="w-full amber-thumb">
-          <p class="text-[10px] text-slate-400">高いほど、近くで喋る大きな声をグッと抑えて耳への負担を減らします。</p>
+            <!-- Quick Zoom Pills + Dial Toggle -->
+            <div class="flex items-center gap-1.5 glass-panel px-2 py-1 rounded-full shadow-xl border border-white/15">
+                <button data-zoom="0.6" class="iphone-zoom-pill w-8 h-8 rounded-full text-[11px] font-bold text-gray-200 hover:text-white transition-all flex items-center justify-center">.6</button>
+                <button data-zoom="1.0" class="iphone-zoom-pill zoom-pill-active w-8 h-8 rounded-full text-[11px] font-bold transition-all flex items-center justify-center">1x</button>
+                <button data-zoom="2.0" class="iphone-zoom-pill w-8 h-8 rounded-full text-[11px] font-bold text-gray-200 hover:text-white transition-all flex items-center justify-center">2</button>
+                <button data-zoom="5.0" class="iphone-zoom-pill w-8 h-8 rounded-full text-[11px] font-bold text-gray-200 hover:text-white transition-all flex items-center justify-center">5</button>
+                <button data-zoom="15.0" class="iphone-zoom-pill w-8 h-8 rounded-full text-[11px] font-bold text-gray-200 hover:text-white transition-all flex items-center justify-center">15</button>
+                <button data-zoom="30.0" class="iphone-zoom-pill w-8 h-8 rounded-full text-[11px] font-bold text-gray-200 hover:text-white transition-all flex items-center justify-center">30</button>
+                <button id="toggleZoomWheelBtn" class="ml-0.5 px-2 h-7 rounded-full bg-white/10 hover:bg-white/20 text-amber-300 text-[10px] font-mono font-bold flex items-center gap-1 transition" title="精密ズームダイヤル">
+                    <i class="fa-solid fa-sliders text-[10px]"></i>
+                    <span id="currentZoomPillLabel">1.0x</span>
+                </button>
+            </div>
         </div>
 
-        <!-- 抑制開始しきい値 (Threshold) -->
-        <div class="space-y-1">
-          <div class="flex justify-between text-xs">
-            <label for="compThreshSlider" class="text-slate-200 font-medium">抑制を始めうる音の大きさ</label>
-            <span id="compThreshVal" class="font-mono text-amber-400 font-bold">-28 dB</span>
-          </div>
-          <input type="range" id="compThreshSlider" min="-45" max="-10" value="-28" step="1" class="w-full amber-thumb">
-          <p class="text-[10px] text-slate-400">この音量を超えた音に対して、自動的なボリューム抑制が働き始めます。</p>
+        <!-- Toast Notification -->
+        <div id="toastBanner" class="pointer-events-none opacity-0 transition-opacity duration-300 absolute top-14 left-1/2 -translate-x-1/2 z-30 glass-panel px-4 py-1.5 rounded-full text-xs font-medium text-white shadow-xl flex items-center gap-2">
+            <i class="fa-solid fa-circle-check text-emerald-400"></i>
+            <span id="toastText">保存しました</span>
+        </div>
+    </main>
+
+    <!-- CONTEXTUAL PRO CONTROLS & COLOR PROFILES PANEL -->
+    <section id="modeControlsPanel" class="z-30 w-full px-3.5 py-2 glass-panel border-x-0 border-b-0 flex flex-col gap-2">
+        <!-- Row 1: Color Profiles & EV Slider -->
+        <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-1 overflow-x-auto no-scrollbar">
+                <button data-filter="natural" class="filter-chip px-2 py-0.5 rounded-md text-[11px] font-bold bg-amber-400 text-black whitespace-nowrap">標準</button>
+                <button data-filter="vivid" class="filter-chip px-2 py-0.5 rounded-md text-[11px] font-medium bg-white/10 text-gray-300 hover:text-white whitespace-nowrap">鮮やか</button>
+                <button data-filter="night" class="filter-chip px-2 py-0.5 rounded-md text-[11px] font-medium bg-white/10 text-gray-300 hover:text-white whitespace-nowrap">ナイト</button>
+                <button data-filter="noir" class="filter-chip px-2 py-0.5 rounded-md text-[11px] font-medium bg-white/10 text-gray-300 hover:text-white whitespace-nowrap">モノクロ</button>
+                <button data-filter="cinema" class="filter-chip px-2 py-0.5 rounded-md text-[11px] font-medium bg-white/10 text-gray-300 hover:text-white whitespace-nowrap">シネマ</button>
+            </div>
+
+            <div class="flex items-center gap-1.5 min-w-[130px] max-w-[170px]">
+                <i class="fa-solid fa-sun text-amber-400 text-[11px]"></i>
+                <input id="exposureSlider" type="range" min="-60" max="60" value="0" class="w-full">
+                <span id="exposureVal" class="text-[10px] font-mono text-amber-300 w-7 text-right">0.0</span>
+            </div>
         </div>
 
-        <!-- フロアノイズ抑制ゲート -->
-        <div class="space-y-1">
-          <div class="flex justify-between text-xs">
-            <label for="noiseGateSlider" class="text-slate-200 font-medium">無音時の「サーッ」ノイズ抑制</label>
-            <span id="noiseGateVal" class="font-mono text-cyan-400 font-bold">-58 dB</span>
-          </div>
-          <input type="range" id="noiseGateSlider" min="-75" max="-35" value="-58" step="1" class="w-full cyan-thumb">
-          <p class="text-[10px] text-slate-400">これより小さい背景ノイズは増幅せず静かに保ちます。</p>
+        <!-- Row 2A: AI TRACKING DISTANCE-ADAPTIVE CONTROLS -->
+        <div id="controlsTracking" class="hidden flex items-center justify-between gap-2 pt-1 border-t border-white/10">
+            <div class="flex items-center gap-1.5 text-[11px] text-gray-200 truncate">
+                <i class="fa-solid fa-expand text-cyan-400"></i>
+                <span>距離連動オートズーム</span>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+                <button id="toggleAutoDistanceZoomBtn" class="px-2.5 py-0.5 rounded-lg text-[11px] font-bold bg-cyan-400 text-black transition">
+                    距離自動倍率 ON
+                </button>
+                <select id="framingSizeSelect" class="bg-white/10 border border-white/20 rounded-lg px-2 py-0.5 text-[11px] text-white focus:outline-none" title="画面内の理想サイズ">
+                    <option value="0.24">全身 (引き)</option>
+                    <option value="0.34" selected>標準 (バスト)</option>
+                    <option value="0.48">アップ (寄り)</option>
+                </select>
+            </div>
         </div>
 
-        <!-- 耳保護上限リミッター -->
-        <div class="space-y-1">
-          <div class="flex justify-between text-xs">
-            <label for="ceilingSlider" class="text-slate-200 font-medium">耳保護 上限リミッター (Ceiling)</label>
-            <span id="ceilingVal" class="font-mono text-rose-400 font-bold">-6.0 dB</span>
-          </div>
-          <input type="range" id="ceilingSlider" min="-18" max="-1" value="-6" step="0.5" class="w-full amber-thumb">
-          <p class="text-[10px] text-slate-400">拍手やドア音など急な大音量が入っても、この上限を絶対に超えません。</p>
-        </div>
-      </div>
-
-      <!-- パネル3：音声明瞭化イコライザー ＆ 応答速度 -->
-      <div class="bg-slate-900/85 border border-slate-800 rounded-2xl p-4 space-y-3">
-        <h2 class="font-bold text-sm text-white flex items-center gap-2 border-b border-slate-800 pb-2.5">
-          <span class="bg-fuchsia-500/20 text-fuchsia-400 w-5 h-5 rounded flex items-center justify-center text-xs font-mono">3</span>
-          声の聞き取りやすさ (EQ) ＆ 反応速度
-        </h2>
-
-        <!-- ローカット（ハイパス） -->
-        <div class="space-y-1">
-          <div class="flex justify-between text-xs">
-            <label for="hpfSlider" class="text-slate-200 font-medium">低い空調・環境音カット (ローカット)</label>
-            <span id="hpfVal" class="font-mono text-cyan-400 font-bold">140 Hz</span>
-          </div>
-          <input type="range" id="hpfSlider" min="60" max="400" value="140" step="10" class="w-full cyan-thumb">
-          <p class="text-[10px] text-slate-400">エアコンや換気扇の低い「ゴーー」というこもり音を除去します。</p>
+        <!-- Row 2B: LONG EXPOSURE CONTROLS -->
+        <div id="controlsLongExposure" class="hidden flex items-center justify-between gap-2 pt-1 border-t border-white/10">
+            <div class="flex items-center gap-1 bg-white/10 p-0.5 rounded-lg">
+                <button id="leModeLight" class="le-blend-btn px-2 py-0.5 rounded-md text-[11px] font-semibold bg-amber-400 text-black transition">光跡</button>
+                <button id="leModeSmooth" class="le-blend-btn px-2 py-0.5 rounded-md text-[11px] font-semibold text-gray-300 hover:text-white transition">シルキー</button>
+                <button id="leModeStar" class="le-blend-btn px-2 py-0.5 rounded-md text-[11px] font-semibold text-gray-300 hover:text-white transition">星空加算</button>
+            </div>
+            <div class="flex items-center gap-1.5">
+                <span class="text-[10px] text-gray-300">露光:</span>
+                <select id="leDurationSelect" class="bg-white/10 border border-white/20 rounded-lg px-2 py-0.5 text-[11px] text-amber-300 font-semibold focus:outline-none">
+                    <option value="2">2秒</option>
+                    <option value="4" selected>4秒</option>
+                    <option value="8">8秒</option>
+                    <option value="15">15秒</option>
+                    <option value="0">バルブ</option>
+                </select>
+            </div>
         </div>
 
-        <!-- 人の声・明瞭度強調 (2.2kHz Peaking) -->
-        <div class="space-y-1">
-          <div class="flex justify-between text-xs">
-            <label for="voiceClaritySlider" class="text-slate-200 font-medium">人の声・輪郭強調 (2.2kHz)</label>
-            <span id="voiceClarityVal" class="font-mono text-emerald-400 font-bold">+4.5 dB</span>
-          </div>
-          <input type="range" id="voiceClaritySlider" min="-3" max="12" value="4.5" step="0.5" class="w-full">
-          <p class="text-[10px] text-slate-400">会話の子音（サ行・タ行など）を強調し、言葉をはっきり聞き取れます。</p>
+        <!-- Row 2C: MOON MODE AUTO-EXPOSURE & CONTINUOUS AF CONTROLS -->
+        <div id="controlsMoon" class="hidden flex items-center justify-between gap-2 pt-1 border-t border-white/10">
+            <button id="moonAutoAeBtn" class="px-2.5 py-0.5 rounded-lg text-[11px] font-bold bg-amber-400 text-black transition flex items-center gap-1">
+                <i class="fa-solid fa-wand-magic-sparkles"></i>
+                <span>月面自動露出 ON</span>
+            </button>
+            <button id="moonTriggerAfSweepBtn" class="px-2.5 py-0.5 rounded-lg text-[11px] font-semibold bg-white/15 hover:bg-white/25 text-amber-200 border border-amber-400/30 transition flex items-center gap-1">
+                <i class="fa-solid fa-crosshairs"></i>
+                <span>ピント再探索</span>
+            </button>
         </div>
-
-        <!-- ハイカット（ローパス） -->
-        <div class="space-y-1">
-          <div class="flex justify-between text-xs">
-            <label for="lpfSlider" class="text-slate-200 font-medium">耳障りな高音カット (ハイカット)</label>
-            <span id="lpfVal" class="font-mono text-cyan-400 font-bold">6500 Hz</span>
-          </div>
-          <input type="range" id="lpfSlider" min="3000" max="12000" value="6500" step="250" class="w-full cyan-thumb">
-          <p class="text-[10px] text-slate-400">食器のカチャカチャ音や「サーッ」という高周波ノイズを和らげます。</p>
-        </div>
-
-        <!-- アタック速度 -->
-        <div class="space-y-1">
-          <div class="flex justify-between text-xs">
-            <label for="attackSlider" class="text-slate-200 font-medium">大音量を抑える速さ (アタック)</label>
-            <span id="attackVal" class="font-mono text-amber-400 font-bold">5 ms</span>
-          </div>
-          <input type="range" id="attackSlider" min="1" max="40" value="5" step="1" class="w-full amber-thumb">
-          <p class="text-[10px] text-slate-400">短いほど、近くの急な大声に一瞬で反応して音量を下げます。</p>
-        </div>
-
-        <!-- リリース速度 -->
-        <div class="space-y-1">
-          <div class="flex justify-between text-xs">
-            <label for="releaseSlider" class="text-slate-200 font-medium">小さな音へ戻る滑らかさ (リリース)</label>
-            <span id="releaseVal" class="font-mono text-emerald-400 font-bold">140 ms</span>
-          </div>
-          <input type="range" id="releaseSlider" min="30" max="500" value="140" step="10" class="w-full">
-          <p class="text-[10px] text-slate-400">大きな声が終わったあと、再び小さな音を拾い始めるまでの滑らかさです。</p>
-        </div>
-      </div>
-
     </section>
 
-  </main>
-
-  <script>
-    // =========================================================================
-    // 1. リアルタイム WDRC（広ダイナミックレンジ圧縮）DSPエンジン定義
-    //    AudioWorklet と ScriptProcessor フォールバックの双方で完全共有
-    // =========================================================================
-    const WDRC_DSP_SOURCE = `
-      class WdrcHearingDspCore {
-        constructor(sampleRate) {
-          this.fs = sampleRate || 48000;
-
-          // WDRC パラメータ（dB単位）
-          this.softBoostDb = 16.0;    // 小さい音の最大増幅量 (+0 〜 +24 dB)
-          this.compRatio = 6.0;       // 強音圧縮比 (1:1 〜 12:1)
-          this.compThreshDb = -28.0;  // 抑制開始しきい値 (-45 〜 -10 dB)
-          this.noiseGateDb = -58.0;   // フロアノイズゲート (-75 〜 -35 dB)
-          this.ceilingDb = -6.0;      // 耳保護上限リミッター (-18 〜 -1 dB)
-          this.attackMs = 5.0;        // アタック時間 (ms)
-          this.releaseMs = 140.0;     // リリース時間 (ms)
-
-          this.sourceMode = 'sim';    // 'sim' | 'mic'
-          this.outputMode = 'on';     // 'mute' | 'on'
-
-          // エンベロープ検出器状態（リニア振幅）
-          this.env = 1e-5;
-          this.smoothedGainDb = 0.0;
-          this.updateTimeConstants();
-
-          // テスト音源シミュレーター状態（遠くのささやき → 通常会話 → 近くの大きな声）
-          this.simSampleCounter = 0;
-          this.phase1 = 0;
-          this.phase2 = 0;
-          this.phase3 = 0;
-          this.pinkB0 = 0;
-          this.pinkB1 = 0;
-          this.pinkB2 = 0;
-
-          // メトリクス集計
-          this.lastInDb = -80;
-          this.lastOutDb = -80;
-          this.lastAppliedGainDb = 0;
-          this.maxPeakReductionDb = 0;
-          this.limiterTriggered = false;
-          this.simPhaseIndex = 0;
-        }
-
-        updateTimeConstants() {
-          const attSec = Math.max(0.0005, this.attackMs / 1000.0);
-          const relSec = Math.max(0.010, this.releaseMs / 1000.0);
-          this.attCoeff = 1.0 - Math.exp(-1.0 / (attSec * this.fs));
-          this.relCoeff = 1.0 - Math.exp(-1.0 / (relSec * this.fs));
-          // ゲイン変化そのもののスムージング（プチプチ音防止）
-          this.gainSmoothCoeff = 1.0 - Math.exp(-1.0 / (0.003 * this.fs));
-        }
-
-        setParam(key, val) {
-          if (key === 'softBoostDb') this.softBoostDb = val;
-          else if (key === 'compRatio') this.compRatio = val;
-          else if (key === 'compThreshDb') this.compThreshDb = val;
-          else if (key === 'noiseGateDb') this.noiseGateDb = val;
-          else if (key === 'ceilingDb') this.ceilingDb = val;
-          else if (key === 'attackMs') {
-            this.attackMs = val;
-            this.updateTimeConstants();
-          } else if (key === 'releaseMs') {
-            this.releaseMs = val;
-            this.updateTimeConstants();
-          } else if (key === 'sourceMode') {
-            this.sourceMode = val;
-            this.env = 1e-5;
-            this.smoothedGainDb = 0;
-          } else if (key === 'outputMode') {
-            this.outputMode = val;
-          }
-        }
-
-        // 入力レベル(dB)に対する目標ゲイン補正量(dB)を計算するWDRC伝達関数
-        computeTargetGainDb(inDb) {
-          const gate = this.noiseGateDb;
-          const kneepointLow = gate + 8.0; // ノイズゲートから弱音ブーストへの滑らかな移行帯
-          const thresh = this.compThreshDb;
-          const ratio = Math.max(1.0, this.compRatio);
-          const boost = this.softBoostDb;
-
-          let targetOutDb = inDb;
-
-          if (inDb <= gate) {
-            // 1. フロアノイズゲート領域：超微小ノイズは増幅せずわずかに減衰
-            const atten = Math.min(12.0, (gate - inDb) * 0.6);
-            targetOutDb = inDb - atten;
-          } else if (inDb < kneepointLow) {
-            // 2. ゲート〜ブースト移行ニー（滑らかに増幅を立ち上げる）
-            const t = (inDb - gate) / (kneepointLow - gate);
-            const smoothT = t * t * (3.0 - 2.0 * t);
-            targetOutDb = inDb + boost * smoothT;
-          } else if (inDb <= thresh) {
-            // 3. 弱音ブースト領域：遠くの声や小さな音を +boost dB 持ち上げる
-            //    thresh に近づくにつれて自然にブースト量を減らし、通常の会話レベルへ繋げる
-            const span = Math.max(6.0, thresh - kneepointLow);
-            const pos = (inDb - kneepointLow) / span; // 0.0 -> 1.0
-            // 曲線的にブーストをフェードアウト（小さな音ほど強く持ち上げる）
-            const effectiveBoost = boost * Math.pow(1.0 - pos, 0.75);
-            targetOutDb = inDb + effectiveBoost;
-          } else {
-            // 4. 強音コンプレッション領域：近くの大きな話し声を 1/ratio に圧縮
-            const overDb = inDb - thresh;
-            targetOutDb = thresh + (overDb / ratio);
-          }
-
-          // 5. 耳保護ブリックウォール・リミッター（Ceiling dB を絶対に超えさせない）
-          if (targetOutDb > this.ceilingDb) {
-            targetOutDb = this.ceilingDb;
-          }
-
-          return targetOutDb - inDb;
-        }
-
-        // 声量変化テスト音源ジェネレーター（約9秒周期で3段階の距離・声量をシミュレート）
-        generateTestVoiceSample() {
-          const twoPi = 2.0 * Math.PI;
-          const cycleSamples = this.fs * 9; // 9秒で1サイクル
-          const pos = this.simSampleCounter % cycleSamples;
-          const phaseIdx = Math.floor(pos / (this.fs * 3)); // 0: 遠くの小声, 1: 普通の会話, 2: 近くの大きな声
-          this.simPhaseIndex = phaseIdx;
-          this.simSampleCounter++;
-
-          // 母音フォルマント風の複合倍音＋子音ノイズ＋自然な発話リズム（音節エンベロープ）
-          const syllableFreq = phaseIdx === 0 ? 3.2 : (phaseIdx === 1 ? 4.0 : 4.8);
-          const syllableMod = Math.max(0.08, Math.pow(0.5 + 0.5 * Math.sin(twoPi * syllableFreq * (this.simSampleCounter / this.fs)), 1.6));
-
-          // ピッチの自然な揺らぎ（イントネーション）
-          const pitchBase = phaseIdx === 2 ? 175 : 145;
-          const f0 = pitchBase + 18 * Math.sin(twoPi * 1.3 * (this.simSampleCounter / this.fs));
-
-          this.phase1 = (this.phase1 + (twoPi * f0) / this.fs) % twoPi;
-          this.phase2 = (this.phase2 + (twoPi * f0 * 2.0) / this.fs) % twoPi;
-          this.phase3 = (this.phase3 + (twoPi * f0 * 3.0) / this.fs) % twoPi;
-
-          const white = Math.random() * 2.0 - 1.0;
-          this.pinkB0 = 0.997 * this.pinkB0 + white * 0.029;
-          this.pinkB1 = 0.985 * this.pinkB1 + white * 0.032;
-          const roomNoise = (this.pinkB0 + this.pinkB1) * 0.02; // うっすらした部屋ノイズ (-62dB付近)
-
-          const voiceCore = (
-            0.55 * Math.sin(this.phase1) +
-            0.30 * Math.sin(this.phase2 + 0.4) +
-            0.15 * Math.sin(this.phase3 + 0.9) +
-            white * 0.08
-          ) * syllableMod;
-
-          // フェーズごとの振幅設定
-          // 0: 遠くのささやき (-44 dB 付近)
-          // 1: 普通の会話 (-28 dB 付近)
-          // 2: 近くの大きな声 (-10 dB 付近)
-          let targetAmp = 0.008;
-          if (phaseIdx === 0) targetAmp = 0.009;
-          else if (phaseIdx === 1) targetAmp = 0.055;
-          else targetAmp = 0.42;
-
-          return voiceCore * targetAmp + roomNoise * 0.03;
-        }
-
-        processBlock(inChan, outBefore, outAfter, outAudio) {
-          const N = outBefore.length;
-          const isSim = (this.sourceMode === 'sim');
-          let blockPeakIn = 1e-6;
-          let blockPeakOut = 1e-6;
-          let blockGainSum = 0;
-          let blockMaxRed = 0;
-          let blockLimited = false;
-
-          for (let n = 0; n < N; n++) {
-            const x = isSim ? this.generateTestVoiceSample() : (inChan ? inChan[n] : 0);
-            const absX = Math.abs(x);
-
-            // 高速エンベロープ追従（ピーク検出 + アタック/リリース）
-            if (absX > this.env) {
-              this.env += this.attCoeff * (absX - this.env);
-            } else {
-              this.env += this.relCoeff * (absX - this.env);
-            }
-
-            const safeEnv = Math.max(1e-5, this.env);
-            const inDb = 20.0 * Math.log10(safeEnv);
-
-            // WDRC 目標ゲイン計算＆スムージング
-            const rawTargetGainDb = this.computeTargetGainDb(inDb);
-            this.smoothedGainDb += this.gainSmoothCoeff * (rawTargetGainDb - this.smoothedGainDb);
-
-            // dB -> リニアゲイン変換
-            const linearGain = Math.pow(10.0, this.smoothedGainDb / 20.0);
-            let y = x * linearGain;
-
-            // 最終ハード・ブリックウォール保護（サンプル単位の突発スパイク防止）
-            const ceilingLin = Math.pow(10.0, this.ceilingDb / 20.0);
-            if (Math.abs(y) > ceilingLin) {
-              y = Math.sign(y) * ceilingLin;
-              blockLimited = true;
-            }
-
-            outBefore[n] = x;
-            outAfter[n] = y;
-            outAudio[n] = (this.outputMode === 'mute') ? 0 : y;
-
-            if (absX > blockPeakIn) blockPeakIn = absX;
-            const absY = Math.abs(y);
-            if (absY > blockPeakOut) blockPeakOut = absY;
-            blockGainSum += this.smoothedGainDb;
-            if (this.smoothedGainDb < -blockMaxRed) {
-              blockMaxRed = -this.smoothedGainDb;
-            }
-          }
-
-          this.lastInDb = 20.0 * Math.log10(Math.max(1e-5, this.env));
-          this.lastOutDb = 20.0 * Math.log10(Math.max(1e-5, blockPeakOut));
-          this.lastAppliedGainDb = blockGainSum / N;
-          this.maxPeakReductionDb = blockMaxRed;
-          this.limiterTriggered = blockLimited;
-        }
-
-        getMetrics() {
-          return {
-            inDb: this.lastInDb,
-            outDb: this.lastOutDb,
-            gainDb: this.lastAppliedGainDb,
-            peakReductionDb: this.maxPeakReductionDb,
-            limited: this.limiterTriggered,
-            simPhaseIndex: this.simPhaseIndex
-          };
-        }
-      }
-    `;
-
-    // =========================================================================
-    // 2. アプリケーション状態 & DOM参照
-    // =========================================================================
-    let audioCtx = null;
-    let isRunning = false;
-    let micStream = null;
-    let dspNode = null;
-    let fallbackDspCore = null;
-    let useWorklet = false;
-
-    // Web Audio EQ & 分析ノード
-    let hpfNode = null;
-    let clarityEqNode = null;
-    let lpfNode = null;
-    let masterGainNode = null;
-    let analyserBefore = null;
-    let analyserAfter = null;
-    let animId = null;
-
-    const PRESETS = {
-      balanced: {
-        name: 'バランス集音（標準）',
-        softBoostDb: 16.0,
-        compRatio: 6.0,
-        compThreshDb: -28,
-        noiseGateDb: -58,
-        ceilingDb: -6.0,
-        hpfFreq: 140,
-        voiceClarityDb: 4.5,
-        lpfFreq: 6500,
-        attackMs: 5,
-        releaseMs: 140
-      },
-      whisper: {
-        name: '遠くの声・ささやき強調',
-        softBoostDb: 22.5,
-        compRatio: 5.0,
-        compThreshDb: -32,
-        noiseGateDb: -64,
-        ceilingDb: -6.0,
-        hpfFreq: 180,
-        voiceClarityDb: 8.5,
-        lpfFreq: 7500,
-        attackMs: 4,
-        releaseMs: 180
-      },
-      cafe: {
-        name: '騒がしい場所（カフェ・街中）',
-        softBoostDb: 11.0,
-        compRatio: 9.5,
-        compThreshDb: -30,
-        noiseGateDb: -50,
-        ceilingDb: -7.5,
-        hpfFreq: 260,
-        voiceClarityDb: 6.0,
-        lpfFreq: 5200,
-        attackMs: 2,
-        releaseMs: 100
-      },
-      lecture: {
-        name: '講義・テレビ視聴モード',
-        softBoostDb: 19.0,
-        compRatio: 10.0,
-        compThreshDb: -26,
-        noiseGateDb: -60,
-        ceilingDb: -5.0,
-        hpfFreq: 150,
-        voiceClarityDb: 6.5,
-        lpfFreq: 7000,
-        attackMs: 3,
-        releaseMs: 160
-      }
-    };
-
-    const state = {
-      sourceMode: 'sim',
-      outputMode: 'on',
-      selectedMicId: '',
-      selectedOutId: '',
-      masterVol: 0.65,
-      softBoostDb: 16.0,
-      compRatio: 6.0,
-      compThreshDb: -28,
-      noiseGateDb: -58,
-      ceilingDb: -6.0,
-      hpfFreq: 140,
-      voiceClarityDb: 4.5,
-      lpfFreq: 6500,
-      attackMs: 5,
-      releaseMs: 140,
-      liveMetrics: {
-        inDb: -80,
-        outDb: -80,
-        gainDb: 0,
-        peakReductionDb: 0,
-        limited: false,
-        simPhaseIndex: 0
-      },
-      smoothWaveZoom: 2.0
-    };
-
-    const el = {
-      startBtn: document.getElementById('startBtn'),
-      stopBtn: document.getElementById('stopBtn'),
-      refreshDevicesBtn: document.getElementById('refreshDevicesBtn'),
-      micDeviceSelect: document.getElementById('micDeviceSelect'),
-      outDeviceSelect: document.getElementById('outDeviceSelect'),
-      deviceCountBadge: document.getElementById('deviceCountBadge'),
-      sinkSupportBadge: document.getElementById('sinkSupportBadge'),
-      simInfoBox: document.getElementById('simInfoBox'),
-      simPhaseBadge: document.getElementById('simPhaseBadge'),
-
-      statusDot: document.getElementById('statusDot'),
-      statusPing: document.getElementById('statusPing'),
-      engineBadge: document.getElementById('engineBadge'),
-      messageBox: document.getElementById('messageBox'),
-      waveOverlay: document.getElementById('waveOverlay'),
-      activePresetLabel: document.getElementById('activePresetLabel'),
-
-      metricInDb: document.getElementById('metricInDb'),
-      metricInDesc: document.getElementById('metricInDesc'),
-      inputZoneBadge: document.getElementById('inputZoneBadge'),
-      metricGainDb: document.getElementById('metricGainDb'),
-      gainReduceBar: document.getElementById('gainReduceBar'),
-      gainBoostBar: document.getElementById('gainBoostBar'),
-      metricOutDb: document.getElementById('metricOutDb'),
-      limiterActiveBadge: document.getElementById('limiterActiveBadge'),
-      metricActionState: document.getElementById('metricActionState'),
-      metricActionSub: document.getElementById('metricActionSub'),
-      peakReductionLabel: document.getElementById('peakReductionLabel'),
-
-      masterVolSlider: document.getElementById('masterVolSlider'),
-      masterVolVal: document.getElementById('masterVolVal'),
-      softBoostSlider: document.getElementById('softBoostSlider'),
-      softBoostVal: document.getElementById('softBoostVal'),
-      compRatioSlider: document.getElementById('compRatioSlider'),
-      compRatioVal: document.getElementById('compRatioVal'),
-      compThreshSlider: document.getElementById('compThreshSlider'),
-      compThreshVal: document.getElementById('compThreshVal'),
-      noiseGateSlider: document.getElementById('noiseGateSlider'),
-      noiseGateVal: document.getElementById('noiseGateVal'),
-      ceilingSlider: document.getElementById('ceilingSlider'),
-      ceilingVal: document.getElementById('ceilingVal'),
-
-      hpfSlider: document.getElementById('hpfSlider'),
-      hpfVal: document.getElementById('hpfVal'),
-      voiceClaritySlider: document.getElementById('voiceClaritySlider'),
-      voiceClarityVal: document.getElementById('voiceClarityVal'),
-      lpfSlider: document.getElementById('lpfSlider'),
-      lpfVal: document.getElementById('lpfVal'),
-      attackSlider: document.getElementById('attackSlider'),
-      attackVal: document.getElementById('attackVal'),
-      releaseSlider: document.getElementById('releaseSlider'),
-      releaseVal: document.getElementById('releaseVal'),
-
-      curveCanvas: document.getElementById('curveCanvas'),
-      curveContainer: document.getElementById('curveContainer'),
-      waveCanvas: document.getElementById('waveCanvas'),
-      waveContainer: document.getElementById('waveContainer')
-    };
-
-    const curveCtx = el.curveCanvas.getContext('2d');
-    const waveCtx = el.waveCanvas.getContext('2d');
-
-    // =========================================================================
-    // 3. イヤホンマイク＆オーディオデバイス列挙・ホットプラグ対応
-    // =========================================================================
-    function formatMicDeviceLabel(device, index) {
-      const raw = device.label || `マイク入力 ${index + 1}`;
-      const lower = raw.toLowerCase();
-      const isEarphoneOrExternal = /headset|earphone|headphone|airpods|earbuds|external|usb|inline|hands-free|bluetooth|mic/.test(lower);
-      const isBuiltIn = /built-in|internal|内蔵|array/.test(lower);
-
-      if (isEarphoneOrExternal && !isBuiltIn) {
-        return `🎧 [イヤホン/外部マイク] ${raw}`;
-      }
-      if (isBuiltIn) {
-        return `💻 [本体内蔵マイク] ${raw}`;
-      }
-      return `🎙️ ${raw}`;
-    }
-
-    async function enumerateAudioDevices(requestPermissionIfNeeded = false) {
-      if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) {
-        showMessage('このブラウザはオーディオデバイス一覧の取得に対応していません。', 'error');
-        return;
-      }
-
-      try {
-        let tempDevices = await navigator.mediaDevices.enumerateDevices();
-        const hasLabels = tempDevices.some(d => d.kind === 'audioinput' && d.label);
-
-        if (!hasLabels && requestPermissionIfNeeded) {
-          const tempStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-          tempStream.getTracks().forEach(t => t.stop());
-          tempDevices = await navigator.mediaDevices.enumerateDevices();
-        }
-
-        const inputs = tempDevices.filter(d => d.kind === 'audioinput');
-        const outputs = tempDevices.filter(d => d.kind === 'audiooutput');
-
-        const prevMic = state.selectedMicId;
-        el.micDeviceSelect.innerHTML = '';
-        if (inputs.length === 0) {
-          el.micDeviceSelect.innerHTML = '<option value="">マイクデバイスが見つかりません</option>';
-        } else {
-          inputs.forEach((dev, idx) => {
-            const opt = document.createElement('option');
-            opt.value = dev.deviceId;
-            opt.textContent = formatMicDeviceLabel(dev, idx);
-            el.micDeviceSelect.appendChild(opt);
-          });
-
-          if (inputs.some(d => d.deviceId === prevMic)) {
-            el.micDeviceSelect.value = prevMic;
-          } else {
-            const preferred = inputs.find(d => /headset|earphone|headphone|airpods|external|usb/.test((d.label || '').toLowerCase()));
-            el.micDeviceSelect.value = preferred ? preferred.deviceId : inputs[0].deviceId;
-          }
-          state.selectedMicId = el.micDeviceSelect.value;
-        }
-        el.deviceCountBadge.textContent = `入力 ${inputs.length}件検出`;
-
-        const supportsSinkId = (typeof AudioContext !== 'undefined' && 'setSinkId' in AudioContext.prototype) ||
-                               ('setSinkId' in HTMLMediaElement.prototype);
-
-        if (supportsSinkId && outputs.length > 0) {
-          el.outDeviceSelect.disabled = false;
-          el.outDeviceSelect.className = 'w-full bg-slate-900 border border-slate-700 text-slate-100 text-xs rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-emerald-500';
-          el.sinkSupportBadge.textContent = '出力先切替対応';
-          el.sinkSupportBadge.className = 'text-[10px] font-mono text-emerald-400';
-
-          el.outDeviceSelect.innerHTML = '';
-          outputs.forEach((dev, idx) => {
-            const opt = document.createElement('option');
-            opt.value = dev.deviceId;
-            opt.textContent = dev.label ? `🔊 ${dev.label}` : `🔊 出力デバイス ${idx + 1}`;
-            el.outDeviceSelect.appendChild(opt);
-          });
-          if (outputs.some(d => d.deviceId === state.selectedOutId)) {
-            el.outDeviceSelect.value = state.selectedOutId;
-          } else {
-            state.selectedOutId = el.outDeviceSelect.value;
-          }
-        } else {
-          el.outDeviceSelect.disabled = true;
-          el.sinkSupportBadge.textContent = 'OS標準出力を使用';
-        }
-      } catch (err) {
-        console.warn('Device enumeration error:', err);
-        showMessage(`マイクデバイスの取得に失敗しました: ${err.message || err}`, 'error');
-      }
-    }
-
-    if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) {
-      navigator.mediaDevices.addEventListener('devicechange', async () => {
-        await enumerateAudioDevices(false);
-        showMessage('🎧 オーディオデバイスの接続状態が変化しました。イヤホンマイク一覧を自動更新しました。', 'info');
-      });
-    }
-
-    el.refreshDevicesBtn.addEventListener('click', async () => {
-      await enumerateAudioDevices(true);
-      showMessage('接続されているマイク・イヤホンデバイスを再スキャンしました。', 'info');
-    });
-
-    el.micDeviceSelect.addEventListener('change', async (e) => {
-      state.selectedMicId = e.target.value;
-      if (isRunning && state.sourceMode === 'mic') {
-        await stopEngine();
-        await startEngine();
-        showMessage('選択したイヤホン/マイクに切り替えました。', 'info');
-      }
-    });
-
-    el.outDeviceSelect.addEventListener('change', async (e) => {
-      state.selectedOutId = e.target.value;
-      if (audioCtx && typeof audioCtx.setSinkId === 'function' && state.selectedOutId) {
-        try {
-          await audioCtx.setSinkId(state.selectedOutId);
-          showMessage('音声出力先デバイスを切り替えました。', 'info');
-        } catch (err) {}
-      }
-    });
-
-    // =========================================================================
-    // 4. 通知・キャンバスセットアップ・I/Oカーブ描画
-    // =========================================================================
-    function showMessage(text, type = 'info') {
-      el.messageBox.classList.remove(
-        'hidden',
-        'bg-rose-950/80', 'border-rose-500/40', 'text-rose-200',
-        'bg-cyan-950/80', 'border-cyan-500/40', 'text-cyan-200',
-        'bg-amber-950/80', 'border-amber-500/40', 'text-amber-200'
-      );
-      if (type === 'error') el.messageBox.classList.add('bg-rose-950/80', 'border-rose-500/40', 'text-rose-200');
-      else if (type === 'warn') el.messageBox.classList.add('bg-amber-950/80', 'border-amber-500/40', 'text-amber-200');
-      else el.messageBox.classList.add('bg-cyan-950/80', 'border-cyan-500/40', 'text-cyan-200');
-      el.messageBox.textContent = text;
-    }
-
-    function hideMessage() {
-      el.messageBox.classList.add('hidden');
-    }
-
-    function setupCanvas(canvas, container, ctx) {
-      const rect = container.getBoundingClientRect();
-      const dpr = window.devicePixelRatio || 1;
-      canvas.width = Math.max(1, Math.floor(rect.width * dpr));
-      canvas.height = Math.max(1, Math.floor(rect.height * dpr));
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    }
-
-    function resizeAllCanvases() {
-      setupCanvas(el.curveCanvas, el.curveContainer, curveCtx);
-      setupCanvas(el.waveCanvas, el.waveContainer, waveCtx);
-      drawIoCurve();
-      if (!isRunning) drawIdleWave();
-    }
-
-    function drawIdleWave() {
-      const rect = el.waveContainer.getBoundingClientRect();
-      waveCtx.clearRect(0, 0, rect.width, rect.height);
-      waveCtx.strokeStyle = '#1e293b';
-      waveCtx.beginPath();
-      waveCtx.moveTo(0, rect.height / 2);
-      waveCtx.lineTo(rect.width, rect.height / 2);
-      waveCtx.stroke();
-    }
-
-    // JS側でも現在のスライダー値からI/Oカーブを計算して描画
-    function evalTransferCurveDb(inDb) {
-      const gate = state.noiseGateDb;
-      const kneepointLow = gate + 8.0;
-      const thresh = state.compThreshDb;
-      const ratio = Math.max(1.0, state.compRatio);
-      const boost = state.softBoostDb;
-
-      let targetOutDb = inDb;
-      if (inDb <= gate) {
-        const atten = Math.min(12.0, (gate - inDb) * 0.6);
-        targetOutDb = inDb - atten;
-      } else if (inDb < kneepointLow) {
-        const t = (inDb - gate) / (kneepointLow - gate);
-        const smoothT = t * t * (3.0 - 2.0 * t);
-        targetOutDb = inDb + boost * smoothT;
-      } else if (inDb <= thresh) {
-        const span = Math.max(6.0, thresh - kneepointLow);
-        const pos = (inDb - kneepointLow) / span;
-        const effectiveBoost = boost * Math.pow(1.0 - pos, 0.75);
-        targetOutDb = inDb + effectiveBoost;
-      } else {
-        const overDb = inDb - thresh;
-        targetOutDb = thresh + (overDb / ratio);
-      }
-
-      if (targetOutDb > state.ceilingDb) {
-        targetOutDb = state.ceilingDb;
-      }
-      return targetOutDb;
-    }
-
-    function drawIoCurve() {
-      const rect = el.curveContainer.getBoundingClientRect();
-      const w = rect.width;
-      const h = rect.height;
-      curveCtx.clearRect(0, 0, w, h);
-
-      const padL = 34;
-      const padR = 14;
-      const padT = 14;
-      const padB = 26;
-      const plotW = Math.max(10, w - padL - padR);
-      const plotH = Math.max(10, h - padT - padB);
-
-      const minDb = -75;
-      const maxDb = 0;
-
-      const dbToX = (db) => padL + ((db - minDb) / (maxDb - minDb)) * plotW;
-      const dbToY = (db) => padT + plotH - ((db - minDb) / (maxDb - minDb)) * plotH;
-
-      // 背景ゾーン色分け（ノイズゲート / 弱音ブースト / 強音抑制）
-      const xGate = dbToX(state.noiseGateDb);
-      const xThresh = dbToX(state.compThreshDb);
-
-      curveCtx.fillStyle = 'rgba(100, 116, 139, 0.08)';
-      curveCtx.fillRect(padL, padT, Math.max(0, xGate - padL), plotH);
-
-      curveCtx.fillStyle = 'rgba(16, 185, 129, 0.08)';
-      curveCtx.fillRect(xGate, padT, Math.max(0, xThresh - xGate), plotH);
-
-      curveCtx.fillStyle = 'rgba(245, 158, 11, 0.09)';
-      curveCtx.fillRect(xThresh, padT, Math.max(0, padL + plotW - xThresh), plotH);
-
-      // 目盛りグリッド
-      curveCtx.strokeStyle = 'rgba(51, 65, 85, 0.55)';
-      curveCtx.lineWidth = 1;
-      curveCtx.fillStyle = '#64748b';
-      curveCtx.font = '9px JetBrains Mono';
-
-      [-60, -45, -30, -15, 0].forEach(db => {
-        const x = dbToX(db);
-        const y = dbToY(db);
-        curveCtx.beginPath();
-        curveCtx.moveTo(x, padT);
-        curveCtx.lineTo(x, padT + plotH);
-        curveCtx.stroke();
-
-        curveCtx.beginPath();
-        curveCtx.moveTo(padL, y);
-        curveCtx.lineTo(padL + plotW, y);
-        curveCtx.stroke();
-
-        curveCtx.fillText(`${db}`, x - 9, padT + plotH + 14);
-        curveCtx.fillText(`${db}`, 4, y + 3);
-      });
-
-      // 1:1 基準線（点線）
-      curveCtx.save();
-      curveCtx.strokeStyle = 'rgba(148, 163, 184, 0.45)';
-      curveCtx.setLineDash([4, 4]);
-      curveCtx.lineWidth = 1.2;
-      curveCtx.beginPath();
-      curveCtx.moveTo(dbToX(minDb), dbToY(minDb));
-      curveCtx.lineTo(dbToX(maxDb), dbToY(maxDb));
-      curveCtx.stroke();
-      curveCtx.restore();
-
-      // 耳保護 Ceiling ライン
-      const yCeil = dbToY(state.ceilingDb);
-      curveCtx.save();
-      curveCtx.strokeStyle = 'rgba(244, 63, 94, 0.5)';
-      curveCtx.setLineDash([2, 3]);
-      curveCtx.beginPath();
-      curveCtx.moveTo(padL, yCeil);
-      curveCtx.lineTo(padL + plotW, yCeil);
-      curveCtx.stroke();
-      curveCtx.restore();
-
-      // WDRC 伝達カーブ描画（区間ごとに色分け）
-      const steps = 120;
-      for (let i = 0; i < steps; i++) {
-        const d1 = minDb + (i / steps) * (maxDb - minDb);
-        const d2 = minDb + ((i + 1) / steps) * (maxDb - minDb);
-        const o1 = evalTransferCurveDb(d1);
-        const o2 = evalTransferCurveDb(d2);
-
-        let strokeCol = '#10b981'; // 弱音ブースト
-        if (d1 <= state.noiseGateDb) strokeCol = '#64748b'; // ゲート
-        else if (d1 > state.compThreshDb) strokeCol = '#f59e0b'; // 強音抑制
-
-        curveCtx.strokeStyle = strokeCol;
-        curveCtx.lineWidth = 2.8;
-        curveCtx.beginPath();
-        curveCtx.moveTo(dbToX(d1), dbToY(o1));
-        curveCtx.lineTo(dbToX(d2), dbToY(o2));
-        curveCtx.stroke();
-      }
-
-      // リアルタイム動作ドット（現在の入力dB → 出力dB）
-      if (isRunning) {
-        const curIn = Math.max(minDb, Math.min(maxDb, state.liveMetrics.inDb));
-        const curOut = Math.max(minDb, Math.min(maxDb, evalTransferCurveDb(curIn)));
-        const px = dbToX(curIn);
-        const py = dbToY(curOut);
-
-        // 補助クロスヘア
-        curveCtx.strokeStyle = 'rgba(255, 255, 255, 0.25)';
-        curveCtx.lineWidth = 1;
-        curveCtx.beginPath();
-        curveCtx.moveTo(px, padT + plotH);
-        curveCtx.lineTo(px, py);
-        curveCtx.lineTo(padL, py);
-        curveCtx.stroke();
-
-        // 光るドット
-        const isBoosting = (curOut - curIn) > 0.5;
-        const isReducing = (curOut - curIn) < -0.5;
-        const dotColor = isReducing ? '#fbbf24' : (isBoosting ? '#34d399' : '#22d3ee');
-
-        curveCtx.beginPath();
-        curveCtx.arc(px, py, 8, 0, Math.PI * 2);
-        curveCtx.fillStyle = isReducing ? 'rgba(251, 191, 36, 0.28)' : 'rgba(52, 211, 153, 0.28)';
-        curveCtx.fill();
-
-        curveCtx.beginPath();
-        curveCtx.arc(px, py, 4.5, 0, Math.PI * 2);
-        curveCtx.fillStyle = dotColor;
-        curveCtx.fill();
-        curveCtx.strokeStyle = '#0f172a';
-        curveCtx.lineWidth = 1.5;
-        curveCtx.stroke();
-      }
-
-      // 軸ラベル
-      curveCtx.fillStyle = '#94a3b8';
-      curveCtx.font = '10px Inter';
-      curveCtx.fillText('入力 (dB) →', padL + plotW - 56, h - 4);
-      curveCtx.fillText('出力', 4, 11);
-    }
-
-    window.addEventListener('resize', resizeAllCanvases);
-    window.addEventListener('load', () => {
-      resizeAllCanvases();
-      enumerateAudioDevices(false);
-    });
-
-    // =========================================================================
-    // 5. パラメータ送信 & プリセット適用
-    // =========================================================================
-    function sendDspParam(key, value) {
-      if (!isRunning) return;
-      if (useWorklet && dspNode && dspNode.port) {
-        dspNode.port.postMessage({ type: 'param', key, value });
-      } else if (fallbackDspCore) {
-        fallbackDspCore.setParam(key, value);
-      }
-    }
-
-    function updateEqNodes() {
-      if (!audioCtx) return;
-      const now = audioCtx.currentTime;
-      if (hpfNode) hpfNode.frequency.setTargetAtTime(state.hpfFreq, now, 0.02);
-      if (clarityEqNode) clarityEqNode.gain.setTargetAtTime(state.voiceClarityDb, now, 0.02);
-      if (lpfNode) lpfNode.frequency.setTargetAtTime(state.lpfFreq, now, 0.02);
-      if (masterGainNode) masterGainNode.gain.setTargetAtTime(state.masterVol, now, 0.02);
-    }
-
-    function applyPreset(presetKey) {
-      const p = PRESETS[presetKey];
-      if (!p) return;
-
-      state.softBoostDb = p.softBoostDb;
-      state.compRatio = p.compRatio;
-      state.compThreshDb = p.compThreshDb;
-      state.noiseGateDb = p.noiseGateDb;
-      state.ceilingDb = p.ceilingDb;
-      state.hpfFreq = p.hpfFreq;
-      state.voiceClarityDb = p.voiceClarityDb;
-      state.lpfFreq = p.lpfFreq;
-      state.attackMs = p.attackMs;
-      state.releaseMs = p.releaseMs;
-
-      // スライダーUI同期
-      el.softBoostSlider.value = p.softBoostDb;
-      el.softBoostVal.textContent = `+${p.softBoostDb.toFixed(1)} dB`;
-
-      el.compRatioSlider.value = p.compRatio;
-      el.compRatioVal.textContent = `${p.compRatio.toFixed(1)} : 1`;
-
-      el.compThreshSlider.value = p.compThreshDb;
-      el.compThreshVal.textContent = `${p.compThreshDb} dB`;
-
-      el.noiseGateSlider.value = p.noiseGateDb;
-      el.noiseGateVal.textContent = `${p.noiseGateDb} dB`;
-
-      el.ceilingSlider.value = p.ceilingDb;
-      el.ceilingVal.textContent = `${p.ceilingDb.toFixed(1)} dB`;
-
-      el.hpfSlider.value = p.hpfFreq;
-      el.hpfVal.textContent = `${p.hpfFreq} Hz`;
-
-      el.voiceClaritySlider.value = p.voiceClarityDb;
-      el.voiceClarityVal.textContent = `${p.voiceClarityDb >= 0 ? '+' : ''}${p.voiceClarityDb.toFixed(1)} dB`;
-
-      el.lpfSlider.value = p.lpfFreq;
-      el.lpfVal.textContent = `${p.lpfFreq} Hz`;
-
-      el.attackSlider.value = p.attackMs;
-      el.attackVal.textContent = `${p.attackMs} ms`;
-
-      el.releaseSlider.value = p.releaseMs;
-      el.releaseVal.textContent = `${p.releaseMs} ms`;
-
-      el.activePresetLabel.textContent = `現在: ${p.name}`;
-
-      // ボタンのアクティブスタイル更新
-      document.querySelectorAll('.preset-btn').forEach(btn => {
-        const active = btn.dataset.preset === presetKey;
-        btn.className = active
-          ? 'preset-btn text-left p-3 rounded-xl border transition bg-emerald-500/15 border-emerald-500 text-white shadow'
-          : 'preset-btn text-left p-3 rounded-xl border transition bg-slate-950 border-slate-800 text-slate-300 hover:border-slate-700';
-      });
-
-      // DSP & EQへ反映
-      sendDspParam('softBoostDb', state.softBoostDb);
-      sendDspParam('compRatio', state.compRatio);
-      sendDspParam('compThreshDb', state.compThreshDb);
-      sendDspParam('noiseGateDb', state.noiseGateDb);
-      sendDspParam('ceilingDb', state.ceilingDb);
-      sendDspParam('attackMs', state.attackMs);
-      sendDspParam('releaseMs', state.releaseMs);
-      updateEqNodes();
-      drawIoCurve();
-    }
-
-    document.querySelectorAll('.preset-btn').forEach(btn => {
-      btn.addEventListener('click', () => applyPreset(btn.dataset.preset));
-    });
-
-    // =========================================================================
-    // 6. コントロールイベントバインディング
-    // =========================================================================
-    document.querySelectorAll('.source-btn').forEach(btn => {
-      btn.addEventListener('click', async () => {
-        const nextSource = btn.dataset.source;
-        if (state.sourceMode === nextSource) return;
-        state.sourceMode = nextSource;
-
-        document.querySelectorAll('.source-btn').forEach(b => {
-          const active = b.dataset.source === nextSource;
-          b.className = active
-            ? 'source-btn py-2 px-2.5 rounded-xl text-xs font-bold border transition bg-emerald-500/15 border-emerald-500 text-emerald-300'
-            : 'source-btn py-2 px-2.5 rounded-xl text-xs font-bold border transition bg-slate-950 border-slate-800 text-slate-400 hover:text-white';
+    <!-- BOTTOM MODE SELECTOR & SHUTTER DECK -->
+    <footer class="z-30 w-full bg-black/95 pt-2 pb-4 px-4 flex flex-col items-center gap-2.5 border-t border-white/10">
+        <div id="modeTabs" class="w-full max-w-md flex items-center justify-between overflow-x-auto no-scrollbar gap-1 px-1">
+            <button data-mode="photo" class="mode-tab px-3 py-1 rounded-full text-xs font-bold tracking-wide transition whitespace-nowrap bg-amber-400/20 text-amber-400 border border-amber-400/40">
+                写真
+            </button>
+            <button data-mode="video" class="mode-tab px-3 py-1 rounded-full text-xs font-medium tracking-wide transition whitespace-nowrap text-gray-400 hover:text-white">
+                動画
+            </button>
+            <button data-mode="tracking" class="mode-tab px-3 py-1 rounded-full text-xs font-medium tracking-wide transition whitespace-nowrap text-gray-400 hover:text-white flex items-center gap-1">
+                <i class="fa-solid fa-person-walking text-[11px]"></i>AI追尾動画
+            </button>
+            <button data-mode="longexposure" class="mode-tab px-3 py-1 rounded-full text-xs font-medium tracking-wide transition whitespace-nowrap text-gray-400 hover:text-white">
+                長時間露光
+            </button>
+            <button data-mode="moon" class="mode-tab px-3 py-1 rounded-full text-xs font-medium tracking-wide transition whitespace-nowrap text-gray-400 hover:text-white flex items-center gap-1">
+                <i class="fa-solid fa-moon text-[11px]"></i>月撮影
+            </button>
+        </div>
+
+        <div class="w-full max-w-md flex items-center justify-between px-4">
+            <!-- Gallery Thumbnail Preview -->
+            <button id="openGalleryBtn" class="relative w-[50px] h-[50px] rounded-2xl bg-neutral-800 border-2 border-white/25 overflow-hidden flex items-center justify-center active:scale-90 transition shadow-lg group">
+                <img id="galleryThumbImg" class="hidden w-full h-full object-cover" alt="最新メディア">
+                <i id="galleryPlaceholderIcon" class="fa-solid fa-images text-gray-400 text-lg group-hover:text-white"></i>
+                <span id="mediaCountBadge" class="hidden absolute -top-1 -right-1 bg-amber-400 text-black text-[10px] font-bold w-5 h-5 rounded-full flex items-center justify-center shadow">0</span>
+            </button>
+
+            <!-- Multi-Function Silent Shutter Button -->
+            <div class="relative flex items-center justify-center">
+                <svg class="w-[76px] h-[76px] -rotate-90 pointer-events-none" viewBox="0 0 80 80">
+                    <circle cx="40" cy="40" r="36" stroke="rgba(255,255,255,0.2)" stroke-width="4" fill="none" />
+                    <circle id="shutterProgressRing" cx="40" cy="40" r="36" stroke="#facc15" stroke-width="4" fill="none"
+                            stroke-dasharray="226.2" stroke-dashoffset="226.2" stroke-linecap="round" />
+                </svg>
+
+                <button id="shutterBtn" class="absolute w-[60px] h-[60px] rounded-full bg-white active:scale-90 transition-all duration-150 flex items-center justify-center shadow-[0_0_20px_rgba(255,255,255,0.25)]" aria-label="無音シャッター">
+                    <div id="shutterInner" class="w-[52px] h-[52px] rounded-full border-2 border-black/15 bg-white transition-all duration-200 flex items-center justify-center">
+                        <i id="shutterModeIcon" class="fa-solid fa-camera text-neutral-800 text-lg opacity-80"></i>
+                    </div>
+                </button>
+            </div>
+
+            <!-- Right Subject Filter Button -->
+            <button id="rightActionBtn" class="w-[50px] h-[50px] rounded-2xl bg-white/10 hover:bg-white/20 border border-white/15 flex flex-col items-center justify-center text-gray-200 active:scale-90 transition" title="検出対象切替">
+                <i id="rightActionIcon" class="fa-solid fa-paw text-base text-amber-300"></i>
+                <span id="rightActionLabel" class="text-[9px] mt-0.5 text-gray-300">動物/人</span>
+            </button>
+        </div>
+    </footer>
+
+    <!-- SILENT MEDIA GALLERY MODAL -->
+    <div id="galleryModal" class="hidden fixed inset-0 z-50 bg-black/95 backdrop-blur-xl flex flex-col">
+        <div class="px-4 py-3 border-b border-white/10 flex items-center justify-between">
+            <div class="flex items-center gap-2">
+                <i class="fa-solid fa-photo-film text-amber-400"></i>
+                <h2 class="font-bold text-base">無音カメラギャラリー</h2>
+                <span id="galleryTotalText" class="text-xs text-gray-400">(0件)</span>
+            </div>
+            <button id="closeGalleryBtn" class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+
+        <div id="galleryPreviewArea" class="flex-1 flex flex-col items-center justify-center p-4 overflow-hidden relative">
+            <div id="emptyGalleryMsg" class="text-center text-gray-500">
+                <i class="fa-regular fa-image text-4xl mb-2 block"></i>
+                <p class="text-sm">撮影した写真・動画がここに保存されます</p>
+            </div>
+            <img id="previewImage" class="hidden max-h-[62dvh] max-w-full rounded-xl shadow-2xl object-contain border border-white/10" alt="プレビュー">
+            <video id="previewVideo" class="hidden max-h-[62dvh] max-w-full rounded-xl shadow-2xl border border-white/10" controls playsinline></video>
+            
+            <div id="previewActions" class="hidden mt-4 flex items-center gap-3">
+                <span id="previewMetaBadge" class="text-xs bg-white/10 px-3 py-1.5 rounded-full text-gray-300"></span>
+                <a id="downloadMediaBtn" href="#" download="silent_capture.png" class="bg-amber-400 hover:bg-amber-300 text-black font-bold text-xs px-4 py-2 rounded-full flex items-center gap-1.5 shadow-lg transition">
+                    <i class="fa-solid fa-download"></i>
+                    <span>端末に保存</span>
+                </a>
+                <button id="deleteMediaBtn" class="bg-red-500/20 hover:bg-red-500/40 text-red-300 border border-red-500/30 text-xs px-3 py-2 rounded-full transition">
+                    <i class="fa-solid fa-trash"></i>
+                </button>
+            </div>
+        </div>
+
+        <div id="galleryStrip" class="h-24 border-t border-white/10 px-4 py-2 flex items-center gap-2.5 overflow-x-auto bg-neutral-950"></div>
+    </div>
+
+    <script>
+        /**
+         * ============================================================================
+         * SILENT PRO CAMERA STUDIO v3
+         * - 100% Real Hardware Camera Pipeline (Zero synthetic/fake imagery)
+         * - Clean Lens Switching Veil (No stale/glitched frames during front/rear toggle)
+         * - Maximum Sensor Resolution & Hardware Capabilities Unlocking (4K / 60fps / AF)
+         * - Distance-Adaptive Auto-Zoom in AI Tracking Mode
+         * - Continuous Background Laplacian Autofocus + Auto-Exposure in Moon Mode
+         * - Real-Time Astronomical Moon Position Finder (GPS + Compass + Meeus Ephemeris)
+         * ============================================================================
+         */
+
+        const rawVideo = document.getElementById('rawVideo');
+        const mainCanvas = document.getElementById('mainCanvas');
+        const mainCtx = mainCanvas.getContext('2d', { willReadFrequently: true, alpha: false });
+        const overlayCanvas = document.getElementById('overlayCanvas');
+        const overlayCtx = overlayCanvas.getContext('2d');
+        const bufferCanvas = document.getElementById('bufferCanvas');
+        const bufferCtx = bufferCanvas.getContext('2d', { willReadFrequently: true, alpha: false });
+        const moonPipCanvas = document.getElementById('moonPipCanvas');
+        const moonPipCtx = moonPipCanvas.getContext('2d');
+        const zoomRulerCanvas = document.getElementById('zoomRulerCanvas');
+        const zoomRulerCtx = zoomRulerCanvas.getContext('2d');
+        const histogramCanvas = document.getElementById('histogramCanvas');
+        const histogramCtx = histogramCanvas.getContext('2d');
+
+        // Enable highest-quality bicubic resampling on all contexts
+        [mainCtx, bufferCtx, moonPipCtx].forEach(ctx => {
+            ctx.imageSmoothingEnabled = true;
+            ctx.imageSmoothingQuality = 'high';
         });
 
-        if (nextSource === 'mic') {
-          el.simInfoBox.classList.add('hidden');
-          await enumerateAudioDevices(true);
-          // ライブマイク切替時はハウリング防止のため最初はミュートから開始
-          setOutputMode('mute');
-          showMessage('🎧 ライブマイクモードに切り替えました。ハウリング防止のため最初は「モニターのみ(ミュート)」に設定しています。有線イヤホンを装着してから「集音出力 ON」にしてください。', 'warn');
-        } else {
-          el.simInfoBox.classList.remove('hidden');
-          setOutputMode('on');
-          hideMessage();
-        }
+        const state = {
+            mode: 'photo', // 'photo' | 'video' | 'tracking' | 'longexposure' | 'moon'
+            facingMode: 'environment',
+            stream: null,
+            videoTrack: null,
+            trackCapabilities: null,
+            isCameraReady: false,
+            isSwitchingCamera: false,
 
-        if (isRunning) {
-          await stopEngine();
-          await startEngine();
-        }
-      });
-    });
+            // Universal iPhone-Style Smooth Zoom
+            targetZoom: 1.0,
+            currentZoom: 1.0,
+            minZoom: 0.6,
+            maxZoom: 30.0,
+            isZoomWheelOpen: false,
 
-    function setOutputMode(mode) {
-      state.outputMode = mode;
-      document.querySelectorAll('.out-btn').forEach(b => {
-        const active = b.dataset.out === mode;
-        if (active) {
-          const color = mode === 'on' ? 'bg-emerald-500 text-slate-950' : 'bg-slate-700 text-white';
-          b.className = `out-btn py-2 px-2 rounded-lg text-xs font-bold transition shadow ${color}`;
-        } else {
-          b.className = 'out-btn py-2 px-2 rounded-lg text-xs font-bold transition text-slate-400 hover:text-white';
-        }
-      });
-      sendDspParam('outputMode', mode);
-    }
+            // Image & Pro Controls
+            exposure: 0,
+            colorFilter: 'natural',
+            showGrid: false,
+            showHistogram: false,
+            showLevel: false,
 
-    document.querySelectorAll('.out-btn').forEach(btn => {
-      btn.addEventListener('click', () => setOutputMode(btn.dataset.out));
-    });
+            // Video & Burst
+            isRecording: false,
+            mediaRecorder: null,
+            recordedChunks: [],
+            recordStartTime: 0,
+            timerInterval: null,
+            burstInterval: null,
+            burstCount: 0,
 
-    // スライダー群
-    el.masterVolSlider.addEventListener('input', (e) => {
-      const pct = parseInt(e.target.value, 10);
-      state.masterVol = pct / 100;
-      el.masterVolVal.textContent = `${pct}%`;
-      updateEqNodes();
-    });
+            // AI Auto-Tracking + Distance-Adaptive Auto-Zoom
+            cocoModel: null,
+            isModelLoading: false,
+            detections: [],
+            lockedTarget: null, // { class, normX, normY, normHeight, normArea }
+            smoothCamX: 0.5,
+            smoothCamY: 0.5,
+            autoDistanceZoom: true,
+            desiredFramingHeight: 0.34, // Target subject height fraction (34% of frame)
+            lastDetectTime: 0,
+            filterAnimalsOnly: false,
 
-    el.softBoostSlider.addEventListener('input', (e) => {
-      state.softBoostDb = parseFloat(e.target.value);
-      el.softBoostVal.textContent = `+${state.softBoostDb.toFixed(1)} dB`;
-      sendDspParam('softBoostDb', state.softBoostDb);
-      drawIoCurve();
-    });
+            // Long Exposure
+            isLongExposing: false,
+            leBlendMode: 'lighten',
+            leDurationSec: 4,
+            leStartTime: 0,
+            leFrameCount: 0,
+            leAccumData: null,
 
-    el.compRatioSlider.addEventListener('input', (e) => {
-      state.compRatio = parseFloat(e.target.value);
-      el.compRatioVal.textContent = `${state.compRatio.toFixed(1)} : 1`;
-      sendDspParam('compRatio', state.compRatio);
-      drawIoCurve();
-    });
+            // Moon Mode: Continuous Background AF + Auto-Brightness + AR Sky Ephemeris
+            moonAutoAe: true,
+            moonDynamicGain: 1.0,
+            moonSharpnessScore: 0,
+            moonPeakSharpness: 0,
+            moonAfState: 'searching', // 'searching' | 'locked'
+            moonFocusSweepVal: 0.92,
+            moonFocusDir: 1,
+            lastAfStepTime: 0,
 
-    el.compThreshSlider.addEventListener('input', (e) => {
-      state.compThreshDb = parseInt(e.target.value, 10);
-      el.compThreshVal.textContent = `${state.compThreshDb} dB`;
-      sendDspParam('compThreshDb', state.compThreshDb);
-      drawIoCurve();
-    });
+            // GPS & Compass Orientation for AR Moon Locator
+            userLat: 34.4926, // Default fallback coordinates (Japan) until GPS resolves
+            userLon: 135.5567,
+            hasGpsLock: false,
+            deviceHeading: null, // 0-360° True/Magnetic North
+            devicePitch: 45,     // Elevation angle phone is pointed at
+            moonCoords: { azimuth: 180, altitude: 35, illumination: 0.5, phaseName: '月齢計算中' },
 
-    el.noiseGateSlider.addEventListener('input', (e) => {
-      state.noiseGateDb = parseInt(e.target.value, 10);
-      el.noiseGateVal.textContent = `${state.noiseGateDb} dB`;
-      sendDspParam('noiseGateDb', state.noiseGateDb);
-      drawIoCurve();
-    });
-
-    el.ceilingSlider.addEventListener('input', (e) => {
-      state.ceilingDb = parseFloat(e.target.value);
-      el.ceilingVal.textContent = `${state.ceilingDb.toFixed(1)} dB`;
-      sendDspParam('ceilingDb', state.ceilingDb);
-      drawIoCurve();
-    });
-
-    el.hpfSlider.addEventListener('input', (e) => {
-      state.hpfFreq = parseInt(e.target.value, 10);
-      el.hpfVal.textContent = `${state.hpfFreq} Hz`;
-      updateEqNodes();
-    });
-
-    el.voiceClaritySlider.addEventListener('input', (e) => {
-      state.voiceClarityDb = parseFloat(e.target.value);
-      el.voiceClarityVal.textContent = `${state.voiceClarityDb >= 0 ? '+' : ''}${state.voiceClarityDb.toFixed(1)} dB`;
-      updateEqNodes();
-    });
-
-    el.lpfSlider.addEventListener('input', (e) => {
-      state.lpfFreq = parseInt(e.target.value, 10);
-      el.lpfVal.textContent = `${state.lpfFreq} Hz`;
-      updateEqNodes();
-    });
-
-    el.attackSlider.addEventListener('input', (e) => {
-      state.attackMs = parseInt(e.target.value, 10);
-      el.attackVal.textContent = `${state.attackMs} ms`;
-      sendDspParam('attackMs', state.attackMs);
-    });
-
-    el.releaseSlider.addEventListener('input', (e) => {
-      state.releaseMs = parseInt(e.target.value, 10);
-      el.releaseVal.textContent = `${state.releaseMs} ms`;
-      sendDspParam('releaseMs', state.releaseMs);
-    });
-
-    // =========================================================================
-    // 7. Web Audio API & WDRC DSPエンジン起動
-    // =========================================================================
-    function handleDspMetrics(data) {
-      state.liveMetrics = data;
-
-      const inDb = data.inDb;
-      const outDb = data.outDb;
-      const gainDb = data.gainDb;
-
-      el.metricInDb.textContent = inDb > -85 ? `${inDb.toFixed(1)} dB` : '-∞ dB';
-      el.metricOutDb.textContent = outDb > -85 ? `${outDb.toFixed(1)} dB` : '-∞ dB';
-
-      // 入力レベルのゾーン判定表示
-      if (inDb <= state.noiseGateDb) {
-        el.inputZoneBadge.textContent = '無音 / 背景ノイズ';
-        el.inputZoneBadge.className = 'text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-800 text-slate-400';
-        el.metricInDesc.textContent = 'ノイズ抑制中';
-      } else if (inDb <= state.compThreshDb) {
-        el.inputZoneBadge.textContent = '小さな音・遠くの声';
-        el.inputZoneBadge.className = 'text-[10px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300';
-        el.metricInDesc.textContent = '持ち上げ対象';
-      } else {
-        el.inputZoneBadge.textContent = '大きな音・近くの声';
-        el.inputZoneBadge.className = 'text-[10px] font-mono px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300';
-        el.metricInDesc.textContent = '抑制対象';
-      }
-
-      // 双方向ゲインメーター更新
-      const sign = gainDb >= 0 ? '+' : '';
-      el.metricGainDb.textContent = `${sign}${gainDb.toFixed(1)} dB`;
-      if (gainDb > 0.4) {
-        el.metricGainDb.className = 'text-sm font-mono font-bold text-emerald-400';
-        const pct = Math.min(50, (gainDb / 24.0) * 50);
-        el.gainBoostBar.style.width = `${pct}%`;
-        el.gainReduceBar.style.width = '0%';
-        el.metricActionState.textContent = `小さな音を増幅中 (${sign}${gainDb.toFixed(1)} dB)`;
-        el.metricActionState.className = 'text-sm sm:text-base font-bold text-emerald-400 truncate';
-        el.metricActionSub.textContent = '遠くの声や細かい物音を引き上げています';
-      } else if (gainDb < -0.4) {
-        el.metricGainDb.className = 'text-sm font-mono font-bold text-amber-400';
-        const pct = Math.min(50, (Math.abs(gainDb) / 24.0) * 50);
-        el.gainReduceBar.style.width = `${pct}%`;
-        el.gainBoostBar.style.width = '0%';
-        el.metricActionState.textContent = `大きな音を抑制中 (${gainDb.toFixed(1)} dB)`;
-        el.metricActionState.className = 'text-sm sm:text-base font-bold text-amber-400 truncate';
-        el.metricActionSub.textContent = '近くの声・大音量を聞きやすい音量に抑えています';
-      } else {
-        el.metricGainDb.className = 'text-sm font-mono font-bold text-cyan-400';
-        el.gainBoostBar.style.width = '0%';
-        el.gainReduceBar.style.width = '0%';
-        el.metricActionState.textContent = '自然な音量バランスを維持中';
-        el.metricActionState.className = 'text-sm sm:text-base font-bold text-cyan-300 truncate';
-        el.metricActionSub.textContent = '適切な会話ボリュームのため等倍付近で出力';
-      }
-
-      // リミッター保護表示
-      if (data.limited) {
-        el.limiterActiveBadge.textContent = 'LIMITER 保護作動';
-        el.limiterActiveBadge.className = 'text-[10px] font-mono px-1.5 py-0.5 rounded bg-rose-500/25 text-rose-300 animate-pulse';
-      } else {
-        el.limiterActiveBadge.textContent = 'SAFE';
-        el.limiterActiveBadge.className = 'text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-800 text-slate-400';
-      }
-
-      el.peakReductionLabel.textContent = `ピーク抑制: ${data.peakReductionDb.toFixed(1)} dB`;
-
-      // テスト音源のフェーズ表示更新
-      if (state.sourceMode === 'sim') {
-        const phases = [
-          '① 遠くのささやき声 (-44dB付近 → 増幅中)',
-          '② 普通の距離の会話 (-28dB付近 → 自然調整)',
-          '③ 近くでの大きな話し声 (-10dB付近 → 抑制中)'
-        ];
-        el.simPhaseBadge.textContent = phases[data.simPhaseIndex] || phases[0];
-      }
-    }
-
-    async function createWorkletNode(ctx) {
-      const workletCode = `
-        ${WDRC_DSP_SOURCE}
-        class WdrcWorkletProcessor extends AudioWorkletProcessor {
-          constructor() {
-            super();
-            this.core = new WdrcHearingDspCore(sampleRate);
-            this.reportCounter = 0;
-            this.port.onmessage = (e) => {
-              const msg = e.data;
-              if (msg.type === 'param') this.core.setParam(msg.key, msg.value);
-            };
-          }
-          process(inputs, outputs) {
-            const input = inputs[0];
-            const output = outputs[0];
-            if (!output || output.length < 3) return true;
-            const inChan = (input && input[0]) ? input[0] : null;
-            this.core.processBlock(inChan, output[0], output[1], output[2]);
-
-            this.reportCounter += output[0].length;
-            if (this.reportCounter >= 1024) {
-              this.reportCounter = 0;
-              this.port.postMessage({ type: 'metrics', data: this.core.getMetrics() });
-            }
-            return true;
-          }
-        }
-        registerProcessor('wdrc-hearing-worklet', WdrcWorkletProcessor);
-      `;
-
-      const blob = new Blob([workletCode], { type: 'application/javascript' });
-      const url = URL.createObjectURL(blob);
-      try {
-        await ctx.audioWorklet.addModule(url);
-        const node = new AudioWorkletNode(ctx, 'wdrc-hearing-worklet', {
-          numberOfInputs: 1,
-          numberOfOutputs: 1,
-          outputChannelCount: [3]
-        });
-        node.port.onmessage = (e) => {
-          if (e.data && e.data.type === 'metrics') {
-            handleDspMetrics(e.data.data);
-          }
+            // Captured Gallery
+            mediaItems: [],
+            selectedMediaIndex: -1
         };
-        return node;
-      } finally {
-        URL.revokeObjectURL(url);
-      }
-    }
 
-    function createFallbackScriptNode(ctx) {
-      const CoreClass = new Function(`${WDRC_DSP_SOURCE}; return WdrcHearingDspCore;`)();
-      fallbackDspCore = new CoreClass(ctx.sampleRate);
-      const node = ctx.createScriptProcessor(512, 1, 3);
-      let reportCounter = 0;
-      node.onaudioprocess = (ev) => {
-        const inChan = ev.inputBuffer.getChannelData(0);
-        const outBefore = ev.outputBuffer.getChannelData(0);
-        const outAfter = ev.outputBuffer.getChannelData(1);
-        const outAudio = ev.outputBuffer.getChannelData(2);
-        fallbackDspCore.processBlock(inChan, outBefore, outAfter, outAudio);
-        reportCounter += outBefore.length;
-        if (reportCounter >= 1024) {
-          reportCounter = 0;
-          handleDspMetrics(fallbackDspCore.getMetrics());
+        // ============================================================================
+        // 1. MAXIMUM HARDWARE CAMERA INITIALIZATION & CLEAN LENS SWITCHING
+        // ============================================================================
+        async function initCamera() {
+            if (state.isSwitchingCamera) return;
+            state.isSwitchingCamera = true;
+            state.isCameraReady = false;
+
+            const veil = document.getElementById('cameraSwitchVeil');
+            const errOverlay = document.getElementById('cameraErrorOverlay');
+            veil.classList.remove('opacity-0');
+            errOverlay.classList.add('hidden');
+
+            // Completely release previous tracks & clear canvases so no stale image ever lingers
+            if (state.stream) {
+                state.stream.getTracks().forEach(track => track.stop());
+                state.stream = null;
+                state.videoTrack = null;
+            }
+            rawVideo.pause();
+            rawVideo.srcObject = null;
+            mainCtx.fillStyle = '#000000';
+            mainCtx.fillRect(0, 0, mainCanvas.width, mainCanvas.height);
+
+            try {
+                // Request highest 4K/60fps hardware sensor resolution (Strictly silent: audio: false)
+                const constraints = {
+                    audio: false,
+                    video: {
+                        facingMode: { ideal: state.facingMode },
+                        width: { ideal: 3840, min: 1280 },
+                        height: { ideal: 2160, min: 720 },
+                        frameRate: { ideal: 60, min: 24 }
+                    }
+                };
+
+                const stream = await navigator.mediaDevices.getUserMedia(constraints);
+                state.stream = stream;
+                state.videoTrack = stream.getVideoTracks()[0];
+
+                // Unlock maximum hardware sensor capabilities (focus, exposure, max resolution)
+                await optimizeHardwareSensorTrack(state.videoTrack);
+
+                rawVideo.srcObject = stream;
+
+                // Wait until fresh video frames are actively decoding before lifting veil
+                await new Promise((resolve) => {
+                    const onReady = () => {
+                        if (rawVideo.videoWidth > 0 && rawVideo.videoHeight > 0) {
+                            rawVideo.removeEventListener('loadeddata', onReady);
+                            rawVideo.removeEventListener('playing', onReady);
+                            resolve();
+                        }
+                    };
+                    rawVideo.addEventListener('loadeddata', onReady);
+                    rawVideo.addEventListener('playing', onReady);
+                    rawVideo.play().catch(() => {});
+                });
+
+                // Brief settle frame so auto-exposure stabilizes before revealing
+                await new Promise(r => setTimeout(r, 120));
+
+                state.isCameraReady = true;
+                state.isSwitchingCamera = false;
+                veil.classList.add('opacity-0');
+
+                const vw = rawVideo.videoWidth;
+                const vh = rawVideo.videoHeight;
+                const resTag = vw >= 3800 ? '4K UHD' : (vw >= 1900 ? '1080p FHD' : `${vw}×${vh}`);
+                document.getElementById('sensorSpecText').textContent = `${resTag} • ${state.facingMode === 'environment' ? '背面' : '前面'}`;
+
+            } catch (err) {
+                state.isSwitchingCamera = false;
+                state.isCameraReady = false;
+                veil.classList.add('opacity-0');
+                errOverlay.classList.remove('hidden');
+                document.getElementById('sensorSpecText').textContent = '未接続';
+                document.getElementById('cameraErrorMsg').textContent =
+                    err.name === 'NotAllowedError'
+                        ? 'カメラ権限がブロックされています。ブラウザのアドレスバーからカメラを許可して再接続を押してください。'
+                        : `カメラデバイスを取得できませんでした (${err.message || err.name})。`;
+            }
         }
-      };
-      return node;
-    }
 
-    async function startEngine() {
-      try {
-        const AudioCtx = window.AudioContext || window.webkitAudioContext;
-        audioCtx = new AudioCtx({ latencyHint: 'interactive' });
-        if (audioCtx.state === 'suspended') await audioCtx.resume();
+        async function optimizeHardwareSensorTrack(track) {
+            if (!track || typeof track.getCapabilities !== 'function') return;
+            try {
+                const caps = track.getCapabilities();
+                state.trackCapabilities = caps;
+                const advanced = [];
 
-        if (typeof audioCtx.setSinkId === 'function' && state.selectedOutId) {
-          try { await audioCtx.setSinkId(state.selectedOutId); } catch (e) {}
+                // Maximize native width/height if supported
+                const targetConstraints = {};
+                if (caps.width && caps.width.max) targetConstraints.width = { ideal: caps.width.max };
+                if (caps.height && caps.height.max) targetConstraints.height = { ideal: caps.height.max };
+                if (caps.frameRate && caps.frameRate.max) targetConstraints.frameRate = { ideal: Math.min(60, caps.frameRate.max) };
+
+                if (caps.focusMode && caps.focusMode.includes('continuous')) {
+                    advanced.push({ focusMode: 'continuous' });
+                }
+                if (caps.exposureMode && caps.exposureMode.includes('continuous')) {
+                    advanced.push({ exposureMode: 'continuous' });
+                }
+                if (caps.whiteBalanceMode && caps.whiteBalanceMode.includes('continuous')) {
+                    advanced.push({ whiteBalanceMode: 'continuous' });
+                }
+
+                if (advanced.length > 0) targetConstraints.advanced = advanced;
+                await track.applyConstraints(targetConstraints);
+            } catch (e) {
+                // Ignore unsupported constraint properties gracefully
+            }
         }
 
-        useWorklet = false;
-        if (audioCtx.audioWorklet) {
-          try {
-            dspNode = await createWorkletNode(audioCtx);
-            useWorklet = true;
-            el.engineBadge.textContent = 'WDRC DSP: AudioWorklet 稼働中';
-          } catch (workletErr) {
-            dspNode = createFallbackScriptNode(audioCtx);
-            el.engineBadge.textContent = 'WDRC DSP: ScriptProcessor 稼働中';
-          }
-        } else {
-          dspNode = createFallbackScriptNode(audioCtx);
-          el.engineBadge.textContent = 'WDRC DSP: ScriptProcessor 稼働中';
+        // ============================================================================
+        // 2. UNIVERSAL IPHONE-STYLE SMOOTH ZOOM ENGINE (0.6x - 30.0x)
+        // ============================================================================
+        function setTargetZoom(newZoom, openWheelTemporarily = false) {
+            state.targetZoom = Math.max(state.minZoom, Math.min(state.maxZoom, Number(newZoom)));
+            updateZoomPillsUI();
+            if (openWheelTemporarily) openZoomWheel();
         }
 
-        // ライブマイク入力（OS標準の自動ゲインやノイズ抑制をOFFにしてWDRCの精度を最大化）
-        if (state.sourceMode === 'mic') {
-          const audioConstraints = {
-            echoCancellation: false,
-            noiseSuppression: false,
-            autoGainControl: false,
-            channelCount: 1
-          };
-          if (state.selectedMicId) {
-            audioConstraints.deviceId = { exact: state.selectedMicId };
-          }
-          micStream = await navigator.mediaDevices.getUserMedia({ audio: audioConstraints });
-          await enumerateAudioDevices(false);
-          const micSource = audioCtx.createMediaStreamSource(micStream);
-          micSource.connect(dspNode);
+        function updateZoomPillsUI() {
+            const z = state.targetZoom;
+            const formatted = z < 1 ? z.toFixed(1).replace('0.', '.') + 'x' : z.toFixed(1) + 'x';
+            document.getElementById('currentZoomPillLabel').textContent = formatted;
+            document.getElementById('wheelLiveZoomReadout').textContent = z.toFixed(1) + 'x';
+            document.getElementById('moonZoomBadge').textContent = z.toFixed(1) + 'x';
+            document.getElementById('histZoomLabel').textContent = z.toFixed(1) + 'x';
+
+            const presets = [0.6, 1.0, 2.0, 5.0, 15.0, 30.0];
+            let closest = presets[0];
+            let minDiff = Infinity;
+            presets.forEach(p => {
+                const diff = Math.abs(p - z);
+                if (diff < minDiff) {
+                    minDiff = diff;
+                    closest = p;
+                }
+            });
+
+            document.querySelectorAll('.iphone-zoom-pill').forEach(btn => {
+                const pz = Number(btn.dataset.zoom);
+                if (pz === closest && minDiff < 1.2) {
+                    btn.classList.add('zoom-pill-active');
+                    btn.classList.remove('text-gray-200');
+                } else {
+                    btn.classList.remove('zoom-pill-active');
+                    btn.classList.add('text-gray-200');
+                }
+            });
         }
 
-        // 3チャンネル出力（0: Before波形, 1: After波形, 2: 実音声出力）
-        const splitter = audioCtx.createChannelSplitter(3);
-        dspNode.connect(splitter);
-
-        analyserBefore = audioCtx.createAnalyser();
-        analyserAfter = audioCtx.createAnalyser();
-        analyserBefore.fftSize = 2048;
-        analyserAfter.fftSize = 2048;
-
-        splitter.connect(analyserBefore, 0);
-        splitter.connect(analyserAfter, 1);
-
-        // 音声明瞭化イコライザー（BiquadFilter 直列チェーン）
-        hpfNode = audioCtx.createBiquadFilter();
-        hpfNode.type = 'highpass';
-        hpfNode.frequency.value = state.hpfFreq;
-        hpfNode.Q.value = 0.707;
-
-        clarityEqNode = audioCtx.createBiquadFilter();
-        clarityEqNode.type = 'peaking';
-        clarityEqNode.frequency.value = 2200; // 人の声の子音帯域
-        clarityEqNode.Q.value = 1.4;
-        clarityEqNode.gain.value = state.voiceClarityDb;
-
-        lpfNode = audioCtx.createBiquadFilter();
-        lpfNode.type = 'lowpass';
-        lpfNode.frequency.value = state.lpfFreq;
-        lpfNode.Q.value = 0.707;
-
-        masterGainNode = audioCtx.createGain();
-        masterGainNode.gain.value = state.masterVol;
-
-        splitter.connect(hpfNode, 2);
-        hpfNode.connect(clarityEqNode);
-        clarityEqNode.connect(lpfNode);
-        lpfNode.connect(masterGainNode);
-        masterGainNode.connect(audioCtx.destination);
-
-        // 初期パラメータ一括送信
-        isRunning = true;
-        sendDspParam('sourceMode', state.sourceMode);
-        sendDspParam('outputMode', state.outputMode);
-        sendDspParam('softBoostDb', state.softBoostDb);
-        sendDspParam('compRatio', state.compRatio);
-        sendDspParam('compThreshDb', state.compThreshDb);
-        sendDspParam('noiseGateDb', state.noiseGateDb);
-        sendDspParam('ceilingDb', state.ceilingDb);
-        sendDspParam('attackMs', state.attackMs);
-        sendDspParam('releaseMs', state.releaseMs);
-
-        el.startBtn.disabled = true;
-        el.stopBtn.disabled = false;
-        el.waveOverlay.classList.add('hidden');
-        el.statusDot.className = 'w-3.5 h-3.5 rounded-full bg-emerald-400';
-        el.statusPing.classList.remove('hidden');
-
-        renderLoop();
-      } catch (err) {
-        console.error(err);
-        showMessage(`集音エンジンの起動に失敗しました: ${err.message || err}`, 'error');
-        await stopEngine();
-      }
-    }
-
-    async function stopEngine() {
-      isRunning = false;
-      if (animId) {
-        cancelAnimationFrame(animId);
-        animId = null;
-      }
-      if (micStream) {
-        micStream.getTracks().forEach(t => t.stop());
-        micStream = null;
-      }
-      if (dspNode) {
-        try { dspNode.disconnect(); } catch (e) {}
-        dspNode = null;
-      }
-      fallbackDspCore = null;
-      if (audioCtx) {
-        try { await audioCtx.close(); } catch (e) {}
-        audioCtx = null;
-      }
-
-      el.startBtn.disabled = false;
-      el.stopBtn.disabled = true;
-      el.waveOverlay.classList.remove('hidden');
-      el.statusDot.className = 'w-3.5 h-3.5 rounded-full bg-slate-500';
-      el.statusPing.classList.add('hidden');
-      el.engineBadge.textContent = 'WDRC DSP: 待機中';
-      el.metricActionState.textContent = 'エンジン停止中';
-      el.metricActionState.className = 'text-sm sm:text-base font-bold text-white truncate';
-      el.gainBoostBar.style.width = '0%';
-      el.gainReduceBar.style.width = '0%';
-      drawIdleWave();
-      drawIoCurve();
-    }
-
-    el.startBtn.addEventListener('click', startEngine);
-    el.stopBtn.addEventListener('click', () => {
-      stopEngine();
-      hideMessage();
-    });
-
-    // =========================================================================
-    // 8. 60fps リアルタイム波形＆I/Oカーブ描画ループ
-    // =========================================================================
-    const timeBufBefore = new Float32Array(2048);
-    const timeBufAfter = new Float32Array(2048);
-
-    function renderLoop() {
-      if (!isRunning || !analyserBefore) return;
-
-      analyserBefore.getFloatTimeDomainData(timeBufBefore);
-      analyserAfter.getFloatTimeDomainData(timeBufAfter);
-
-      drawIoCurve();
-      drawBeforeAfterWave();
-
-      animId = requestAnimationFrame(renderLoop);
-    }
-
-    function drawBeforeAfterWave() {
-      const rect = el.waveContainer.getBoundingClientRect();
-      const w = rect.width;
-      const h = rect.height;
-
-      const sliceCount = 512;
-      let maxPeak = 0.01;
-      for (let i = 0; i < sliceCount; i++) {
-        const a = Math.max(Math.abs(timeBufBefore[i]), Math.abs(timeBufAfter[i]));
-        if (a > maxPeak) maxPeak = a;
-      }
-
-      // 小さい波の拡大変化も大きい波の圧縮変化も両方見やすい緩やかなオートズーム
-      const targetZoom = Math.min(18.0, Math.max(1.2, 0.78 / maxPeak));
-      state.smoothWaveZoom += (targetZoom - state.smoothWaveZoom) * 0.08;
-
-      waveCtx.clearRect(0, 0, w, h);
-
-      // 中央ゼロライン
-      waveCtx.strokeStyle = 'rgba(51, 65, 85, 0.75)';
-      waveCtx.lineWidth = 1;
-      waveCtx.beginPath();
-      waveCtx.moveTo(0, h / 2);
-      waveCtx.lineTo(w, h / 2);
-      waveCtx.stroke();
-
-      // Ceiling（上限リミッター）目安ライン
-      const ceilAmp = Math.pow(10, state.ceilingDb / 20) * state.smoothWaveZoom;
-      if (ceilAmp < 0.95) {
-        const yTop = (h / 2) - ceilAmp * (h * 0.45);
-        const yBot = (h / 2) + ceilAmp * (h * 0.45);
-        waveCtx.save();
-        waveCtx.strokeStyle = 'rgba(244, 63, 94, 0.35)';
-        waveCtx.setLineDash([4, 4]);
-        waveCtx.beginPath();
-        waveCtx.moveTo(0, yTop);
-        waveCtx.lineTo(w, yTop);
-        waveCtx.moveTo(0, yBot);
-        waveCtx.lineTo(w, yBot);
-        waveCtx.stroke();
-        waveCtx.restore();
-      }
-
-      const drawWave = (buf, color, lineWidth, alpha, fillAlpha) => {
-        waveCtx.save();
-        waveCtx.strokeStyle = color;
-        waveCtx.lineWidth = lineWidth;
-        waveCtx.globalAlpha = alpha;
-        waveCtx.beginPath();
-        const stepX = w / (sliceCount - 1);
-        for (let i = 0; i < sliceCount; i++) {
-          const val = Math.max(-1, Math.min(1, buf[i] * state.smoothWaveZoom));
-          const x = i * stepX;
-          const y = (h / 2) - val * (h * 0.45);
-          if (i === 0) waveCtx.moveTo(x, y);
-          else waveCtx.lineTo(x, y);
+        function openZoomWheel() {
+            const container = document.getElementById('zoomWheelContainer');
+            container.classList.remove('hidden');
+            state.isZoomWheelOpen = true;
+            clearTimeout(state.zoomWheelAutoHide);
+            state.zoomWheelAutoHide = setTimeout(() => {
+                if (!state.isDraggingWheel) {
+                    container.classList.add('hidden');
+                    state.isZoomWheelOpen = false;
+                }
+            }, 3000);
         }
-        waveCtx.stroke();
 
-        if (fillAlpha > 0) {
-          waveCtx.lineTo(w, h / 2);
-          waveCtx.lineTo(0, h / 2);
-          waveCtx.closePath();
-          waveCtx.fillStyle = color;
-          waveCtx.globalAlpha = fillAlpha;
-          waveCtx.fill();
+        function renderZoomRuler() {
+            if (!state.isZoomWheelOpen) return;
+            const w = zoomRulerCanvas.width;
+            const h = zoomRulerCanvas.height;
+            zoomRulerCtx.clearRect(0, 0, w, h);
+
+            const logMin = Math.log(state.minZoom);
+            const logMax = Math.log(state.maxZoom);
+            const currentNorm = (Math.log(state.currentZoom) - logMin) / (logMax - logMin);
+
+            const totalTicks = 90;
+            const pixelsPerTick = 10;
+            const centerPx = w / 2;
+
+            for (let i = 0; i <= totalTicks; i++) {
+                const tickNorm = i / totalTicks;
+                const tickZoom = Math.exp(logMin + tickNorm * (logMax - logMin));
+                const offsetTicks = (tickNorm - currentNorm) * totalTicks;
+                const x = centerPx + offsetTicks * pixelsPerTick;
+                if (x < 0 || x > w) continue;
+
+                const isMajor = (i % 10 === 0);
+                const isMedium = (i % 5 === 0);
+                const tickH = isMajor ? 16 : (isMedium ? 11 : 6);
+
+                zoomRulerCtx.strokeStyle = isMajor ? 'rgba(255,255,255,0.92)' : 'rgba(255,255,255,0.35)';
+                zoomRulerCtx.lineWidth = isMajor ? 1.5 : 1;
+                zoomRulerCtx.beginPath();
+                zoomRulerCtx.moveTo(x, h - tickH);
+                zoomRulerCtx.lineTo(x, h);
+                zoomRulerCtx.stroke();
+
+                if (isMajor) {
+                    zoomRulerCtx.fillStyle = 'rgba(255,255,255,0.8)';
+                    zoomRulerCtx.font = '9px Inter, monospace';
+                    zoomRulerCtx.textAlign = 'center';
+                    const lbl = tickZoom < 1 ? tickZoom.toFixed(1) : Math.round(tickZoom) + 'x';
+                    zoomRulerCtx.fillText(lbl, x, 10);
+                }
+            }
         }
-        waveCtx.restore();
-      };
 
-      // 元の音（水色・半透明）を背面に描画
-      drawWave(timeBufBefore, '#22d3ee', 1.6, 0.65, 0.08);
-      // WDRC処理後の音（エメラルドグリーン）を前面に描画
-      drawWave(timeBufAfter, '#34d399', 2.3, 1.0, 0.14);
-    }
-  </script>
+        // ============================================================================
+        // 3. AI OBJECT DETECTION & DISTANCE-ADAPTIVE AUTO-ZOOM
+        // ============================================================================
+        async function loadAiModel() {
+            if (state.cocoModel || state.isModelLoading) return;
+            state.isModelLoading = true;
+            const aiMsg = document.getElementById('aiStatusMsg');
+            const aiDot = document.getElementById('aiStatusDot');
+            aiMsg.textContent = 'AI高精度認識モデル読込中...';
+            aiDot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400 animate-ping shrink-0';
+
+            try {
+                state.cocoModel = await cocoSsd.load({ base: 'mobilenet_v2' });
+                state.isModelLoading = false;
+                aiMsg.textContent = '人物・動物枠をタップで距離自動追尾';
+                aiDot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400 shrink-0';
+            } catch (e) {
+                state.isModelLoading = false;
+                aiMsg.textContent = 'AIモデル読込エラー (ネットワークを確認)';
+                aiDot.className = 'w-2.5 h-2.5 rounded-full bg-red-400 shrink-0';
+            }
+        }
+
+        async function runObjectDetection(sourceCanvas) {
+            if (state.mode !== 'tracking' || !state.cocoModel || !state.isCameraReady) return;
+            const now = performance.now();
+            if (now - state.lastDetectTime < 120) return;
+            state.lastDetectTime = now;
+
+            let rawDetections = [];
+            try {
+                rawDetections = await state.cocoModel.detect(sourceCanvas);
+            } catch (e) {
+                return;
+            }
+
+            const targetClasses = ['person', 'bird', 'cat', 'dog', 'horse', 'sheep', 'cow', 'elephant', 'bear', 'zebra', 'giraffe'];
+            state.detections = rawDetections.filter(d => {
+                if (d.score < 0.45) return false;
+                if (state.filterAnimalsOnly) {
+                    return targetClasses.includes(d.class) && d.class !== 'person';
+                }
+                return targetClasses.includes(d.class);
+            });
+
+            if (state.lockedTarget) {
+                let bestMatch = null;
+                let minScore = Infinity;
+
+                state.detections.forEach(det => {
+                    if (det.class !== state.lockedTarget.class) return;
+                    const [bx, by, bw, bh] = det.bbox;
+                    const cx = (bx + bw / 2) / sourceCanvas.width;
+                    const cy = (by + bh / 2) / sourceCanvas.height;
+                    const nh = bh / sourceCanvas.height;
+                    const dist = Math.hypot(cx - state.lockedTarget.normX, cy - state.lockedTarget.normY);
+                    if (dist < 0.28 && dist < minScore) {
+                        minScore = dist;
+                        bestMatch = { cx, cy, nh, nw: bw / sourceCanvas.width };
+                    }
+                });
+
+                if (bestMatch) {
+                    state.lockedTarget.normX = bestMatch.cx;
+                    state.lockedTarget.normY = bestMatch.cy;
+                    state.lockedTarget.normHeight = bestMatch.nh;
+
+                    // Distance-Adaptive Auto-Zoom Calculation:
+                    // Apparent subject height in raw frame is `bestMatch.nh`.
+                    // To keep subject filling `state.desiredFramingHeight` (e.g., 34% of screen height),
+                    // ideal zoom = desiredFramingHeight / bestMatch.nh.
+                    if (state.autoDistanceZoom && bestMatch.nh > 0.02) {
+                        const rawIdealZoom = state.desiredFramingHeight / bestMatch.nh;
+                        // Clamp distance-based auto zoom between 0.6x (very close) and 12.0x (far away)
+                        const clampedDistanceZoom = Math.max(0.6, Math.min(12.0, rawIdealZoom));
+                        // Smoothly update targetZoom so camera zooms in as subject walks away & zooms out as they approach
+                        state.targetZoom += (clampedDistanceZoom - state.targetZoom) * 0.14;
+                        updateZoomPillsUI();
+
+                        const distBadge = document.getElementById('aiDistanceBadge');
+                        distBadge.classList.remove('hidden');
+                        const estMeters = Math.max(0.5, (1.65 / Math.max(0.04, bestMatch.nh))).toFixed(1);
+                        distBadge.textContent = `推定${estMeters}m • 自動${state.targetZoom.toFixed(1)}x`;
+                    }
+                }
+            }
+        }
+
+        function translateLabel(cls) {
+            const dict = {
+                person: '人物', cat: 'ネコ', dog: 'イヌ', bird: '野鳥',
+                horse: 'ウマ', sheep: 'ヒツジ', cow: 'ウシ', bear: 'クマ',
+                elephant: 'ゾウ', zebra: 'シマウマ', giraffe: 'キリン'
+            };
+            return dict[cls] || cls;
+        }
+
+        // ============================================================================
+        // 4. CONTINUOUS BACKGROUND LUNAR AUTOFOCUS & AUTO-EXPOSURE OPTIMIZER
+        // ============================================================================
+        function runBackgroundMoonOptimization(cw, ch) {
+            if (state.mode !== 'moon' || !state.isCameraReady) return;
+
+            // Sample central Lunar ROI (25% box at center of zoomed canvas)
+            const roiSize = Math.max(48, Math.floor(Math.min(cw, ch) * 0.24));
+            const rx = Math.floor((cw - roiSize) / 2);
+            const ry = Math.floor((ch - roiSize) / 2);
+            const imgData = mainCtx.getImageData(rx, ry, roiSize, roiSize).data;
+
+            // 1. Compute Laplacian / Gradient Edge Sharpness Score + Lunar Luminance Stats
+            let gradientEnergy = 0;
+            let pixelCount = 0;
+            let maxLum = 0;
+            let brightSum = 0;
+            let brightCount = 0;
+
+            for (let y = 1; y < roiSize - 1; y += 2) {
+                for (let x = 1; x < roiSize - 1; x += 2) {
+                    const idx = (y * roiSize + x) * 4;
+                    const lum = 0.299 * imgData[idx] + 0.587 * imgData[idx + 1] + 0.114 * imgData[idx + 2];
+
+                    const idxRight = idx + 4;
+                    const idxDown = idx + roiSize * 4;
+                    const lumR = 0.299 * imgData[idxRight] + 0.587 * imgData[idxRight + 1] + 0.114 * imgData[idxRight + 2];
+                    const lumD = 0.299 * imgData[idxDown] + 0.587 * imgData[idxDown + 1] + 0.114 * imgData[idxDown + 2];
+
+                    const grad = Math.abs(lum - lumR) + Math.abs(lum - lumD);
+                    gradientEnergy += grad * grad;
+                    pixelCount++;
+
+                    if (lum > maxLum) maxLum = lum;
+                    if (lum > 75) { // Pixels belonging to the bright moon disc against night sky
+                        brightSum += lum;
+                        brightCount++;
+                    }
+                }
+            }
+
+            const sharpness = Math.sqrt(gradientEnergy / Math.max(1, pixelCount));
+            state.moonSharpnessScore = sharpness;
+
+            if (sharpness > state.moonPeakSharpness) {
+                state.moonPeakSharpness = sharpness;
+            } else {
+                // Gradually decay peak to adapt to atmospheric shimmer or framing changes
+                state.moonPeakSharpness *= 0.996;
+            }
+
+            const sharpnessRatio = Math.min(100, Math.round((sharpness / Math.max(8, state.moonPeakSharpness)) * 100));
+            document.getElementById('moonSharpnessVal').textContent = `鮮鋭度 ${sharpnessRatio}%`;
+
+            // 2. Continuous Background Hardware Focus Hill-Climbing (if supported by lens)
+            const now = performance.now();
+            if (now - state.lastAfStepTime > 260) {
+                state.lastAfStepTime = now;
+                const afDot = document.getElementById('moonAfDot');
+                const afStatus = document.getElementById('moonAfStatus');
+
+                if (sharpnessRatio >= 93 && sharpness > 6) {
+                    state.moonAfState = 'locked';
+                    afDot.className = 'w-2 h-2 rounded-full bg-emerald-400 shrink-0';
+                    afStatus.textContent = '裏側AF 合焦ロック';
+                    afStatus.className = 'text-[10px] font-bold text-emerald-300';
+                } else {
+                    state.moonAfState = 'searching';
+                    afDot.className = 'w-2 h-2 rounded-full bg-amber-400 animate-ping shrink-0';
+                    afStatus.textContent = '裏側AF 微調整演算中';
+                    afStatus.className = 'text-[10px] font-bold text-amber-300';
+
+                    // Drive hardware focusDistance toward infinity / peak contrast if supported
+                    if (state.videoTrack && state.trackCapabilities && state.trackCapabilities.focusDistance) {
+                        const fdMin = state.trackCapabilities.focusDistance.min || 0;
+                        const fdMax = state.trackCapabilities.focusDistance.max || 1;
+                        // Sweep near the infinity end (top 20% of focusDistance range)
+                        state.moonFocusSweepVal += state.moonFocusDir * 0.025;
+                        if (state.moonFocusSweepVal >= 1.0) {
+                            state.moonFocusSweepVal = 1.0;
+                            state.moonFocusDir = -1;
+                        } else if (state.moonFocusSweepVal <= 0.80) {
+                            state.moonFocusSweepVal = 0.80;
+                            state.moonFocusDir = 1;
+                        }
+                        const hwFocusDist = fdMin + (fdMax - fdMin) * state.moonFocusSweepVal;
+                        state.videoTrack.applyConstraints({
+                            advanced: [{ focusMode: 'manual', focusDistance: hwFocusDist }]
+                        }).catch(() => {});
+                    }
+                }
+            }
+
+            // 3. Automatic Lunar Highlight Protection & Brightness Balancing
+            if (state.moonAutoAe && brightCount > 15) {
+                const avgMoonLum = brightSum / brightCount;
+                // Target ideal moon surface luminance ~155 (prevents white blowout while keeping craters crisp)
+                const targetLum = 152;
+                const error = (targetLum - avgMoonLum) / 255;
+                state.moonDynamicGain = Math.max(0.45, Math.min(1.65, state.moonDynamicGain + error * 0.08));
+
+                // Also adjust hardware exposureCompensation if supported
+                if (state.videoTrack && state.trackCapabilities && state.trackCapabilities.exposureCompensation) {
+                    const ecMin = state.trackCapabilities.exposureCompensation.min;
+                    const ecMax = state.trackCapabilities.exposureCompensation.max;
+                    const desiredEc = Math.max(ecMin, Math.min(ecMax, (state.moonDynamicGain - 1.0) * 2.5));
+                    state.videoTrack.applyConstraints({
+                        advanced: [{ exposureCompensation: desiredEc }]
+                    }).catch(() => {});
+                }
+            } else if (!state.moonAutoAe) {
+                state.moonDynamicGain = 1.0;
+            }
+        }
+
+        // ============================================================================
+        // 5. ASTRONOMICAL MOON EPHEMERIS + GPS + COMPASS AR FINDER
+        // ============================================================================
+        function computeLunarEphemeris(date, latDeg, lonDeg) {
+            // High-precision Meeus / Julian Date lunar azimuth & altitude calculation
+            const rad = Math.PI / 180;
+            const deg = 180 / Math.PI;
+
+            const jd = date.getTime() / 86400000 + 2440587.5;
+            const d = jd - 2451543.5;
+
+            // Moon orbital elements
+            const N = (125.1228 - 0.0529538083 * d) * rad;
+            const i = 5.1454 * rad;
+            const w = (318.0634 + 0.1643573223 * d) * rad;
+            const a = 60.2666;
+            const e = 0.054900;
+            const M = (115.3654 + 13.0649929509 * d) * rad;
+
+            let E = M + e * Math.sin(M) * (1.0 + e * Math.cos(M));
+            for (let iter = 0; iter < 4; iter++) {
+                E = E - (E - e * Math.sin(E) - M) / (1 - e * Math.cos(E));
+            }
+
+            const xv = a * (Math.cos(E) - e);
+            const yv = a * (Math.sqrt(1.0 - e * e) * Math.sin(E));
+            const v = Math.atan2(yv, xv);
+            const r = Math.sqrt(xv * xv + yv * yv);
+
+            const xh = r * (Math.cos(N) * Math.cos(v + w) - Math.sin(N) * Math.sin(v + w) * Math.cos(i));
+            const yh = r * (Math.sin(N) * Math.cos(v + w) + Math.cos(N) * Math.sin(v + w) * Math.cos(i));
+            const zh = r * (Math.sin(v + w) * Math.sin(i));
+
+            const ecl = (23.4393 - 3.563E-7 * d) * rad;
+            const xe = xh;
+            const ye = yh * Math.cos(ecl) - zh * Math.sin(ecl);
+            const ze = yh * Math.sin(ecl) + zh * Math.cos(ecl);
+
+            const ra = Math.atan2(ye, xe);
+            const dec = Math.atan2(ze, Math.sqrt(xe * xe + ye * ye));
+
+            // Local Sidereal Time
+            const gmst = (18.697374558 + 24.06570982441908 * (jd - 2451545.0)) % 24;
+            const lst = ((gmst * 15 + lonDeg) % 360) * rad;
+            const ha = lst - ra;
+
+            const lat = latDeg * rad;
+            const sinAlt = Math.sin(dec) * Math.sin(lat) + Math.cos(dec) * Math.cos(lat) * Math.cos(ha);
+            const alt = Math.asin(sinAlt);
+
+            const cosAz = (Math.sin(dec) - Math.sin(alt) * Math.sin(lat)) / (Math.cos(alt) * Math.cos(lat));
+            let az = Math.acos(Math.max(-1, Math.min(1, cosAz))) * deg;
+            if (Math.sin(ha) > 0) az = 360 - az;
+
+            // Topocentric parallax correction (~0.95 deg * cos(alt))
+            const altDeg = alt * deg - 0.95 * Math.cos(alt);
+
+            // Lunar Illumination & Phase via synodic cycle reference
+            const synodicDays = 29.53058867;
+            const knownNewMoonJd = 2451550.1;
+            const phaseAge = ((jd - knownNewMoonJd) % synodicDays + synodicDays) % synodicDays;
+            const phaseFrac = phaseAge / synodicDays;
+            const illumination = 0.5 * (1 - Math.cos(2 * Math.PI * phaseFrac));
+
+            let phaseName = '三日月';
+            if (phaseAge < 1.8 || phaseAge > 27.7) phaseName = '新月';
+            else if (phaseAge < 6.4) phaseName = '三日月';
+            else if (phaseAge < 8.4) phaseName = '上弦の月';
+            else if (phaseAge < 13.8) phaseName = '十三夜月';
+            else if (phaseAge < 15.8) phaseName = '満月';
+            else if (phaseAge < 21.1) phaseName = '寝待月';
+            else if (phaseAge < 23.1) phaseName = '下弦の月';
+            else phaseName = '有明月';
+
+            return {
+                azimuth: az,
+                altitude: altDeg,
+                illumination: Math.round(illumination * 100),
+                phaseAge: phaseAge.toFixed(1),
+                phaseName
+            };
+        }
+
+        function getCompassCardinal(az) {
+            const dirs = ['北', '北北東', '北東', '東北東', '東', '東南東', '南東', '南南東', '南', '南南西', '南西', '西南西', '西', '西北西', '北西', '北北西'];
+            return dirs[Math.round(az / 22.5) % 16];
+        }
+
+        function updateAstronomicalMoonHud() {
+            const info = computeLunarEphemeris(new Date(), state.userLat, state.userLon);
+            state.moonCoords = info;
+
+            document.getElementById('moonAzimuthText').textContent = `${getCompassCardinal(info.azimuth)} ${info.azimuth.toFixed(1)}°`;
+            document.getElementById('moonAltitudeText').textContent = `${info.altitude.toFixed(1)}° ${info.altitude < 0 ? '(地平線下)' : ''}`;
+            document.getElementById('moonPhaseText').textContent = `${info.phaseName} (${info.illumination}%)`;
+
+            const guideBox = document.getElementById('moonDirectionGuide');
+            const guideText = document.getElementById('moonGuideText');
+            const pointer = document.getElementById('arMoonPointer');
+
+            if (info.altitude < -2) {
+                guideText.textContent = '現在月は地平線の下にあります';
+                guideBox.className = 'mt-0.5 bg-white/10 border border-white/15 rounded-lg px-2 py-1 text-[10px] font-bold text-gray-300 flex items-center justify-between gap-1';
+                return;
+            }
+
+            if (state.deviceHeading === null) {
+                guideText.textContent = `${getCompassCardinal(info.azimuth)} 高さ${Math.round(info.altitude)}°へ`;
+                return;
+            }
+
+            // Calculate shortest angular difference between camera heading and moon azimuth
+            let dAz = ((info.azimuth - state.deviceHeading + 540) % 360) - 180;
+            let dAlt = info.altitude - state.devicePitch;
+
+            const screenAngle = Math.atan2(dAz, dAlt) * (180 / Math.PI);
+            pointer.style.transform = `rotate(${screenAngle}deg)`;
+
+            const totalAngularError = Math.hypot(dAz, dAlt);
+            if (totalAngularError < 7.5) {
+                guideText.textContent = '🎯 月を捕捉圏内に捉えました！';
+                guideBox.className = 'mt-0.5 bg-emerald-500/30 border border-emerald-400 rounded-lg px-2 py-1 text-[10px] font-bold text-emerald-200 flex items-center justify-between gap-1';
+            } else {
+                const lr = Math.abs(dAz) < 4 ? '' : (dAz > 0 ? `右へ${Math.round(dAz)}° ` : `左へ${Math.round(Math.abs(dAz))}° `);
+                const ud = Math.abs(dAlt) < 4 ? '' : (dAlt > 0 ? `上へ${Math.round(dAlt)}°` : `下へ${Math.round(Math.abs(dAlt))}°`);
+                guideText.textContent = `${lr}${ud}`.trim();
+                guideBox.className = 'mt-0.5 bg-amber-400/20 border border-amber-400/40 rounded-lg px-2 py-1 text-[10px] font-bold text-amber-200 flex items-center justify-between gap-1';
+            }
+        }
+
+        function initLocationAndSensors() {
+            if ('geolocation' in navigator) {
+                navigator.geolocation.getCurrentPosition(
+                    (pos) => {
+                        state.userLat = pos.coords.latitude;
+                        state.userLon = pos.coords.longitude;
+                        state.hasGpsLock = true;
+                        updateAstronomicalMoonHud();
+                    },
+                    () => {},
+                    { enableHighAccuracy: true, timeout: 8000 }
+                );
+            }
+
+            if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+                document.getElementById('enableCompassBtn').classList.remove('hidden');
+            }
+            window.addEventListener('deviceorientation', handleDeviceOrientation);
+        }
+
+        function handleDeviceOrientation(e) {
+            if (typeof e.webkitCompassHeading === 'number') {
+                state.deviceHeading = e.webkitCompassHeading;
+            } else if (typeof e.alpha === 'number') {
+                state.deviceHeading = (360 - e.alpha) % 360;
+            }
+
+            if (typeof e.beta === 'number') {
+                // When holding phone upright to shoot sky, beta=90° corresponds to 0° horizon, beta=135° -> +45° sky elevation
+                state.devicePitch = Math.max(-90, Math.min(90, e.beta - 90));
+            }
+
+            if (typeof e.gamma === 'number') {
+                const tilt = Math.max(-35, Math.min(35, e.gamma));
+                const line = document.getElementById('horizonTiltLine');
+                line.style.transform = `rotate(${-tilt}deg)`;
+                line.style.backgroundColor = Math.abs(tilt) < 1.5 ? '#34d399' : '#facc15';
+            }
+        }
+
+        document.getElementById('enableCompassBtn').addEventListener('click', async () => {
+            try {
+                const res = await DeviceOrientationEvent.requestPermission();
+                if (res === 'granted') {
+                    window.addEventListener('deviceorientation', handleDeviceOrientation);
+                    document.getElementById('enableCompassBtn').classList.add('hidden');
+                    showToast('コンパス・方位センサーを有効化しました');
+                }
+            } catch (e) {}
+        });
+
+        // ============================================================================
+        // 6. HIGH-RESOLUTION REAL-TIME RENDERING PIPELINE
+        // ============================================================================
+        function buildActiveCssFilter(extraFilter = '') {
+            const brightness = 100 + Number(state.exposure);
+            let profile = '';
+            switch (state.colorFilter) {
+                case 'vivid': profile = 'saturate(138%) contrast(112%)'; break;
+                case 'night': return `brightness(${brightness + 22}%) contrast(115%) saturate(110%) ${extraFilter}`.trim();
+                case 'noir': profile = 'grayscale(100%) contrast(132%)'; break;
+                case 'cinema': profile = 'contrast(118%) saturate(88%) sepia(14%)'; break;
+                default: profile = '';
+            }
+            return `brightness(${brightness}%) ${profile} ${extraFilter}`.trim();
+        }
+
+        function drawZoomedFrame(ctx, source, cw, ch, zoom, centerX = 0.5, centerY = 0.5) {
+            if (zoom >= 1.0) {
+                const sw = cw / zoom;
+                const sh = ch / zoom;
+                let sx = centerX * cw - sw / 2;
+                let sy = centerY * ch - sh / 2;
+                sx = Math.max(0, Math.min(cw - sw, sx));
+                sy = Math.max(0, Math.min(ch - sh, sy));
+                state.activeCrop = { sx, sy, sw, sh, dx: 0, dy: 0, dw: cw, dh: ch };
+                ctx.drawImage(source, sx, sy, sw, sh, 0, 0, cw, ch);
+            } else {
+                ctx.fillStyle = '#000000';
+                ctx.fillRect(0, 0, cw, ch);
+                const dw = cw * zoom;
+                const dh = ch * zoom;
+                const dx = (cw - dw) / 2;
+                const dy = (ch - dh) / 2;
+                state.activeCrop = { sx: 0, sy: 0, sw: cw, sh: ch, dx, dy, dw, dh };
+                ctx.drawImage(source, 0, 0, cw, ch, dx, dy, dw, dh);
+            }
+        }
+
+        function renderLoop(timestamp) {
+            const container = document.getElementById('viewfinderContainer');
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            const cw = Math.floor((container.clientWidth || 640) * dpr);
+            const ch = Math.floor((container.clientHeight || 480) * dpr);
+
+            if (mainCanvas.width !== cw || mainCanvas.height !== ch) {
+                mainCanvas.width = cw;
+                mainCanvas.height = ch;
+                overlayCanvas.width = container.clientWidth || 640;
+                overlayCanvas.height = container.clientHeight || 480;
+                bufferCanvas.width = cw;
+                bufferCanvas.height = ch;
+                moonPipCanvas.width = 144;
+                moonPipCanvas.height = 144;
+                [mainCtx, bufferCtx, moonPipCtx].forEach(ctx => {
+                    ctx.imageSmoothingEnabled = true;
+                    ctx.imageSmoothingQuality = 'high';
+                });
+            }
+
+            // Smooth iPhone-style zoom interpolation
+            state.currentZoom += (state.targetZoom - state.currentZoom) * 0.16;
+            if (Math.abs(state.targetZoom - state.currentZoom) < 0.004) {
+                state.currentZoom = state.targetZoom;
+            }
+            renderZoomRuler();
+
+            // Only render when real camera stream is actively producing frames
+            if (!state.isCameraReady || rawVideo.readyState < 2 || rawVideo.videoWidth === 0) {
+                requestAnimationFrame(renderLoop);
+                return;
+            }
+
+            // Copy high-resolution hardware video frame into bufferCanvas
+            bufferCtx.save();
+            if (state.facingMode === 'user') {
+                bufferCtx.translate(cw, 0);
+                bufferCtx.scale(-1, 1);
+            }
+            const vw = rawVideo.videoWidth;
+            const vh = rawVideo.videoHeight;
+            const scale = Math.max(cw / vw, ch / vh);
+            const dw = vw * scale;
+            const dh = vh * scale;
+            bufferCtx.drawImage(rawVideo, (cw - dw) / 2, (ch - dh) / 2, dw, dh);
+            bufferCtx.restore();
+
+            if (state.mode === 'tracking') {
+                runObjectDetection(bufferCanvas);
+            }
+
+            mainCtx.clearRect(0, 0, cw, ch);
+
+            if (state.mode === 'tracking') {
+                renderTrackingOutput(cw, ch);
+            } else if (state.mode === 'longexposure') {
+                renderLongExposureOutput(cw, ch, timestamp);
+            } else if (state.mode === 'moon') {
+                renderMoonOutput(cw, ch);
+                runBackgroundMoonOptimization(cw, ch);
+                updateAstronomicalMoonHud();
+            } else {
+                renderStandardOutput(cw, ch);
+            }
+
+            renderOverlayUI(overlayCanvas.width, overlayCanvas.height, cw, ch);
+            if (state.showHistogram) renderLiveHistogram(cw, ch);
+
+            requestAnimationFrame(renderLoop);
+        }
+
+        function renderStandardOutput(cw, ch) {
+            mainCtx.save();
+            mainCtx.filter = buildActiveCssFilter();
+            drawZoomedFrame(mainCtx, bufferCanvas, cw, ch, state.currentZoom, 0.5, 0.5);
+            mainCtx.restore();
+        }
+
+        function renderTrackingOutput(cw, ch) {
+            let targetX = 0.5;
+            let targetY = 0.5;
+            if (state.lockedTarget) {
+                targetX = state.lockedTarget.normX;
+                targetY = state.lockedTarget.normY;
+            }
+            state.smoothCamX += (targetX - state.smoothCamX) * 0.14;
+            state.smoothCamY += (targetY - state.smoothCamY) * 0.14;
+
+            mainCtx.save();
+            mainCtx.filter = buildActiveCssFilter();
+            drawZoomedFrame(mainCtx, bufferCanvas, cw, ch, state.currentZoom, state.smoothCamX, state.smoothCamY);
+            mainCtx.restore();
+        }
+
+        function renderLongExposureOutput(cw, ch, timestamp) {
+            mainCtx.save();
+            mainCtx.filter = buildActiveCssFilter();
+            drawZoomedFrame(mainCtx, bufferCanvas, cw, ch, state.currentZoom, 0.5, 0.5);
+            mainCtx.restore();
+
+            if (!state.isLongExposing) {
+                updateShutterProgress(0);
+                return;
+            }
+
+            const currentFrame = mainCtx.getImageData(0, 0, cw, ch);
+            const currData = currentFrame.data;
+
+            if (!state.leAccumData || state.leAccumData.length !== currData.length) {
+                state.leAccumData = new Float32Array(currData.length);
+                for (let i = 0; i < currData.length; i++) state.leAccumData[i] = currData[i];
+                state.leFrameCount = 1;
+            } else {
+                state.leFrameCount++;
+                const n = state.leFrameCount;
+                if (state.leBlendMode === 'lighten') {
+                    for (let i = 0; i < currData.length; i += 4) {
+                        if (currData[i] > state.leAccumData[i]) state.leAccumData[i] = currData[i];
+                        if (currData[i+1] > state.leAccumData[i+1]) state.leAccumData[i+1] = currData[i+1];
+                        if (currData[i+2] > state.leAccumData[i+2]) state.leAccumData[i+2] = currData[i+2];
+                    }
+                } else if (state.leBlendMode === 'star') {
+                    for (let i = 0; i < currData.length; i += 4) {
+                        state.leAccumData[i] = Math.min(255, Math.max(state.leAccumData[i], currData[i] * 1.08));
+                        state.leAccumData[i+1] = Math.min(255, Math.max(state.leAccumData[i+1], currData[i+1] * 1.08));
+                        state.leAccumData[i+2] = Math.min(255, Math.max(state.leAccumData[i+2], currData[i+2] * 1.08));
+                    }
+                } else {
+                    for (let i = 0; i < currData.length; i += 4) {
+                        state.leAccumData[i] += (currData[i] - state.leAccumData[i]) / n;
+                        state.leAccumData[i+1] += (currData[i+1] - state.leAccumData[i+1]) / n;
+                        state.leAccumData[i+2] += (currData[i+2] - state.leAccumData[i+2]) / n;
+                    }
+                }
+            }
+
+            const outImg = mainCtx.createImageData(cw, ch);
+            for (let i = 0; i < currData.length; i += 4) {
+                outImg.data[i] = state.leAccumData[i];
+                outImg.data[i+1] = state.leAccumData[i+1];
+                outImg.data[i+2] = state.leAccumData[i+2];
+                outImg.data[i+3] = 255;
+            }
+            mainCtx.putImageData(outImg, 0, 0);
+
+            const elapsedSec = (timestamp - state.leStartTime) / 1000;
+            updateStatusTimer(elapsedSec);
+            if (state.leDurationSec > 0) {
+                const progress = Math.min(1, elapsedSec / state.leDurationSec);
+                updateShutterProgress(progress);
+                if (progress >= 1) finishLongExposure();
+            } else {
+                updateShutterProgress((elapsedSec % 2) / 2);
+            }
+        }
+
+        function renderMoonOutput(cw, ch) {
+            mainCtx.save();
+            // Combine automatic lunar surface luminance protection with crater micro-contrast boost
+            const autoBrightnessPct = Math.round(state.moonDynamicGain * 86);
+            const moonFilter = `brightness(${autoBrightnessPct}%) contrast(146%) saturate(88%)`;
+            mainCtx.filter = buildActiveCssFilter(moonFilter);
+            drawZoomedFrame(mainCtx, bufferCanvas, cw, ch, state.currentZoom, 0.5, 0.5);
+            mainCtx.restore();
+
+            // Wide-Angle PiP Guide
+            const pw = moonPipCanvas.width;
+            const ph = moonPipCanvas.height;
+            moonPipCtx.clearRect(0, 0, pw, ph);
+            moonPipCtx.drawImage(bufferCanvas, 0, 0, cw, ch, 0, 0, pw, ph);
+
+            const z = Math.max(1, state.currentZoom);
+            const boxW = Math.max(8, pw / z);
+            const boxH = Math.max(8, ph / z);
+            moonPipCtx.strokeStyle = '#facc15';
+            moonPipCtx.lineWidth = 1.5;
+            moonPipCtx.strokeRect((pw - boxW) / 2, (ph - boxH) / 2, boxW, boxH);
+        }
+
+        function renderLiveHistogram(cw, ch) {
+            const imgData = mainCtx.getImageData(0, 0, cw, ch).data;
+            const bins = new Uint32Array(32);
+            const step = Math.max(4, Math.floor((imgData.length / 4) / 4800) * 4);
+            let maxBin = 1;
+
+            for (let i = 0; i < imgData.length; i += step) {
+                const lum = 0.299 * imgData[i] + 0.587 * imgData[i+1] + 0.114 * imgData[i+2];
+                const binIdx = Math.min(31, Math.floor(lum / 8));
+                bins[binIdx]++;
+                if (bins[binIdx] > maxBin) maxBin = bins[binIdx];
+            }
+
+            const hw = histogramCanvas.width;
+            const hh = histogramCanvas.height;
+            histogramCtx.clearRect(0, 0, hw, hh);
+            histogramCtx.fillStyle = 'rgba(250, 204, 21, 0.78)';
+            const barW = hw / 32;
+            for (let b = 0; b < 32; b++) {
+                const barH = (bins[b] / maxBin) * (hh - 4);
+                histogramCtx.fillRect(b * barW, hh - barH, barW - 0.5, barH);
+            }
+        }
+
+        function renderOverlayUI(ow, oh, cw, ch) {
+            overlayCtx.clearRect(0, 0, ow, oh);
+            if (state.mode !== 'tracking') return;
+
+            const scaleX = ow / cw;
+            const scaleY = oh / ch;
+            const crop = state.activeCrop || { sx: 0, sy: 0, sw: cw, sh: ch, dx: 0, dy: 0, dw: cw, dh: ch };
+            state.renderedBoxes = [];
+
+            state.detections.forEach(det => {
+                const [bx, by, bw, bh] = det.bbox;
+                const rx = (crop.dx + (bx - crop.sx) * (crop.dw / crop.sw)) * scaleX;
+                const ry = (crop.dy + (by - crop.sy) * (crop.dh / crop.sh)) * scaleY;
+                const rw = (bw * (crop.dw / crop.sw)) * scaleX;
+                const rh = (bh * (crop.dh / crop.sh)) * scaleY;
+
+                const detCenterX = (bx + bw / 2) / cw;
+                const detCenterY = (by + bh / 2) / ch;
+                const isLocked = state.lockedTarget &&
+                    det.class === state.lockedTarget.class &&
+                    Math.hypot(detCenterX - state.lockedTarget.normX, detCenterY - state.lockedTarget.normY) < 0.16;
+
+                state.renderedBoxes.push({
+                    rx, ry, rw, rh, det,
+                    detCenterX, detCenterY,
+                    detNormHeight: bh / ch
+                });
+
+                const color = isLocked ? '#facc15' : '#38bdf8';
+                overlayCtx.strokeStyle = color;
+                overlayCtx.lineWidth = isLocked ? 3 : 2;
+
+                const corner = Math.min(20, rw * 0.25, rh * 0.25);
+                overlayCtx.beginPath();
+                overlayCtx.moveTo(rx, ry + corner); overlayCtx.lineTo(rx, ry); overlayCtx.lineTo(rx + corner, ry);
+                overlayCtx.moveTo(rx + rw - corner, ry); overlayCtx.lineTo(rx + rw, ry); overlayCtx.lineTo(rx + rw, ry + corner);
+                overlayCtx.moveTo(rx + rw, ry + rh - corner); overlayCtx.lineTo(rx + rw, ry + rh); overlayCtx.lineTo(rx + rw - corner, ry + rh);
+                overlayCtx.moveTo(rx + corner, ry + rh); overlayCtx.lineTo(rx, ry + rh); overlayCtx.lineTo(rx, ry + rh - corner);
+                overlayCtx.stroke();
+
+                const labelText = `${isLocked ? '🎯 距離追尾: ' : ''}${translateLabel(det.class)} ${Math.round(det.score * 100)}%`;
+                overlayCtx.font = 'bold 11px Inter, "Noto Sans JP", sans-serif';
+                const textWidth = overlayCtx.measureText(labelText).width;
+                overlayCtx.fillStyle = isLocked ? 'rgba(250, 204, 21, 0.94)' : 'rgba(15, 23, 42, 0.85)';
+                overlayCtx.beginPath();
+                overlayCtx.roundRect(rx, Math.max(4, ry - 22), textWidth + 12, 18, 6);
+                overlayCtx.fill();
+
+                overlayCtx.fillStyle = isLocked ? '#000000' : '#ffffff';
+                overlayCtx.fillText(labelText, rx + 6, Math.max(17, ry - 9));
+            });
+        }
+
+        // ============================================================================
+        // 7. GESTURES, SHUTTER, RECORDING, LONG EXPOSURE & GALLERY
+        // ============================================================================
+        let pinchStartDist = 0;
+        let pinchStartZoom = 1.0;
+        let isDraggingEv = false;
+        let evDragStartY = 0;
+        let evDragStartVal = 0;
+
+        overlayCanvas.addEventListener('wheel', (e) => {
+            e.preventDefault();
+            const delta = -e.deltaY * 0.0025 * state.targetZoom;
+            setTargetZoom(state.targetZoom + delta, true);
+        }, { passive: false });
+
+        overlayCanvas.addEventListener('touchstart', (e) => {
+            if (e.touches.length === 2) {
+                pinchStartDist = Math.hypot(
+                    e.touches[0].clientX - e.touches[1].clientX,
+                    e.touches[0].clientY - e.touches[1].clientY
+                );
+                pinchStartZoom = state.targetZoom;
+                openZoomWheel();
+            } else if (e.touches.length === 1) {
+                isDraggingEv = true;
+                evDragStartY = e.touches[0].clientY;
+                evDragStartVal = state.exposure;
+            }
+        }, { passive: true });
+
+        overlayCanvas.addEventListener('touchmove', (e) => {
+            if (e.touches.length === 2 && pinchStartDist > 0) {
+                const dist = Math.hypot(
+                    e.touches[0].clientX - e.touches[1].clientX,
+                    e.touches[0].clientY - e.touches[1].clientY
+                );
+                setTargetZoom(pinchStartZoom * (dist / pinchStartDist), true);
+            } else if (e.touches.length === 1 && isDraggingEv) {
+                const dy = evDragStartY - e.touches[0].clientY;
+                if (Math.abs(dy) > 12) {
+                    const newEv = Math.max(-60, Math.min(60, Math.round(evDragStartVal + dy * 0.35)));
+                    state.exposure = newEv;
+                    document.getElementById('exposureSlider').value = newEv;
+                    document.getElementById('exposureVal').textContent = (newEv / 20).toFixed(1);
+                    document.getElementById('histEvLabel').textContent = `EV ${(newEv >= 0 ? '+' : '') + (newEv / 20).toFixed(1)}`;
+                    const sunPercent = 50 - (newEv / 60) * 42;
+                    document.getElementById('focusSunIcon').style.top = `${sunPercent}%`;
+                }
+            }
+        }, { passive: true });
+
+        overlayCanvas.addEventListener('touchend', () => {
+            pinchStartDist = 0;
+            isDraggingEv = false;
+        });
+
+        overlayCanvas.addEventListener('click', (e) => {
+            const rect = overlayCanvas.getBoundingClientRect();
+            const clickX = e.clientX - rect.left;
+            const clickY = e.clientY - rect.top;
+
+            if (state.mode === 'tracking' && state.renderedBoxes) {
+                for (const box of state.renderedBoxes) {
+                    if (clickX >= box.rx && clickX <= box.rx + box.rw &&
+                        clickY >= box.ry && clickY <= box.ry + box.rh) {
+                        state.lockedTarget = {
+                            class: box.det.class,
+                            normX: box.detCenterX,
+                            normY: box.detCenterY,
+                            normHeight: box.detNormHeight
+                        };
+                        document.getElementById('aiStatusMsg').textContent = `追尾中: ${translateLabel(box.det.class)}`;
+                        document.getElementById('unlockTargetBtn').classList.remove('hidden');
+                        showToast(`${translateLabel(box.det.class)} を距離連動オートズームでロックしました`);
+                        return;
+                    }
+                }
+            }
+
+            const reticle = document.getElementById('focusReticle');
+            reticle.style.left = `${clickX}px`;
+            reticle.style.top = `${clickY}px`;
+            reticle.classList.remove('hidden', 'focus-reticle');
+            void reticle.offsetWidth;
+            reticle.classList.add('focus-reticle');
+
+            clearTimeout(state.focusHideTimer);
+            state.focusHideTimer = setTimeout(() => reticle.classList.add('hidden'), 2400);
+        });
+
+        // Zoom Pills & Precision Ruler
+        document.querySelectorAll('.iphone-zoom-pill').forEach(btn => {
+            btn.addEventListener('click', () => setTargetZoom(Number(btn.dataset.zoom), true));
+        });
+
+        document.getElementById('toggleZoomWheelBtn').addEventListener('click', () => {
+            const container = document.getElementById('zoomWheelContainer');
+            if (state.isZoomWheelOpen) {
+                container.classList.add('hidden');
+                state.isZoomWheelOpen = false;
+            } else {
+                openZoomWheel();
+            }
+        });
+
+        const rulerTrack = document.getElementById('zoomRulerTrack');
+        let rulerDragStartX = 0;
+        let rulerDragStartZoom = 1.0;
+
+        function startRulerDrag(clientX) {
+            state.isDraggingWheel = true;
+            rulerDragStartX = clientX;
+            rulerDragStartZoom = state.targetZoom;
+            openZoomWheel();
+        }
+        function moveRulerDrag(clientX) {
+            if (!state.isDraggingWheel) return;
+            const dx = rulerDragStartX - clientX;
+            const logMin = Math.log(state.minZoom);
+            const logMax = Math.log(state.maxZoom);
+            const startNorm = (Math.log(rulerDragStartZoom) - logMin) / (logMax - logMin);
+            const newNorm = Math.max(0, Math.min(1, startNorm + dx / 260));
+            setTargetZoom(Math.exp(logMin + newNorm * (logMax - logMin)), false);
+        }
+        function endRulerDrag() {
+            if (!state.isDraggingWheel) return;
+            state.isDraggingWheel = false;
+            openZoomWheel();
+        }
+
+        rulerTrack.addEventListener('mousedown', (e) => startRulerDrag(e.clientX));
+        window.addEventListener('mousemove', (e) => moveRulerDrag(e.clientX));
+        window.addEventListener('mouseup', endRulerDrag);
+        rulerTrack.addEventListener('touchstart', (e) => { if (e.touches.length === 1) startRulerDrag(e.touches[0].clientX); }, { passive: true });
+        rulerTrack.addEventListener('touchmove', (e) => { if (e.touches.length === 1) moveRulerDrag(e.touches[0].clientX); }, { passive: true });
+        rulerTrack.addEventListener('touchend', endRulerDrag);
+
+        document.getElementById('unlockTargetBtn').addEventListener('click', () => {
+            state.lockedTarget = null;
+            document.getElementById('unlockTargetBtn').classList.add('hidden');
+            document.getElementById('aiDistanceBadge').classList.add('hidden');
+            document.getElementById('aiStatusMsg').textContent = '枠をタップして対象を選択';
+            showToast('追尾ロックを解除しました');
+        });
+
+        // Shutter & Long-Press Silent Burst
+        const shutterBtn = document.getElementById('shutterBtn');
+        let shutterPressTimer = null;
+        let isBursting = false;
+
+        shutterBtn.addEventListener('pointerdown', () => {
+            if (state.mode !== 'photo' || !state.isCameraReady) return;
+            isBursting = false;
+            shutterPressTimer = setTimeout(() => {
+                isBursting = true;
+                state.burstCount = 0;
+                document.getElementById('statusBadge').classList.remove('hidden');
+                document.getElementById('statusBadge').classList.add('flex');
+                state.burstInterval = setInterval(() => {
+                    state.burstCount++;
+                    document.getElementById('statusText').textContent = `無音連写 ${state.burstCount}枚`;
+                    captureSilentPhoto(true);
+                }, 160);
+            }, 380);
+        });
+
+        function stopBurstIfActive() {
+            clearTimeout(shutterPressTimer);
+            if (isBursting) {
+                clearInterval(state.burstInterval);
+                isBursting = false;
+                document.getElementById('statusBadge').classList.add('hidden');
+                document.getElementById('statusBadge').classList.remove('flex');
+                showToast(`高速無音連写で ${state.burstCount}枚 保存しました`);
+                return true;
+            }
+            return false;
+        }
+
+        shutterBtn.addEventListener('pointerup', () => {
+            if (stopBurstIfActive()) return;
+            if (!state.isCameraReady) {
+                showToast('カメラの準備が完了していません');
+                return;
+            }
+            if (state.mode === 'photo' || state.mode === 'moon') captureSilentPhoto(false);
+            else if (state.mode === 'video' || state.mode === 'tracking') toggleSilentVideoRecording();
+            else if (state.mode === 'longexposure') toggleLongExposure();
+        });
+        shutterBtn.addEventListener('pointerleave', stopBurstIfActive);
+
+        function captureSilentPhoto(isBurst = false) {
+            triggerSilentEdgePulse();
+            // Highest lossless/near-lossless image quality capture
+            const dataUrl = mainCanvas.toDataURL('image/jpeg', 0.98);
+            const zText = `${state.currentZoom.toFixed(1)}x`;
+            const modeLabel = isBurst
+                ? `無音連写 (${zText})`
+                : (state.mode === 'moon' ? `月撮影 (${zText})` : `高画質写真 (${zText})`);
+            saveMediaItem({ type: 'image', url: dataUrl, ext: 'jpg', label: modeLabel });
+            if (!isBurst) showToast(`${modeLabel}を完全無音で保存しました`);
+        }
+
+        function toggleSilentVideoRecording() {
+            if (!state.isRecording) startSilentVideo();
+            else stopSilentVideo();
+        }
+
+        function startSilentVideo() {
+            const canvasStream = mainCanvas.captureStream(60);
+            state.recordedChunks = [];
+            const mimeTypes = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm', 'video/mp4'];
+            let selectedMime = '';
+            for (const mt of mimeTypes) {
+                if (MediaRecorder.isTypeSupported(mt)) { selectedMime = mt; break; }
+            }
+
+            try {
+                const options = { videoBitsPerSecond: 20000000 }; // 20 Mbps High-Bitrate Video
+                if (selectedMime) options.mimeType = selectedMime;
+                state.mediaRecorder = new MediaRecorder(canvasStream, options);
+            } catch (e) {
+                showToast('動画録画を開始できませんでした');
+                return;
+            }
+
+            state.mediaRecorder.ondataavailable = (e) => { if (e.data && e.data.size > 0) state.recordedChunks.push(e.data); };
+            state.mediaRecorder.onstop = () => {
+                const blob = new Blob(state.recordedChunks, { type: selectedMime || 'video/webm' });
+                const url = URL.createObjectURL(blob);
+                const ext = (selectedMime && selectedMime.includes('mp4')) ? 'mp4' : 'webm';
+                const label = state.mode === 'tracking' ? 'AI距離追尾動画' : '高画質無音動画';
+                saveMediaItem({ type: 'video', url, ext, label });
+                showToast(`${label}を無音保存しました`);
+            };
+
+            state.mediaRecorder.start(200);
+            state.isRecording = true;
+            state.recordStartTime = performance.now();
+            updateShutterAppearance(true);
+            document.getElementById('statusBadge').classList.remove('hidden');
+            document.getElementById('statusBadge').classList.add('flex');
+
+            state.timerInterval = setInterval(() => {
+                updateStatusTimer((performance.now() - state.recordStartTime) / 1000);
+            }, 250);
+        }
+
+        function stopSilentVideo() {
+            if (state.mediaRecorder && state.isRecording) state.mediaRecorder.stop();
+            state.isRecording = false;
+            clearInterval(state.timerInterval);
+            updateShutterAppearance(false);
+            document.getElementById('statusBadge').classList.add('hidden');
+            document.getElementById('statusBadge').classList.remove('flex');
+        }
+
+        function toggleLongExposure() {
+            if (!state.isLongExposing) {
+                state.isLongExposing = true;
+                state.leStartTime = performance.now();
+                state.leFrameCount = 0;
+                state.leAccumData = null;
+                updateShutterAppearance(true);
+                document.getElementById('statusBadge').classList.remove('hidden');
+                document.getElementById('statusBadge').classList.add('flex');
+                showToast('長時間露光を開始しました...');
+            } else {
+                finishLongExposure();
+            }
+        }
+
+        function finishLongExposure() {
+            if (!state.isLongExposing) return;
+            state.isLongExposing = false;
+            triggerSilentEdgePulse();
+            const dataUrl = mainCanvas.toDataURL('image/jpeg', 0.98);
+            const names = { lighten: '長時間露光(光跡)', average: '長時間露光(シルキー)', star: '長時間露光(星空)' };
+            const modeName = names[state.leBlendMode] || '長時間露光';
+            saveMediaItem({ type: 'image', url: dataUrl, ext: 'jpg', label: modeName });
+            updateShutterAppearance(false);
+            updateShutterProgress(0);
+            document.getElementById('statusBadge').classList.add('hidden');
+            document.getElementById('statusBadge').classList.remove('flex');
+            showToast(`${modeName}を保存しました`);
+        }
+
+        // UI & Mode Switching
+        function triggerSilentEdgePulse() {
+            const flash = document.getElementById('flashOverlay');
+            flash.classList.remove('silent-edge-flash');
+            void flash.offsetWidth;
+            flash.classList.add('silent-edge-flash');
+        }
+
+        function updateShutterAppearance(isActive) {
+            const inner = document.getElementById('shutterInner');
+            const icon = document.getElementById('shutterModeIcon');
+            if (isActive) {
+                inner.className = 'w-7 h-7 rounded-lg bg-red-600 transition-all duration-200 flex items-center justify-center shadow-inner';
+                icon.className = 'fa-solid fa-stop text-white text-xs';
+            } else {
+                const isVideoLike = (state.mode === 'video' || state.mode === 'tracking');
+                inner.className = `w-[52px] h-[52px] rounded-full border-2 border-black/15 ${isVideoLike ? 'bg-red-500' : 'bg-white'} transition-all duration-200 flex items-center justify-center`;
+                const iconMap = {
+                    photo: 'fa-solid fa-camera text-neutral-800 text-lg',
+                    video: 'fa-solid fa-video text-white text-base',
+                    tracking: 'fa-solid fa-crosshairs text-white text-lg',
+                    longexposure: 'fa-solid fa-clock text-neutral-800 text-lg',
+                    moon: 'fa-solid fa-moon text-neutral-900 text-lg'
+                };
+                icon.className = iconMap[state.mode] || 'fa-solid fa-camera text-neutral-800';
+            }
+        }
+
+        function updateShutterProgress(progress0to1) {
+            document.getElementById('shutterProgressRing').style.strokeDashoffset = 226.2 * (1 - progress0to1);
+        }
+
+        function updateStatusTimer(seconds) {
+            const mins = Math.floor(seconds / 60).toString().padStart(2, '0');
+            const secs = Math.floor(seconds % 60).toString().padStart(2, '0');
+            document.getElementById('statusText').textContent = `${mins}:${secs}`;
+        }
+
+        function showToast(msg) {
+            const banner = document.getElementById('toastBanner');
+            document.getElementById('toastText').textContent = msg;
+            banner.classList.remove('opacity-0');
+            clearTimeout(state.toastTimer);
+            state.toastTimer = setTimeout(() => banner.classList.add('opacity-0'), 2300);
+        }
+
+        function switchMode(newMode) {
+            if (state.isRecording) stopSilentVideo();
+            if (state.isLongExposing) state.isLongExposing = false;
+            state.mode = newMode;
+
+            document.querySelectorAll('.mode-tab').forEach(tab => {
+                tab.className = tab.dataset.mode === newMode
+                    ? 'mode-tab px-3 py-1 rounded-full text-xs font-bold tracking-wide transition whitespace-nowrap bg-amber-400/20 text-amber-400 border border-amber-400/40 flex items-center gap-1'
+                    : 'mode-tab px-3 py-1 rounded-full text-xs font-medium tracking-wide transition whitespace-nowrap text-gray-400 hover:text-white flex items-center gap-1';
+            });
+
+            document.getElementById('controlsTracking').classList.toggle('hidden', newMode !== 'tracking');
+            document.getElementById('controlsLongExposure').classList.toggle('hidden', newMode !== 'longexposure');
+            document.getElementById('controlsMoon').classList.toggle('hidden', newMode !== 'moon');
+
+            document.getElementById('aiBanner').classList.toggle('hidden', newMode !== 'tracking');
+            document.getElementById('moonHudLayer').classList.toggle('hidden', newMode !== 'moon');
+
+            if (newMode === 'moon') {
+                state.moonPeakSharpness = 0;
+                if (state.targetZoom < 5) setTargetZoom(15.0, false);
+                updateAstronomicalMoonHud();
+            } else {
+                if (state.targetZoom > 10) setTargetZoom(1.0, false);
+                // Restore continuous autofocus when leaving Moon mode
+                if (state.videoTrack && state.trackCapabilities && state.trackCapabilities.focusMode && state.trackCapabilities.focusMode.includes('continuous')) {
+                    state.videoTrack.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(() => {});
+                }
+            }
+
+            if (newMode === 'tracking') loadAiModel();
+            updateShutterAppearance(false);
+            updateShutterProgress(0);
+        }
+
+        document.querySelectorAll('.mode-tab').forEach(btn => btn.addEventListener('click', () => switchMode(btn.dataset.mode)));
+
+        document.getElementById('exposureSlider').addEventListener('input', (e) => {
+            state.exposure = Number(e.target.value);
+            const evFloat = (state.exposure / 20).toFixed(1);
+            document.getElementById('exposureVal').textContent = evFloat;
+            document.getElementById('histEvLabel').textContent = `EV ${(state.exposure >= 0 ? '+' : '') + evFloat}`;
+        });
+
+        document.querySelectorAll('.filter-chip').forEach(chip => {
+            chip.addEventListener('click', () => {
+                state.colorFilter = chip.dataset.filter;
+                document.querySelectorAll('.filter-chip').forEach(c => {
+                    c.className = c === chip
+                        ? 'filter-chip px-2 py-0.5 rounded-md text-[11px] font-bold bg-amber-400 text-black whitespace-nowrap'
+                        : 'filter-chip px-2 py-0.5 rounded-md text-[11px] font-medium bg-white/10 text-gray-300 hover:text-white whitespace-nowrap';
+                });
+            });
+        });
+
+        document.getElementById('toggleAutoDistanceZoomBtn').addEventListener('click', (e) => {
+            state.autoDistanceZoom = !state.autoDistanceZoom;
+            e.target.textContent = state.autoDistanceZoom ? '距離自動倍率 ON' : '距離自動倍率 OFF';
+            e.target.className = state.autoDistanceZoom
+                ? 'px-2.5 py-0.5 rounded-lg text-[11px] font-bold bg-cyan-400 text-black transition'
+                : 'px-2.5 py-0.5 rounded-lg text-[11px] font-semibold bg-white/15 text-gray-300 transition';
+        });
+
+        document.getElementById('framingSizeSelect').addEventListener('change', (e) => {
+            state.desiredFramingHeight = Number(e.target.value);
+        });
+
+        document.getElementById('rightActionBtn').addEventListener('click', () => {
+            state.filterAnimalsOnly = !state.filterAnimalsOnly;
+            const icon = document.getElementById('rightActionIcon');
+            const label = document.getElementById('rightActionLabel');
+            if (state.filterAnimalsOnly) {
+                icon.className = 'fa-solid fa-crow text-base text-emerald-400';
+                label.textContent = '動物優先';
+                showToast('AI検出: 動物・野鳥優先に切替');
+            } else {
+                icon.className = 'fa-solid fa-paw text-base text-amber-300';
+                label.textContent = '動物/人';
+                showToast('AI検出: 人物・動物すべて検出');
+            }
+        });
+
+        const leButtons = { leModeLight: 'lighten', leModeSmooth: 'average', leModeStar: 'star' };
+        Object.entries(leButtons).forEach(([btnId, modeVal]) => {
+            document.getElementById(btnId).addEventListener('click', () => {
+                state.leBlendMode = modeVal;
+                Object.keys(leButtons).forEach(id => {
+                    document.getElementById(id).className = id === btnId
+                        ? 'le-blend-btn px-2 py-0.5 rounded-md text-[11px] font-semibold bg-amber-400 text-black transition'
+                        : 'le-blend-btn px-2 py-0.5 rounded-md text-[11px] font-semibold text-gray-300 hover:text-white transition';
+                });
+            });
+        });
+
+        document.getElementById('leDurationSelect').addEventListener('change', (e) => state.leDurationSec = Number(e.target.value));
+
+        document.getElementById('moonAutoAeBtn').addEventListener('click', (e) => {
+            state.moonAutoAe = !state.moonAutoAe;
+            e.target.innerHTML = state.moonAutoAe
+                ? '<i class="fa-solid fa-wand-magic-sparkles"></i><span>月面自動露出 ON</span>'
+                : '<i class="fa-solid fa-wand-magic-sparkles"></i><span>月面自動露出 OFF</span>';
+            e.target.className = state.moonAutoAe
+                ? 'px-2.5 py-0.5 rounded-lg text-[11px] font-bold bg-amber-400 text-black transition flex items-center gap-1'
+                : 'px-2.5 py-0.5 rounded-lg text-[11px] font-semibold bg-white/15 text-gray-300 transition flex items-center gap-1';
+        });
+
+        document.getElementById('moonTriggerAfSweepBtn').addEventListener('click', () => {
+            state.moonPeakSharpness = 0;
+            state.moonAfState = 'searching';
+            showToast('月面クレーターのピント再探索を開始しました');
+        });
+
+        document.getElementById('histogramToggleBtn').addEventListener('click', () => {
+            state.showHistogram = !state.showHistogram;
+            document.getElementById('histogramBox').classList.toggle('hidden', !state.showHistogram);
+        });
+
+        document.getElementById('levelToggleBtn').addEventListener('click', () => {
+            state.showLevel = !state.showLevel;
+            document.getElementById('horizonLevelOverlay').classList.toggle('hidden', !state.showLevel);
+        });
+
+        document.getElementById('gridToggleBtn').addEventListener('click', () => {
+            state.showGrid = !state.showGrid;
+            document.getElementById('gridOverlay').classList.toggle('hidden', !state.showGrid);
+        });
+
+        document.getElementById('flipCameraBtn').addEventListener('click', () => {
+            state.facingMode = state.facingMode === 'environment' ? 'user' : 'environment';
+            initCamera();
+        });
+
+        document.getElementById('retryCameraBtn').addEventListener('click', () => initCamera());
+
+        // Gallery Functions
+        function saveMediaItem(item) {
+            const timestamp = new Date().toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+            state.mediaItems.unshift({ ...item, id: Date.now() + Math.random(), timestamp });
+            updateGalleryThumbnail();
+        }
+
+        function updateGalleryThumbnail() {
+            const count = state.mediaItems.length;
+            const badge = document.getElementById('mediaCountBadge');
+            const thumbImg = document.getElementById('galleryThumbImg');
+            const placeholder = document.getElementById('galleryPlaceholderIcon');
+
+            if (count > 0) {
+                badge.textContent = count;
+                badge.classList.remove('hidden');
+                const latest = state.mediaItems[0];
+                if (latest.type === 'image') {
+                    thumbImg.src = latest.url;
+                    thumbImg.classList.remove('hidden');
+                    placeholder.classList.add('hidden');
+                } else {
+                    thumbImg.classList.add('hidden');
+                    placeholder.className = 'fa-solid fa-film text-amber-400 text-lg';
+                    placeholder.classList.remove('hidden');
+                }
+            } else {
+                badge.classList.add('hidden');
+                thumbImg.classList.add('hidden');
+                placeholder.className = 'fa-solid fa-images text-gray-400 text-lg';
+                placeholder.classList.remove('hidden');
+            }
+        }
+
+        document.getElementById('openGalleryBtn').addEventListener('click', () => {
+            document.getElementById('galleryModal').classList.remove('hidden');
+            renderGalleryModal(0);
+        });
+
+        document.getElementById('closeGalleryBtn').addEventListener('click', () => {
+            document.getElementById('previewVideo').pause();
+            document.getElementById('galleryModal').classList.add('hidden');
+        });
+
+        function renderGalleryModal(index) {
+            const total = state.mediaItems.length;
+            document.getElementById('galleryTotalText').textContent = `(${total}件)`;
+            const strip = document.getElementById('galleryStrip');
+            strip.innerHTML = '';
+
+            if (total === 0) {
+                document.getElementById('emptyGalleryMsg').classList.remove('hidden');
+                document.getElementById('previewImage').classList.add('hidden');
+                document.getElementById('previewVideo').classList.add('hidden');
+                document.getElementById('previewActions').classList.add('hidden');
+                return;
+            }
+
+            state.selectedMediaIndex = Math.max(0, Math.min(total - 1, index));
+            const current = state.mediaItems[state.selectedMediaIndex];
+            document.getElementById('emptyGalleryMsg').classList.add('hidden');
+            document.getElementById('previewActions').classList.remove('hidden');
+
+            const pImg = document.getElementById('previewImage');
+            const pVid = document.getElementById('previewVideo');
+            if (current.type === 'image') {
+                pVid.pause();
+                pVid.classList.add('hidden');
+                pImg.src = current.url;
+                pImg.classList.remove('hidden');
+            } else {
+                pImg.classList.add('hidden');
+                pVid.src = current.url;
+                pVid.classList.remove('hidden');
+            }
+
+            document.getElementById('previewMetaBadge').textContent = `${current.label} • ${current.timestamp}`;
+            const dlBtn = document.getElementById('downloadMediaBtn');
+            dlBtn.href = current.url;
+            dlBtn.download = `silent_cam_${Math.floor(current.id)}.${current.ext}`;
+
+            state.mediaItems.forEach((item, idx) => {
+                const btn = document.createElement('button');
+                btn.className = `relative h-16 w-16 rounded-xl overflow-hidden shrink-0 border-2 transition ${idx === state.selectedMediaIndex ? 'border-amber-400 scale-105' : 'border-white/15 opacity-70'}`;
+                btn.innerHTML = item.type === 'image'
+                    ? `<img src="${item.url}" class="w-full h-full object-cover">`
+                    : `<div class="w-full h-full bg-neutral-800 flex flex-col items-center justify-center text-amber-400"><i class="fa-solid fa-play text-sm"></i><span class="text-[9px] mt-0.5 text-white">VIDEO</span></div>`;
+                btn.onclick = () => renderGalleryModal(idx);
+                strip.appendChild(btn);
+            });
+        }
+
+        document.getElementById('deleteMediaBtn').addEventListener('click', () => {
+            if (state.selectedMediaIndex >= 0) {
+                state.mediaItems.splice(state.selectedMediaIndex, 1);
+                updateGalleryThumbnail();
+                renderGalleryModal(state.selectedMediaIndex);
+            }
+        });
+
+        window.addEventListener('load', () => {
+            initLocationAndSensors();
+            initCamera();
+            switchMode('photo');
+            requestAnimationFrame(renderLoop);
+        });
+    </script>
 </body>
 </html>
