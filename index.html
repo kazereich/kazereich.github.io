@@ -30,15 +30,15 @@
             touch-action: none;
         }
         .glass-pill {
-            background: rgba(16, 16, 20, 0.74);
-            backdrop-filter: blur(16px);
-            -webkit-backdrop-filter: blur(16px);
+            background: rgba(16, 16, 20, 0.72);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
             border: 1px solid rgba(255, 255, 255, 0.14);
         }
         .glass-panel {
-            background: rgba(12, 12, 16, 0.86);
-            backdrop-filter: blur(20px);
-            -webkit-backdrop-filter: blur(20px);
+            background: rgba(12, 12, 16, 0.84);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
             border: 1px solid rgba(255, 255, 255, 0.12);
         }
         .no-scrollbar::-webkit-scrollbar {
@@ -56,12 +56,14 @@
             pointer-events: none;
             z-index: -1;
         }
-        #viewfinderCanvas {
+        #mainCanvas {
             position: absolute;
             inset: 0;
             width: 100%;
             height: 100%;
             display: block;
+            transform: translateZ(0);
+            will-change: transform;
         }
         .shutter-ring {
             width: 74px;
@@ -72,17 +74,17 @@
             display: flex;
             align-items: center;
             justify-content: center;
-            transition: transform 0.12s ease;
+            transition: transform 0.1s ease;
         }
         .shutter-ring:active {
-            transform: scale(0.93);
+            transform: scale(0.92);
         }
         .shutter-core {
             width: 100%;
             height: 100%;
             border-radius: 9999px;
             background: #ffffff;
-            transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+            transition: all 0.18s cubic-bezier(0.22, 1, 0.36, 1);
         }
         .shutter-core.video-idle {
             background: #ff3b30;
@@ -121,44 +123,44 @@
             cursor: pointer;
         }
         @keyframes flashFade {
-            0% { opacity: 0.72; }
+            0% { opacity: 0.7; }
             100% { opacity: 0; }
         }
         .flash-anim {
-            animation: flashFade 0.18s ease-out forwards;
+            animation: flashFade 0.16s ease-out forwards;
         }
     </style>
 </head>
 <body class="bg-black text-white overflow-hidden">
 
-    <!-- Hidden Raw Video & Offscreen Processing Canvases -->
+    <!-- Hidden Raw Sensor Stream & Pre-Allocated Offscreen Buffers (Zero-Allocation Hot Loop) -->
     <video id="rawVideo" autoplay playsinline muted webkit-playsinline></video>
     <canvas id="captureCanvas" class="hidden"></canvas>
     <canvas id="recCanvas" class="hidden"></canvas>
-    <canvas id="flowCanvas" width="128" height="72" class="hidden"></canvas>
-    <canvas id="aiWorkCanvas" width="256" height="192" class="hidden"></canvas>
-    <canvas id="moonDetectCanvas" width="160" height="120" class="hidden"></canvas>
+    <canvas id="flowCanvas" width="96" height="54" class="hidden"></canvas>
+    <canvas id="aiCanvas" width="320" height="180" class="hidden"></canvas>
+    <canvas id="moonScanCanvas" width="160" height="90" class="hidden"></canvas>
     <canvas id="leAccumCanvas" class="hidden"></canvas>
 
     <!-- ====================================================================== -->
-    <!-- MAIN CAMERA APPLICATION ROOT (Completely hidden when modals are open)  -->
+    <!-- MAIN CAMERA APPLICATION ROOT (Completely hidden when modals open)      -->
     <!-- ====================================================================== -->
     <div id="cameraAppRoot" class="relative w-screen h-[100dvh] bg-black overflow-hidden">
 
-        <!-- HIGH-DPI FULL-SENSOR VIEWFINDER STAGE -->
+        <!-- DUAL-PIPELINE LOW-LATENCY VIEWFINDER STAGE -->
         <div id="viewfinderStage" class="relative w-full h-full overflow-hidden bg-black">
-            <canvas id="viewfinderCanvas"></canvas>
+            <canvas id="mainCanvas"></canvas>
             <canvas id="lePreviewCanvas" class="hidden absolute inset-0 w-full h-full pointer-events-none z-10"></canvas>
             <canvas id="aiOverlayCanvas" class="absolute inset-0 w-full h-full pointer-events-none z-20"></canvas>
             <div id="shutterFlash" class="pointer-events-none absolute inset-0 bg-white opacity-0 z-30"></div>
 
-            <!-- Tap-to-Focus Yellow Reticle + Vertical Exposure Slider -->
+            <!-- Tap-to-Focus Yellow Reticle + Vertical EV Exposure Slider -->
             <div id="focusReticle" class="hidden absolute z-30 pointer-events-none" style="left:50%;top:50%;transform:translate(-50%,-50%);">
                 <div class="relative flex items-center gap-2">
                     <div class="w-16 h-16 border-2 border-[#FFD60A] rounded-xl shadow-[0_0_12px_rgba(255,214,10,0.45)] flex items-center justify-center">
                         <div class="w-1.5 h-1.5 rounded-full bg-[#FFD60A]"></div>
                     </div>
-                    <div class="pointer-events-auto flex flex-col items-center gap-1 bg-black/60 px-1.5 py-2 rounded-full border border-white/15">
+                    <div class="pointer-events-auto flex flex-col items-center gap-1 bg-black/65 px-1.5 py-2 rounded-full border border-white/15">
                         <i class="fa-solid fa-sun text-[#FFD60A] text-[10px]"></i>
                         <input id="evSlider" type="range" min="-4" max="2" step="0.1" value="0"
                                class="w-1.5 h-20 accent-[#FFD60A] cursor-pointer"
@@ -168,24 +170,25 @@
             </div>
         </div>
 
-        <!-- TOP BAR & TELEMETRY -->
+        <!-- TOP BAR & LIVE TELEMETRY -->
         <div class="absolute top-0 inset-x-0 z-40 pt-[max(10px,env(safe-area-inset-top))] px-3 flex flex-col gap-2 pointer-events-none">
             <div class="flex items-center justify-between gap-2 pointer-events-auto">
                 <!-- Top-Left Telemetry Pill -->
                 <div class="glass-pill rounded-full px-3 py-1.5 flex items-center gap-2 text-[11px] font-semibold max-w-[68vw] overflow-x-auto no-scrollbar whitespace-nowrap">
                     <span class="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>
-                    <span id="telemetryText">無音 | 4K·静止画 | Virtual Gimbal PRO</span>
+                    <span id="telemetryText">無音 | 4K(写真)/1080p·60 | ジンバル超強力</span>
+                    <span id="liveFpsBadge" class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-mono text-[10px] font-bold">60fps</span>
                     <span id="tripodStatusBadge" class="hidden px-1.5 py-0.5 rounded-full bg-[#FFD60A] text-black font-extrabold text-[9px]">🔒 三脚ロック</span>
                     <span id="recTimerBadge" class="hidden px-2 py-0.5 rounded-full bg-red-600 text-white font-mono text-[10px] font-bold">00:00</span>
                     <span id="zoomBreakdownBadge" class="text-[#FFD60A] font-mono text-[10px]">1.0x (光学1.0x × 1.0x)</span>
                 </div>
 
-                <!-- Top-Right Quick Actions -->
+                <!-- Top-Right Quick Controls -->
                 <div class="flex items-center gap-1.5 shrink-0">
                     <button id="pipRestoreBtn" class="hidden glass-pill px-2.5 py-1.5 rounded-full text-[10px] font-bold text-[#FFD60A] active:scale-95 transition">
                         <i class="fa-solid fa-map mr-1"></i>画角マップ
                     </button>
-                    <button id="torchBtn" class="glass-pill w-9 h-9 rounded-full flex items-center justify-center text-xs text-white/90 active:scale-95 transition" title="ライト">
+                    <button id="torchBtn" class="glass-pill w-9 h-9 rounded-full flex items-center justify-center text-xs text-white/90 active:scale-95 transition" title="フラッシュ">
                         <i class="fa-solid fa-bolt"></i>
                     </button>
                     <button id="settingsToggleBtn" class="glass-pill w-9 h-9 rounded-full flex items-center justify-center text-xs text-white/90 active:scale-95 transition" title="設定">
@@ -196,7 +199,7 @@
 
             <!-- Collapsible Pro Control Strip -->
             <div id="proSettingsBar" class="hidden pointer-events-auto glass-panel rounded-2xl p-2.5 flex flex-wrap items-center gap-2 text-[11px]">
-                <!-- Video Resolution (Stills auto-force 4K!) -->
+                <!-- Video Resolution (Stills always capture in native 4K!) -->
                 <div class="flex items-center bg-white/10 rounded-full p-0.5" title="動画解像度（静止画は自動4K）">
                     <button data-res="2160" class="res-btn px-2.5 py-1 rounded-full font-semibold text-white/70">4K</button>
                     <button data-res="1080" class="res-btn px-2.5 py-1 rounded-full font-semibold bg-[#FFD60A] text-black">1080p</button>
@@ -207,20 +210,20 @@
                     <button data-fps="60" class="fps-btn px-2.5 py-1 rounded-full font-semibold bg-[#FFD60A] text-black">60fps</button>
                     <button data-fps="30" class="fps-btn px-2.5 py-1 rounded-full font-semibold text-white/70">30fps</button>
                 </div>
-                <!-- Aspect -->
+                <!-- Fit Toggle -->
                 <button id="aspectToggleBtn" class="px-3 py-1 rounded-full bg-white/10 font-semibold text-white/90 active:scale-95">
                     全画面
                 </button>
-                <!-- Virtual Gimbal PRO 3-state -->
+                <!-- Virtual Gimbal PRO 3-State -->
                 <button id="gimbalCycleBtn" class="px-3 py-1 rounded-full bg-[#FFD60A] text-black font-bold active:scale-95">
                     <i class="fa-solid fa-hand-sparkles mr-1"></i>超強力 (1.22x)
                 </button>
             </div>
 
-            <!-- Second Row: Left Gimbal 2D Vector HUD & Pan Reset | Right Aspect-Accurate Wide PiP -->
+            <!-- Second Row: Left 2D Gimbal Vector HUD & Pan Reset | Right Aspect-Accurate Wide PiP -->
             <div class="flex items-start justify-between gap-2">
                 <div class="flex flex-col gap-1.5 pointer-events-auto">
-                    <!-- Virtual Gimbal PRO 2D Vector HUD -->
+                    <!-- 2D Gimbal Vector HUD -->
                     <div id="gimbalHudIndicator" class="glass-pill rounded-full px-2.5 py-1 flex items-center gap-2 text-[10px] font-mono w-fit">
                         <div class="relative w-5 h-5 rounded-full border border-emerald-400/60 bg-black/60 flex items-center justify-center">
                             <div class="w-1 h-1 rounded-full bg-white/30"></div>
@@ -235,7 +238,7 @@
                     </button>
                 </div>
 
-                <!-- Aspect-Ratio-Accurate Wide-Angle Reference PiP -->
+                <!-- Aspect-Ratio-Matched Wide-Angle Reference PiP -->
                 <div id="pipWrapper" class="hidden pointer-events-auto relative rounded-2xl overflow-hidden border-2 border-white/25 bg-black shadow-2xl transition-colors" style="width:76px;height:135px;">
                     <canvas id="pipCanvas" width="152" height="270" class="w-full h-full block touch-none"></canvas>
                     <span id="pipBaseBadge" class="pointer-events-none absolute top-1 left-1.5 px-1.5 py-0.5 rounded bg-black/75 text-[9px] font-mono font-bold text-white/95">1.0x</span>
@@ -248,7 +251,7 @@
         </div>
 
         <!-- SINGLETON TOAST -->
-        <div id="singletonToast" class="pointer-events-none fixed top-24 left-1/2 -translate-x-1/2 z-50 glass-pill px-4 py-2 rounded-full text-xs font-semibold text-white opacity-0 transition-opacity duration-200 whitespace-nowrap">
+        <div id="singletonToast" class="pointer-events-none fixed top-24 left-1/2 -translate-x-1/2 z-50 glass-pill px-4 py-2 rounded-full text-xs font-semibold text-white opacity-0 transition-opacity duration-150 whitespace-nowrap">
             通知
         </div>
 
@@ -256,18 +259,18 @@
         <!-- MODE-SPECIFIC FLOATING HUDS                                        -->
         <!-- ================================================================== -->
 
-        <!-- 1. AI TRACKING HUD -->
+        <!-- 1. AI AUTO-TRACKING HUD -->
         <div id="aiHud" class="hidden absolute bottom-44 inset-x-3 z-40 glass-panel rounded-2xl p-2.5 flex flex-col gap-2">
             <div class="flex items-center justify-between gap-2 text-[11px]">
                 <div class="flex items-center gap-1.5 font-mono text-[#FFD60A] font-bold truncate">
                     <i class="fa-solid fa-bullseye"></i>
                     <span id="aiStatusText">被写体をタップしてロックオン</span>
                 </div>
-                <button id="aiUnlockBtn" class="hidden px-2.5 py-1 rounded-full bg-red-500/80 text-white text-[10px] font-bold active:scale-95">解除</button>
+                <button id="aiUnlockBtn" class="hidden px-2.5 py-1 rounded-full bg-red-500/85 text-white text-[10px] font-bold active:scale-95">解除</button>
             </div>
             <div class="flex flex-wrap items-center gap-1.5 text-[10px]">
-                <button id="aiCenterToggleBtn" class="px-2.5 py-1 rounded-full bg-[#FFD60A] text-black font-bold active:scale-95">中央自動寄せ ON</button>
-                <button id="aiDistZoomToggleBtn" class="px-2.5 py-1 rounded-full bg-[#FFD60A] text-black font-bold active:scale-95">距離自動倍率 ON</button>
+                <button id="aiCenterToggleBtn" class="px-2.5 py-1 rounded-full bg-[#FFD60A] text-black font-bold active:scale-95">中央寄せ ON</button>
+                <button id="aiDistZoomToggleBtn" class="px-2.5 py-1 rounded-full bg-[#FFD60A] text-black font-bold active:scale-95">自動倍率 ON</button>
                 <div class="flex items-center bg-white/10 rounded-full p-0.5 ml-auto">
                     <button data-frame="0.35" class="ai-frame-btn px-2 py-0.5 rounded-full text-white/75">全身 35%</button>
                     <button data-frame="0.55" class="ai-frame-btn px-2 py-0.5 rounded-full bg-[#FFD60A] text-black font-bold">バスト 55%</button>
@@ -297,9 +300,9 @@
             </div>
         </div>
 
-        <!-- 3. MOON MODE AR GUIDE & PRECISION FINE-TUNING HUD -->
+        <!-- 3. MOON MODE AR COMPASS GUIDE & PRECISION FINE-TUNING HUD -->
         <div id="moonHud" class="hidden absolute inset-x-3 top-28 bottom-44 z-30 pointer-events-none flex flex-col justify-between">
-            <!-- Top Section: Sky Ephemeris Arrow / Below Horizon Notice -->
+            <!-- Top Section: Meeus Ephemeris Arrow / Horizon Banner -->
             <div class="flex flex-col items-center gap-1.5">
                 <div id="moonArrowBox" class="hidden glass-panel rounded-2xl px-3.5 py-2.5 flex items-center gap-3 pointer-events-auto">
                     <div class="relative w-11 h-11 rounded-full border-2 border-white/25 flex items-center justify-center bg-black/60 shrink-0">
@@ -331,9 +334,8 @@
                 </div>
             </div>
 
-            <!-- Bottom Section: Moon Precision Fine-Tuning Panel (Zoom, EV, Focus, Crater Contrast) -->
+            <!-- Bottom Section: Precision Fine-Tuning Steppers & Sliders -->
             <div class="glass-panel rounded-2xl p-2.5 flex flex-col gap-1.5 pointer-events-auto text-[10px]">
-                <!-- Zoom Fine Stepper -->
                 <div class="flex items-center gap-2">
                     <span class="w-16 font-bold text-white/85 shrink-0">倍率</span>
                     <button id="moonZoomMinus" class="w-6 h-6 rounded-full bg-white/15 font-bold active:scale-90">−</button>
@@ -341,7 +343,6 @@
                     <button id="moonZoomPlus" class="w-6 h-6 rounded-full bg-white/15 font-bold active:scale-90">＋</button>
                     <span id="moonZoomVal" class="w-11 text-right font-mono font-bold text-[#FFD60A]">1.0x</span>
                 </div>
-                <!-- Exposure EV Fine Stepper -->
                 <div class="flex items-center gap-2">
                     <span class="w-16 font-bold text-white/85 shrink-0">露出 EV</span>
                     <button id="moonEvMinus" class="w-6 h-6 rounded-full bg-white/15 font-bold active:scale-90">−</button>
@@ -349,7 +350,6 @@
                     <button id="moonEvPlus" class="w-6 h-6 rounded-full bg-white/15 font-bold active:scale-90">＋</button>
                     <span id="moonEvVal" class="w-11 text-right font-mono font-bold text-[#FFD60A]">-1.2</span>
                 </div>
-                <!-- Manual Focus MF Fine Stepper -->
                 <div class="flex items-center gap-2">
                     <span class="w-16 font-bold text-white/85 shrink-0">ピント MF</span>
                     <button id="moonFocusMinus" class="w-6 h-6 rounded-full bg-white/15 font-bold active:scale-90">−</button>
@@ -357,7 +357,6 @@
                     <button id="moonFocusPlus" class="w-6 h-6 rounded-full bg-white/15 font-bold active:scale-90">＋</button>
                     <span id="moonFocusVal" class="w-11 text-right font-mono font-bold text-[#FFD60A]">∞</span>
                 </div>
-                <!-- Crater Detail / Contrast Fine Stepper -->
                 <div class="flex items-center gap-2">
                     <span class="w-16 font-bold text-white/85 shrink-0">クレーター</span>
                     <button id="moonCraterMinus" class="w-6 h-6 rounded-full bg-white/15 font-bold active:scale-90">−</button>
@@ -370,7 +369,7 @@
 
         <!-- BOTTOM CONTROLS -->
         <div class="absolute bottom-0 inset-x-0 z-40 pb-[max(14px,env(safe-area-inset-bottom))] pt-2 px-3 bg-gradient-to-t from-black/95 via-black/75 to-transparent flex flex-col gap-2.5">
-            <!-- Expandable Interactive Zoom Dial -->
+            <!-- Expandable Inertia Zoom Dial -->
             <div id="zoomDialContainer" class="hidden w-full max-w-md mx-auto glass-pill rounded-2xl px-3 py-2 flex flex-col items-center gap-1">
                 <div class="flex items-center justify-between w-full text-[10px] font-mono text-white/75">
                     <span>1x</span>
@@ -401,11 +400,14 @@
                     <span id="galleryCountBadge" class="hidden absolute bottom-0.5 right-0.5 px-1.5 py-0.2 rounded-full bg-black/85 text-[9px] font-mono font-bold text-white">0</span>
                 </button>
 
-                <!-- Main Shutter Button + Burst Badge -->
-                <div class="relative flex items-center justify-center">
+                <!-- Main Shutter Button + Pause/Resume + Burst Badge -->
+                <div class="relative flex items-center justify-center gap-3">
                     <span id="burstBadge" class="hidden absolute -top-7 px-2.5 py-0.5 rounded-full bg-[#FFD60A] text-black font-mono text-xs font-extrabold shadow">0</span>
                     <button id="shutterBtn" class="shutter-ring" aria-label="シャッター">
                         <div id="shutterCore" class="shutter-core"></div>
+                    </button>
+                    <button id="recPauseBtn" class="hidden w-10 h-10 rounded-full glass-pill text-white text-xs flex items-center justify-center active:scale-90">
+                        <i id="recPauseIcon" class="fa-solid fa-pause"></i>
                     </button>
                 </div>
 
@@ -436,7 +438,6 @@
             <p class="text-sm">保存された写真・動画はありません</p>
         </div>
 
-        <!-- Batch Action Bar -->
         <div id="galleryBatchBar" class="hidden pb-[max(14px,env(safe-area-inset-bottom))] pt-3 px-4 border-t border-white/10 bg-neutral-950 flex items-center justify-between">
             <button id="batchSaveBtn" class="px-4 py-2 rounded-full bg-[#FFD60A] text-black text-xs font-bold active:scale-95">
                 <i class="fa-solid fa-arrow-up-from-bracket mr-1.5"></i>写真アプリへ保存 (<span id="batchCountSave">0</span>)
@@ -521,18 +522,18 @@
     </div>
 
     <!-- ====================================================================== -->
-    <!-- APPLICATION LOGIC                                                      -->
+    <!-- DUAL-PIPELINE 4K ENGINE & APPLICATION LOGIC                            -->
     <!-- ====================================================================== -->
     <script>
     (() => {
         'use strict';
 
-        // DOM References
+        // DOM & Low-Latency Desynchronized Contexts
         const cameraAppRoot = document.getElementById('cameraAppRoot');
         const viewfinderStage = document.getElementById('viewfinderStage');
         const rawVideo = document.getElementById('rawVideo');
-        const viewfinderCanvas = document.getElementById('viewfinderCanvas');
-        const vfCtx = viewfinderCanvas.getContext('2d', { alpha: false });
+        const mainCanvas = document.getElementById('mainCanvas');
+        const mainCtx = mainCanvas.getContext('2d', { alpha: false, desynchronized: true }) || mainCanvas.getContext('2d', { alpha: false });
         const lePreviewCanvas = document.getElementById('lePreviewCanvas');
         const lePreviewCtx = lePreviewCanvas.getContext('2d', { alpha: false });
         const aiOverlayCanvas = document.getElementById('aiOverlayCanvas');
@@ -540,13 +541,13 @@
         const captureCanvas = document.getElementById('captureCanvas');
         const captureCtx = captureCanvas.getContext('2d', { alpha: false });
         const recCanvas = document.getElementById('recCanvas');
-        const recCtx = recCanvas.getContext('2d', { alpha: false });
+        const recCtx = recCanvas.getContext('2d', { alpha: false, desynchronized: true }) || recCanvas.getContext('2d', { alpha: false });
         const flowCanvas = document.getElementById('flowCanvas');
         const flowCtx = flowCanvas.getContext('2d', { willReadFrequently: true });
-        const aiWorkCanvas = document.getElementById('aiWorkCanvas');
-        const aiWorkCtx = aiWorkCanvas.getContext('2d', { willReadFrequently: true });
-        const moonDetectCanvas = document.getElementById('moonDetectCanvas');
-        const moonDetectCtx = moonDetectCanvas.getContext('2d', { willReadFrequently: true });
+        const aiCanvas = document.getElementById('aiCanvas');
+        const aiCtx = aiCanvas.getContext('2d', { willReadFrequently: true });
+        const moonScanCanvas = document.getElementById('moonScanCanvas');
+        const moonScanCtx = moonScanCanvas.getContext('2d', { willReadFrequently: true });
         const leAccumCanvas = document.getElementById('leAccumCanvas');
         const leAccumCtx = leAccumCanvas.getContext('2d', { willReadFrequently: true });
         const pipCanvas = document.getElementById('pipCanvas');
@@ -556,7 +557,24 @@
         const editorCanvas = document.getElementById('editorCanvas');
         const editorCtx = editorCanvas.getContext('2d', { willReadFrequently: true });
 
-        // Global Application State
+        // Pre-Allocated Typed Arrays for Zero-Allocation Optical Flow (96x54)
+        const FLOW_W = 96;
+        const FLOW_H = 54;
+        const projXTop = new Float32Array(FLOW_W);
+        const projXBot = new Float32Array(FLOW_W);
+        const projYLeft = new Float32Array(FLOW_H);
+        const projYRight = new Float32Array(FLOW_H);
+        const prevProjXTop = new Float32Array(FLOW_W);
+        const prevProjXBot = new Float32Array(FLOW_W);
+        const prevProjYLeft = new Float32Array(FLOW_H);
+        const prevProjYRight = new Float32Array(FLOW_H);
+        const anchorProjXTop = new Float32Array(FLOW_W);
+        const anchorProjXBot = new Float32Array(FLOW_W);
+        const anchorProjYLeft = new Float32Array(FLOW_H);
+        const anchorProjYRight = new Float32Array(FLOW_H);
+        const znccCorrs = new Float32Array(45);
+
+        // Application State
         const state = {
             mode: 'photo', // 'photo' | 'video' | 'tracking' | 'longexp' | 'moon'
             facingMode: 'environment',
@@ -568,7 +586,7 @@
             torchOn: false,
             fitContain: false,
 
-            // Resolution & FPS (Stills always force 4K regardless of video FPS)
+            // Dual-Pipeline Resolution & FPS
             videoDesiredHeight: 1080,
             desiredFps: 60,
             actualWidth: 3840,
@@ -578,7 +596,10 @@
             fpsFrames: 0,
             fpsLastStamp: performance.now(),
             lastFrameTime: performance.now(),
+            frameCounter: 0,
             rafId: null,
+            cachedPreviewW: 0,
+            cachedPreviewH: 0,
 
             // Zoom & Pan
             hasHwZoom: false,
@@ -591,19 +612,18 @@
             maxZoom: 100.0,
             targetZoom: 1.0,
             currentZoom: 1.0,
-            panPxX: 0,
-            panPxY: 0,
+            panX: 0,
+            panY: 0,
             evCompensation: 0,
             isZoomDialOpen: false,
 
-            // Wide-Angle PiP
+            // Wide-Angle Reference PiP
             pipHiddenByUser: false,
             isDraggingPip: false,
-            lastPipDraw: 0,
             lastPipSizeKey: '',
 
-            // Virtual Gimbal PRO + Ultra-Telephoto Tripod Lock (15x-100x)
-            gimbalMode: 'ultra', // 'ultra' (1.22) | 'standard' (1.14) | 'off' (1.0)
+            // Virtual Gimbal PRO + 15x-100x Tripod Lock
+            gimbalMode: 'ultra', // 'ultra' | 'standard' | 'off'
             gimbalCamX: 0,
             gimbalCamY: 0,
             gimbalSmoothX: 0,
@@ -613,8 +633,8 @@
             smoothGimbalNormY: 0,
             smoothGimbalRollDeg: 0,
             gimbalLockPct: 100,
-            prevProj: null,
-            anchorProj: null,
+            hasPrevProj: false,
+            hasAnchorProj: false,
             anchorDriftX: 0,
             anchorDriftY: 0,
             isTripodLocked: false,
@@ -625,12 +645,14 @@
             burstCount: 0,
             isBursting: false,
             isRecording: false,
+            isRecPaused: false,
             mediaRecorder: null,
             recordedChunks: [],
             recStartTime: 0,
+            recElapsedBeforePause: 0,
             recTimerInterval: null,
 
-            // AI Tracking (Full-Sensor Auto-Centering + Distance Zoom)
+            // Async Throttled AI Tracking (160ms interval)
             cocoModel: null,
             aiLoopRunning: false,
             detections: [],
@@ -641,7 +663,7 @@
             prevFallbackLuma: null,
             lastRenderedBoxes: [],
 
-            // Long Exposure (Exact geometry parity with live viewfinder)
+            // Long Exposure
             leMode: 'trails',
             leDuration: 4,
             leActive: false,
@@ -649,7 +671,7 @@
             leFrameCount: 0,
             leAccumBuffer: null,
 
-            // Moon Mode (Sky Ephemeris + Fine-Tuning + Auto Moon Recognition & Crater Opt)
+            // Moon Mode (220ms throttled scan)
             userLat: 34.48,
             userLon: 135.55,
             deviceHeading: null,
@@ -661,7 +683,7 @@
             moonFocus: 1.0,
             moonCrater: 65,
             moonDetected: null,
-            lastMoonDetectTime: 0,
+            lastMoonScanTime: 0,
 
             // Library & Editor
             db: null,
@@ -687,19 +709,17 @@
         // 1. SINGLETON TOAST
         // ====================================================================
         let toastTimer = null;
-        function showToast(msg, duration = 2000) {
+        function showToast(msg, duration = 1900) {
             const el = document.getElementById('singletonToast');
             if (!el) return;
             el.textContent = msg;
             el.style.opacity = '1';
             clearTimeout(toastTimer);
-            toastTimer = setTimeout(() => {
-                el.style.opacity = '0';
-            }, duration);
+            toastTimer = setTimeout(() => { el.style.opacity = '0'; }, duration);
         }
 
         // ====================================================================
-        // 2. ROCK-SOLID PERSISTENCE (IndexedDB ArrayBuffer+DataURL + Fallback)
+        // 2. INDEXEDDB + LOCALSTORAGE PERSISTENCE WITH STRICT DEDUPLICATION
         // ====================================================================
         function initDB() {
             return new Promise((resolve) => {
@@ -715,10 +735,7 @@
                         state.db = e.target.result;
                         loadMediaList().then(resolve);
                     };
-                    req.onerror = () => {
-                        loadLocalStorageFallback();
-                        resolve();
-                    };
+                    req.onerror = () => { loadLocalStorageFallback(); resolve(); };
                 } catch {
                     loadLocalStorageFallback();
                     resolve();
@@ -771,19 +788,12 @@
         function saveLocalStorageFallback() {
             try {
                 const lightList = state.mediaList.slice(0, 10).map(m => ({
-                    id: m.id,
-                    type: m.type,
+                    id: m.id, type: m.type,
                     dataUrl: m.type === 'photo' ? m.dataUrl : undefined,
-                    thumbDataUrl: m.thumbDataUrl,
-                    mimeType: m.mimeType,
-                    duration: m.duration,
-                    timestamp: m.timestamp,
-                    width: m.width,
-                    height: m.height,
-                    fps: m.fps,
-                    zoom: m.zoom,
-                    mode: m.mode,
-                    edited: m.edited
+                    thumbDataUrl: m.thumbDataUrl, mimeType: m.mimeType,
+                    duration: m.duration, timestamp: m.timestamp,
+                    width: m.width, height: m.height, fps: m.fps,
+                    zoom: m.zoom, mode: m.mode, edited: m.edited
                 }));
                 localStorage.setItem('SilentProCameraFallback', JSON.stringify(lightList));
             } catch {}
@@ -804,31 +814,19 @@
 
         function loadMediaList() {
             return new Promise((resolve) => {
-                if (!state.db) {
-                    loadLocalStorageFallback();
-                    return resolve(state.mediaList);
-                }
+                if (!state.db) { loadLocalStorageFallback(); return resolve(state.mediaList); }
                 try {
                     const tx = state.db.transaction('media', 'readonly');
                     const req = tx.objectStore('media').getAll();
                     req.onsuccess = () => {
                         const rows = req.result || [];
-                        if (rows.length > 0) {
-                            state.mediaList = deduplicateMediaList(rows);
-                        } else {
-                            loadLocalStorageFallback();
-                        }
+                        if (rows.length > 0) state.mediaList = deduplicateMediaList(rows);
+                        else loadLocalStorageFallback();
                         updateGalleryThumbButton();
                         resolve(state.mediaList);
                     };
-                    req.onerror = () => {
-                        loadLocalStorageFallback();
-                        resolve(state.mediaList);
-                    };
-                } catch {
-                    loadLocalStorageFallback();
-                    resolve(state.mediaList);
-                }
+                    req.onerror = () => { loadLocalStorageFallback(); resolve(state.mediaList); };
+                } catch { loadLocalStorageFallback(); resolve(state.mediaList); }
             });
         }
 
@@ -836,7 +834,6 @@
             state.mediaList = deduplicateMediaList([record, ...state.mediaList]);
             updateGalleryThumbButton();
             saveLocalStorageFallback();
-
             return new Promise((resolve) => {
                 if (!state.db) return resolve(record);
                 try {
@@ -844,9 +841,7 @@
                     tx.objectStore('media').put(record);
                     tx.oncomplete = () => resolve(record);
                     tx.onerror = () => resolve(record);
-                } catch {
-                    resolve(record);
-                }
+                } catch { resolve(record); }
             });
         }
 
@@ -855,7 +850,6 @@
             state.mediaList = state.mediaList.filter(item => !idSet.has(item.id));
             updateGalleryThumbButton();
             saveLocalStorageFallback();
-
             return new Promise((resolve) => {
                 if (!state.db || !ids.length) return resolve();
                 try {
@@ -864,9 +858,7 @@
                     ids.forEach(id => store.delete(id));
                     tx.oncomplete = () => resolve();
                     tx.onerror = () => resolve();
-                } catch {
-                    resolve();
-                }
+                } catch { resolve(); }
             });
         }
 
@@ -875,13 +867,9 @@
             const img = document.getElementById('galleryThumbImg');
             const icon = document.getElementById('galleryThumbIcon');
             const badge = document.getElementById('galleryCountBadge');
-            if (thumbObjUrl) {
-                URL.revokeObjectURL(thumbObjUrl);
-                thumbObjUrl = null;
-            }
+            if (thumbObjUrl) { URL.revokeObjectURL(thumbObjUrl); thumbObjUrl = null; }
             if (state.mediaList.length > 0) {
-                const latest = state.mediaList[0];
-                const thumb = getRecordImageSrc(latest);
+                const thumb = getRecordImageSrc(state.mediaList[0]);
                 if (thumb) {
                     if (thumb.revoke) thumbObjUrl = thumb.src;
                     img.src = thumb.src;
@@ -898,7 +886,7 @@
         }
 
         // ====================================================================
-        // 3. CAMERA STREAM INITIALIZATION (Forced 4K for Stills / FPS for Video)
+        // 3. CAMERA STREAM INITIALIZATION (Native 4K Sensor for Stills)
         // ====================================================================
         async function startCamera() {
             if (state.stream) {
@@ -926,26 +914,18 @@
             let stream = null;
             try {
                 if (stillMode) {
-                    // Always request 4K (2160p) for Photo, Long Exposure, and Moon modes
-                    try {
-                        stream = await tryGetStream(2160, 30, false);
-                    } catch {
-                        stream = await tryGetStream(1080, 30, false);
-                    }
+                    try { stream = await tryGetStream(2160, 30, false); }
+                    catch { stream = await tryGetStream(1080, 30, false); }
                 } else if (state.desiredFps >= 60) {
-                    try {
-                        stream = await tryGetStream(targetH, 60, true);
-                    } catch {
+                    try { stream = await tryGetStream(targetH, 60, true); }
+                    catch {
                         if (state.videoDesiredHeight > 1080) {
                             state.videoDesiredHeight = 1080;
                             syncSettingsButtonsUI();
                             showToast('4K 60fps非対応のため 1080p 60fpsへ自動調整');
                         }
-                        try {
-                            stream = await tryGetStream(1080, 60, true);
-                        } catch {
-                            stream = await tryGetStream(state.videoDesiredHeight, 60, false);
-                        }
+                        try { stream = await tryGetStream(1080, 60, true); }
+                        catch { stream = await tryGetStream(state.videoDesiredHeight, 60, false); }
                     }
                 } else {
                     stream = await tryGetStream(targetH, 30, false);
@@ -964,10 +944,7 @@
             rawVideo.srcObject = stream;
 
             await new Promise(res => {
-                rawVideo.onloadedmetadata = () => {
-                    rawVideo.play().catch(() => {});
-                    res();
-                };
+                rawVideo.onloadedmetadata = () => { rawVideo.play().catch(() => {}); res(); };
             });
 
             const settings = state.videoTrack.getSettings ? state.videoTrack.getSettings() : {};
@@ -1000,9 +977,7 @@
                 state.appliedHwZoom = 1.0;
             }
 
-            if (state.mode === 'moon') {
-                applyMoonHardwareFocus(state.moonFocus);
-            }
+            if (state.mode === 'moon') applyMoonHardwareFocus(state.moonFocus);
 
             state.targetZoom = Math.max(state.minZoom, Math.min(state.maxZoom, state.targetZoom));
             state.currentZoom = state.targetZoom;
@@ -1015,7 +990,7 @@
         }
 
         // ====================================================================
-        // 4. VIRTUAL GIMBAL PRO + ULTRA-TELEPHOTO TRIPOD LOCK (15x - 100x)
+        // 4. ZERO-ALLOCATION VIRTUAL GIMBAL PRO + 15x-100x TRIPOD LOCK
         // ====================================================================
         function isGimbalActive() {
             return state.gimbalMode !== 'off' && state.mode !== 'moon';
@@ -1023,9 +998,7 @@
 
         function getGimbalOverscan() {
             if (!isGimbalActive()) return 1.0;
-            if (state.currentZoom >= 15.0) {
-                return state.gimbalMode === 'ultra' ? 1.08 : 1.05;
-            }
+            if (state.currentZoom >= 15.0) return state.gimbalMode === 'ultra' ? 1.08 : 1.05;
             return state.gimbalMode === 'ultra' ? 1.22 : 1.14;
         }
 
@@ -1039,15 +1012,15 @@
             state.smoothGimbalNormY = 0;
             state.smoothGimbalRollDeg = 0;
             state.gimbalLockPct = 100;
-            state.prevProj = null;
-            state.anchorProj = null;
+            state.hasPrevProj = false;
+            state.hasAnchorProj = false;
             state.anchorDriftX = 0;
             state.anchorDriftY = 0;
             state.isTripodLocked = false;
         }
 
         function resetTripodAnchor() {
-            state.anchorProj = null;
+            state.hasAnchorProj = false;
             state.anchorDriftX = 0;
             state.anchorDriftY = 0;
         }
@@ -1060,7 +1033,6 @@
 
             let bestLag = 0;
             let bestCorr = -2;
-            const corrs = new Float32Array(maxLag * 2 + 1);
             const count = end - start;
 
             for (let lag = -maxLag; lag <= maxLag; lag++) {
@@ -1081,7 +1053,7 @@
                 }
                 const denom = Math.sqrt(denA * denB);
                 const corr = denom > 1e-4 ? (num / denom) : 0;
-                corrs[lag + maxLag] = corr;
+                znccCorrs[lag + maxLag] = corr;
                 if (corr > bestCorr) {
                     bestCorr = corr;
                     bestLag = lag;
@@ -1090,10 +1062,10 @@
 
             let subShift = bestLag;
             const idx = bestLag + maxLag;
-            if (idx > 0 && idx < corrs.length - 1) {
-                const cL = corrs[idx - 1];
-                const cC = corrs[idx];
-                const cR = corrs[idx + 1];
+            if (idx > 0 && idx < maxLag * 2) {
+                const cL = znccCorrs[idx - 1];
+                const cC = znccCorrs[idx];
+                const cR = znccCorrs[idx + 1];
                 const denom = 2 * (cL - 2 * cC + cR);
                 if (Math.abs(denom) > 1e-5) {
                     subShift += Math.max(-0.5, Math.min(0.5, (cL - cR) / denom));
@@ -1112,34 +1084,30 @@
                 state.smoothGimbalNormX *= 0.8;
                 state.smoothGimbalNormY *= 0.8;
                 state.smoothGimbalRollDeg *= 0.8;
-                state.prevProj = null;
-                state.anchorProj = null;
+                state.hasPrevProj = false;
+                state.hasAnchorProj = false;
                 state.isTripodLocked = false;
                 return;
             }
             hud.classList.remove('hidden');
 
             try {
-                const fw = 128, fh = 72;
-                flowCtx.drawImage(rawVideo, 0, 0, rawVideo.videoWidth, rawVideo.videoHeight, 0, 0, fw, fh);
-                const rgba = flowCtx.getImageData(0, 0, fw, fh).data;
+                flowCtx.drawImage(rawVideo, 0, 0, rawVideo.videoWidth, rawVideo.videoHeight, 0, 0, FLOW_W, FLOW_H);
+                const rgba = flowCtx.getImageData(0, 0, FLOW_W, FLOW_H).data;
 
-                const projXTop = new Float32Array(fw);
-                const projXBot = new Float32Array(fw);
-                const projYLeft = new Float32Array(fh);
-                const projYRight = new Float32Array(fh);
-                const halfH = fh >> 1;
-                const halfW = fw >> 1;
+                projXTop.fill(0);
+                projXBot.fill(0);
+                const halfH = FLOW_H >> 1;
+                const halfW = FLOW_W >> 1;
 
-                for (let y = 4; y < fh - 4; y++) {
-                    const rowOff = y * fw * 4;
-                    const isTop = y < halfH;
+                for (let y = 3; y < FLOW_H - 3; y++) {
+                    const rowOff = y * FLOW_W * 4;
+                    const targetXArr = y < halfH ? projXTop : projXBot;
                     let sumL = 0, sumR = 0;
-                    for (let x = 4; x < fw - 4; x++) {
+                    for (let x = 3; x < FLOW_W - 3; x++) {
                         const i = rowOff + (x << 2);
                         const luma = (rgba[i] * 77 + rgba[i + 1] * 150 + rgba[i + 2] * 29) >> 8;
-                        if (isTop) projXTop[x] += luma;
-                        else projXBot[x] += luma;
+                        targetXArr[x] += luma;
                         if (x < halfW) sumL += luma;
                         else sumR += luma;
                     }
@@ -1147,7 +1115,6 @@
                     projYRight[y] = sumR;
                 }
 
-                const curr = { projXTop, projXBot, projYLeft, projYRight };
                 const tripodActive = state.currentZoom >= 15.0;
                 state.isTripodLocked = tripodActive;
 
@@ -1156,30 +1123,37 @@
                     tripodBadge.classList.remove('hidden');
                     document.getElementById('gimbalHudLabel').textContent = 'TRIPOD LOCK';
 
-                    if (!state.anchorProj) {
-                        state.anchorProj = curr;
+                    if (!state.hasAnchorProj) {
+                        anchorProjXTop.set(projXTop);
+                        anchorProjXBot.set(projXBot);
+                        anchorProjYLeft.set(projYLeft);
+                        anchorProjYRight.set(projYRight);
+                        state.hasAnchorProj = true;
                         state.anchorDriftX = 0;
                         state.anchorDriftY = 0;
                     }
-                    const a = state.anchorProj;
-                    const rXT = compute1DShiftZNCC(a.projXTop, projXTop, 22);
-                    const rXB = compute1DShiftZNCC(a.projXBot, projXBot, 22);
-                    const rYL = compute1DShiftZNCC(a.projYLeft, projYLeft, 16);
-                    const rYR = compute1DShiftZNCC(a.projYRight, projYRight, 16);
+
+                    const rXT = compute1DShiftZNCC(anchorProjXTop, projXTop, 16);
+                    const rXB = compute1DShiftZNCC(anchorProjXBot, projXBot, 16);
+                    const rYL = compute1DShiftZNCC(anchorProjYLeft, projYLeft, 12);
+                    const rYR = compute1DShiftZNCC(anchorProjYRight, projYRight, 12);
 
                     const avgCorr = Math.max(0, (rXT.corr + rXB.corr + rYL.corr + rYR.corr) * 0.25);
                     state.gimbalLockPct = Math.round(Math.max(0, Math.min(100, avgCorr * 100)));
 
                     if (avgCorr < 0.36) {
-                        state.anchorProj = curr;
+                        anchorProjXTop.set(projXTop);
+                        anchorProjXBot.set(projXBot);
+                        anchorProjYLeft.set(projYLeft);
+                        anchorProjYRight.set(projYRight);
                         state.anchorDriftX = 0;
                         state.anchorDriftY = 0;
                         state.smoothGimbalNormX *= 0.85;
                         state.smoothGimbalNormY *= 0.85;
                     } else {
-                        const dxNorm = ((rXT.shift + rXB.shift) * 0.5) / fw;
-                        const dyNorm = ((rYL.shift + rYR.shift) * 0.5) / fh;
-                        const dRollRad = Math.atan2(rYR.shift - rYL.shift, fw * 0.5);
+                        const dxNorm = ((rXT.shift + rXB.shift) * 0.5) / FLOW_W;
+                        const dyNorm = ((rYL.shift + rYR.shift) * 0.5) / FLOW_H;
+                        const dRollRad = Math.atan2(rYR.shift - rYL.shift, FLOW_W * 0.5);
                         const dRollDeg = Math.max(-3.0, Math.min(3.0, dRollRad * (180 / Math.PI)));
 
                         const zoomRatio = Math.min(1, (state.currentZoom - 15) / 85);
@@ -1198,14 +1172,13 @@
                 } else {
                     tripodBadge.classList.add('hidden');
                     document.getElementById('gimbalHudLabel').textContent = 'GIMBAL PRO';
-                    state.anchorProj = null;
+                    state.hasAnchorProj = false;
 
-                    if (state.prevProj) {
-                        const p = state.prevProj;
-                        const rXT = compute1DShiftZNCC(p.projXTop, projXTop, 14);
-                        const rXB = compute1DShiftZNCC(p.projXBot, projXBot, 14);
-                        const rYL = compute1DShiftZNCC(p.projYLeft, projYLeft, 10);
-                        const rYR = compute1DShiftZNCC(p.projYRight, projYRight, 10);
+                    if (state.hasPrevProj) {
+                        const rXT = compute1DShiftZNCC(prevProjXTop, projXTop, 11);
+                        const rXB = compute1DShiftZNCC(prevProjXBot, projXBot, 11);
+                        const rYL = compute1DShiftZNCC(prevProjYLeft, projYLeft, 8);
+                        const rYR = compute1DShiftZNCC(prevProjYRight, projYRight, 8);
 
                         const avgCorr = Math.max(0, (rXT.corr + rXB.corr + rYL.corr + rYR.corr) * 0.25);
                         state.gimbalLockPct = Math.round(Math.max(0, Math.min(100, avgCorr * 100)));
@@ -1213,12 +1186,12 @@
                         if (avgCorr > 0.35) {
                             const dxPx = (rXT.shift + rXB.shift) * 0.5;
                             const dyPx = (rYL.shift + rYR.shift) * 0.5;
-                            const dRollRad = Math.atan2(rYR.shift - rYL.shift, fw * 0.5);
+                            const dRollRad = Math.atan2(rYR.shift - rYL.shift, FLOW_W * 0.5);
                             const dRollDeg = Math.max(-2.5, Math.min(2.5, dRollRad * (180 / Math.PI)));
 
-                            // Micro-jitter deadband (< 1.35px equivalent) so stationary framing is rock-solid
-                            const normDx = Math.abs(dxPx) < 0.14 ? 0 : (dxPx / fw);
-                            const normDy = Math.abs(dyPx) < 0.14 ? 0 : (dyPx / fh);
+                            // 1.35px anti-jitter deadband
+                            const normDx = Math.abs(dxPx) < 0.11 ? 0 : (dxPx / FLOW_W);
+                            const normDy = Math.abs(dyPx) < 0.11 ? 0 : (dyPx / FLOW_H);
 
                             state.gimbalCamX += normDx;
                             state.gimbalCamY += normDy;
@@ -1240,6 +1213,12 @@
                     }
                 }
 
+                prevProjXTop.set(projXTop);
+                prevProjXBot.set(projXBot);
+                prevProjYLeft.set(projYLeft);
+                prevProjYRight.set(projYRight);
+                state.hasPrevProj = true;
+
                 const dot = document.getElementById('gimbalVectorDot');
                 const pct = document.getElementById('gimbalLockPct');
                 const maxM = tripodActive ? 0.22 : (state.gimbalMode === 'ultra' ? 0.088 : 0.058);
@@ -1247,8 +1226,6 @@
                 const vy = Math.max(-7, Math.min(7, (state.smoothGimbalNormY / maxM) * 7));
                 dot.style.transform = `translate(${vx.toFixed(1)}px, ${vy.toFixed(1)}px)`;
                 pct.textContent = `${state.gimbalLockPct}%`;
-
-                state.prevProj = curr;
             } catch {}
         }
 
@@ -1266,10 +1243,17 @@
         });
 
         // ====================================================================
-        // 5. UNIFIED RENDER GEOMETRY ENGINE (computeRenderGeometry)
-        //    Guarantees 1:1 identical zoom, pan, aspect & framing across
-        //    Live Viewfinder, Photo Capture, Video Rec & Long Exposure!
+        // 5. DUAL-PIPELINE RENDER GEOMETRY ENGINE (computeRenderGeometry)
+        //    Shared across Lightweight Preview AND Native 4K Full-Res Capture!
         // ====================================================================
+        const geomResult = {
+            vw: 1920, vh: 1080, viewW: 390, viewH: 844,
+            baseDigitalScale: 1, overscan: 1, totalScale: 1,
+            maxPanX: 0, maxPanY: 0,
+            scaledTx: 0, scaledTy: 0, rollDeg: 0,
+            drawW: 390, drawH: 844
+        };
+
         function computeRenderGeometry(targetW, targetH) {
             const vw = rawVideo.videoWidth || 1920;
             const vh = rawVideo.videoHeight || 1080;
@@ -1286,12 +1270,12 @@
             const maxPanY = Math.max(0, (viewH * baseDigitalScale - viewH) / 2);
 
             if (state.mode === 'tracking' && state.lockedTarget && state.autoCenter && baseDigitalScale > 1.0) {
-                state.panPxX = (0.5 - state.lockedTarget.smoothX) * viewW * baseDigitalScale;
-                state.panPxY = (0.5 - state.lockedTarget.smoothY) * viewH * baseDigitalScale;
+                state.panX = (0.5 - state.lockedTarget.smoothX) * viewW * baseDigitalScale;
+                state.panY = (0.5 - state.lockedTarget.smoothY) * viewH * baseDigitalScale;
             }
 
-            state.panPxX = Math.max(-maxPanX, Math.min(maxPanX, state.panPxX));
-            state.panPxY = Math.max(-maxPanY, Math.min(maxPanY, state.panPxY));
+            state.panX = Math.max(-maxPanX, Math.min(maxPanX, state.panX));
+            state.panY = Math.max(-maxPanY, Math.min(maxPanY, state.panY));
 
             let gimbalPxX = 0;
             let gimbalPxY = 0;
@@ -1330,28 +1314,36 @@
             const scaleX = targetW / (viewW || targetW);
             const scaleY = targetH / (viewH || targetH);
 
-            return {
-                vw, vh, viewW, viewH,
-                activeStab, hwFactor, baseDigitalScale, overscan, totalScale,
-                maxPanX, maxPanY,
-                tx: state.panPxX + gimbalPxX,
-                ty: state.panPxY + gimbalPxY,
-                scaledTx: (state.panPxX + gimbalPxX) * scaleX,
-                scaledTy: (state.panPxY + gimbalPxY) * scaleY,
-                rollDeg,
-                drawW, drawH
-            };
+            geomResult.vw = vw;
+            geomResult.vh = vh;
+            geomResult.viewW = viewW;
+            geomResult.viewH = viewH;
+            geomResult.baseDigitalScale = baseDigitalScale;
+            geomResult.overscan = overscan;
+            geomResult.totalScale = totalScale;
+            geomResult.maxPanX = maxPanX;
+            geomResult.maxPanY = maxPanY;
+            geomResult.scaledTx = (state.panX + gimbalPxX) * scaleX;
+            geomResult.scaledTy = (state.panY + gimbalPxY) * scaleY;
+            geomResult.rollDeg = rollDeg;
+            geomResult.drawW = drawW;
+            geomResult.drawH = drawH;
+            return geomResult;
         }
 
-        function drawProcessedFrame(ctx, targetW, targetH, enhanceZoomPhoto = false) {
+        function drawFrameToContext(ctx, targetW, targetH, isFullResCapture = false) {
             if (!rawVideo.videoWidth || !rawVideo.videoHeight) return;
 
             const g = computeRenderGeometry(targetW, targetH);
             ctx.save();
+            // Use medium smoothing in real-time preview for 60/120fps speed, high for 4K capture
             ctx.imageSmoothingEnabled = true;
-            ctx.imageSmoothingQuality = 'high';
-            ctx.fillStyle = '#000000';
-            ctx.fillRect(0, 0, targetW, targetH);
+            ctx.imageSmoothingQuality = isFullResCapture ? 'high' : 'medium';
+
+            if (state.fitContain) {
+                ctx.fillStyle = '#000000';
+                ctx.fillRect(0, 0, targetW, targetH);
+            }
 
             if (state.mode === 'moon') {
                 const moonBri = Math.max(15, Math.round(100 + state.moonEv * 22));
@@ -1359,7 +1351,7 @@
                 ctx.filter = `brightness(${moonBri}%) contrast(${moonCon}%) saturate(86%)`;
             } else {
                 const evBri = 100 + state.evCompensation * 28;
-                if (enhanceZoomPhoto && state.currentZoom > 2.0) {
+                if (isFullResCapture && state.currentZoom > 2.0) {
                     const zoomBoost = Math.min(12, (state.currentZoom - 2.0) * 0.45);
                     ctx.filter = `brightness(${evBri}%) contrast(${(104 + zoomBoost).toFixed(1)}%) saturate(104%)`;
                 } else {
@@ -1368,46 +1360,49 @@
             }
 
             ctx.translate(targetW / 2 + g.scaledTx, targetH / 2 + g.scaledTy);
-            ctx.rotate((g.rollDeg * Math.PI) / 180);
+            if (g.rollDeg !== 0) ctx.rotate((g.rollDeg * Math.PI) / 180);
             ctx.scale((state.facingMode === 'user' ? -1 : 1) * g.totalScale, g.totalScale);
             ctx.drawImage(rawVideo, -g.drawW / 2, -g.drawH / 2, g.drawW, g.drawH);
             ctx.restore();
         }
 
-        function renderHighDpiViewfinder() {
+        // Lightweight Low-Latency Preview Renderer (Capped at 1.75x DPR for 60/120fps fluidity)
+        function renderPreviewFrame() {
             if (state.hasHwZoom && state.videoTrack && !state.isRecording) {
                 const desiredHw = Math.max(state.hwZoomMin, Math.min(state.hwZoomMax, state.currentZoom));
                 const now = performance.now();
-                if (Math.abs(desiredHw - state.appliedHwZoom) > 0.04 && now - state.lastHwZoomTime > 80) {
+                if (Math.abs(desiredHw - state.appliedHwZoom) > 0.04 && now - state.lastHwZoomTime > 85) {
                     state.appliedHwZoom = desiredHw;
                     state.lastHwZoomTime = now;
                     state.videoTrack.applyConstraints({ advanced: [{ zoom: desiredHw }] }).catch(() => {});
                 }
             }
 
-            const dpr = Math.min(3, window.devicePixelRatio || 1);
+            const dpr = Math.min(1.75, window.devicePixelRatio || 1);
             const cssW = viewfinderStage.clientWidth || window.innerWidth;
             const cssH = viewfinderStage.clientHeight || window.innerHeight;
             const bufW = Math.round(cssW * dpr);
             const bufH = Math.round(cssH * dpr);
 
-            if (viewfinderCanvas.width !== bufW || viewfinderCanvas.height !== bufH) {
-                viewfinderCanvas.width = bufW;
-                viewfinderCanvas.height = bufH;
+            if (state.cachedPreviewW !== bufW || state.cachedPreviewH !== bufH) {
+                state.cachedPreviewW = bufW;
+                state.cachedPreviewH = bufH;
+                mainCanvas.width = bufW;
+                mainCanvas.height = bufH;
             }
 
-            drawProcessedFrame(vfCtx, bufW, bufH, false);
+            drawFrameToContext(mainCtx, bufW, bufH, false);
 
             const g = computeRenderGeometry(bufW, bufH);
-            const showReset = g.baseDigitalScale > 1.15 && (Math.abs(state.panPxX) > 6 || Math.abs(state.panPxY) > 6) &&
+            const showReset = g.baseDigitalScale > 1.15 && (Math.abs(state.panX) > 6 || Math.abs(state.panY) > 6) &&
                 !(state.mode === 'tracking' && state.lockedTarget && state.autoCenter);
             document.getElementById('panResetHud').classList.toggle('hidden', !showReset);
         }
 
         // ====================================================================
-        // 6. ASPECT-RATIO-ACCURATE WIDE-ANGLE REFERENCE PiP
+        // 6. ASPECT-RATIO-MATCHED WIDE-ANGLE REFERENCE PiP (30fps Throttled)
         // ====================================================================
-        function updateWidePip(now) {
+        function updateWidePip() {
             const wrapper = document.getElementById('pipWrapper');
             const restoreBtn = document.getElementById('pipRestoreBtn');
             const shouldShow = state.currentZoom >= 2.0 && state.isCameraReady && !state.isModalOpen;
@@ -1426,9 +1421,6 @@
             wrapper.classList.remove('hidden');
             restoreBtn.classList.add('hidden');
             wrapper.style.borderColor = state.currentZoom >= 15.0 ? '#FFD60A' : 'rgba(255,255,255,0.28)';
-
-            if (now - state.lastPipDraw < 45) return;
-            state.lastPipDraw = now;
 
             const vw = rawVideo.videoWidth || 1080;
             const vh = rawVideo.videoHeight || 1920;
@@ -1458,8 +1450,6 @@
             const pw = pipCanvas.width;
             const ph = pipCanvas.height;
             pipCtx.save();
-            pipCtx.imageSmoothingEnabled = true;
-            pipCtx.imageSmoothingQuality = 'high';
             pipCtx.clearRect(0, 0, pw, ph);
             if (state.facingMode === 'user') {
                 pipCtx.translate(pw, 0);
@@ -1484,8 +1474,8 @@
             const boxW = Math.max(14, pw / relZoom);
             const boxH = Math.max(14, ph / relZoom);
 
-            const normPanX = g.maxPanX > 0 ? (-state.panPxX / (g.viewW * g.baseDigitalScale)) : 0;
-            const normPanY = g.maxPanY > 0 ? (-state.panPxY / (g.viewH * g.baseDigitalScale)) : 0;
+            const normPanX = g.maxPanX > 0 ? (-state.panX / (g.viewW * g.baseDigitalScale)) : 0;
+            const normPanY = g.maxPanY > 0 ? (-state.panY / (g.viewH * g.baseDigitalScale)) : 0;
             const cx = Math.max(boxW / 2, Math.min(pw - boxW / 2, pw * (0.5 + normPanX)));
             const cy = Math.max(boxH / 2, Math.min(ph - boxH / 2, ph * (0.5 + normPanY)));
 
@@ -1506,8 +1496,8 @@
             const nx = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
             const ny = Math.max(0, Math.min(1, (clientY - rect.top) / rect.height));
             const g = computeRenderGeometry(100, 100);
-            state.panPxX = (0.5 - nx) * g.viewW * g.baseDigitalScale;
-            state.panPxY = (0.5 - ny) * g.viewH * g.baseDigitalScale;
+            state.panX = (0.5 - nx) * g.viewW * g.baseDigitalScale;
+            state.panY = (0.5 - ny) * g.viewH * g.baseDigitalScale;
             resetTripodAnchor();
         }
 
@@ -1525,7 +1515,7 @@
         pipCanvas.addEventListener('pointerup', () => { state.isDraggingPip = false; });
 
         // ====================================================================
-        // 7. MAIN 60FPS RENDER LOOP
+        // 7. MAIN 60FPS / 120FPS BUTTERY-SMOOTH RENDER LOOP
         // ====================================================================
         function startRenderLoop() {
             if (state.rafId) cancelAnimationFrame(state.rafId);
@@ -1542,6 +1532,7 @@
 
                 const dt = Math.min(0.05, Math.max(0.001, (now - state.lastFrameTime) / 1000));
                 state.lastFrameTime = now;
+                state.frameCounter++;
 
                 state.fpsFrames++;
                 if (now - state.fpsLastStamp >= 1000) {
@@ -1551,8 +1542,8 @@
                     updateTelemetryUI();
                 }
 
-                // Smooth Logarithmic Delta-Time Zoom Interpolation
-                const zoomSpeed = state.isRecording ? 7.5 : 13.0;
+                // Delta-Time Logarithmic Zoom Interpolation
+                const zoomSpeed = state.isRecording ? 7.5 : 14.0;
                 const alpha = 1 - Math.exp(-zoomSpeed * dt);
                 const logCurr = Math.log(Math.max(0.5, state.currentZoom));
                 const logTarg = Math.log(Math.max(0.5, state.targetZoom));
@@ -1561,10 +1552,13 @@
 
                 if (state.isCameraReady) {
                     updateVirtualGimbal();
-                    renderHighDpiViewfinder();
-                    updateWidePip(now);
+                    renderPreviewFrame();
+
+                    // Throttle PiP rendering to every 2nd frame (30fps) for zero overhead
+                    if ((state.frameCounter & 1) === 0) updateWidePip();
+
                     if (state.isZoomDialOpen) drawZoomDial();
-                    if (state.isRecording) drawProcessedFrame(recCtx, recCanvas.width, recCanvas.height, false);
+                    if (state.isRecording && !state.isRecPaused) drawFrameToContext(recCtx, recCanvas.width, recCanvas.height, false);
                     if (state.leActive) processLongExposureFrame(now);
                     if (state.mode === 'tracking') renderAiOverlay();
                     if (state.mode === 'moon') {
@@ -1577,12 +1571,11 @@
         }
 
         function updateTelemetryUI() {
-            const still = isStillMode();
-            const resLabel = state.actualHeight >= 2000 ? '4K' : (state.actualHeight >= 1000 ? '1080p' : '720p');
+            const resLabel = state.videoDesiredHeight >= 2000 ? '4K' : (state.videoDesiredHeight >= 1000 ? '1080p' : '720p');
             const gLabel = state.mode === 'moon' ? '月ロック' :
-                (state.gimbalMode === 'ultra' ? 'Virtual Gimbal PRO' : (state.gimbalMode === 'standard' ? 'ジンバル標準' : '補正OFF'));
-            const fpsPart = still ? `${resLabel}·静止画` : `${resLabel}·${state.measuredFps}`;
-            document.getElementById('telemetryText').textContent = `無音 | ${fpsPart} | ${gLabel}`;
+                (state.gimbalMode === 'ultra' ? 'ジンバル超強力' : (state.gimbalMode === 'standard' ? 'ジンバル標準' : '補正OFF'));
+            document.getElementById('telemetryText').textContent = `無音 | 4K(写真)/${resLabel}·${state.desiredFps} | ${gLabel}`;
+            document.getElementById('liveFpsBadge').textContent = `${state.measuredFps}fps`;
 
             const opt = state.hasHwZoom ? Math.min(state.hwZoomMax, state.appliedHwZoom) : 1.0;
             const dig = Math.max(1.0, state.currentZoom / opt);
@@ -1590,7 +1583,7 @@
         }
 
         // ====================================================================
-        // 8. ZOOM PILLS, INTERACTIVE DIAL, PINCH & 1-FINGER PANNING
+        // 8. ZOOM PILLS, INERTIA DIAL, PINCH & 1-FINGER PANNING
         // ====================================================================
         function buildZoomPills() {
             const row = document.getElementById('zoomPillsRow');
@@ -1601,9 +1594,7 @@
                 btn.dataset.zoom = z;
                 btn.className = 'zoom-pill px-2.5 py-1 rounded-full text-[11px] font-mono font-bold transition glass-pill text-white/80 active:scale-95';
                 btn.textContent = z < 1 ? '.5x' : `${z}x`;
-                btn.addEventListener('click', () => {
-                    setZoomValue(z);
-                });
+                btn.addEventListener('click', () => setZoomValue(z));
                 row.appendChild(btn);
             });
 
@@ -1699,8 +1690,8 @@
             if (activeTouches.size === 1) {
                 panStartX = e.clientX;
                 panStartY = e.clientY;
-                panOrigX = state.panPxX;
-                panOrigY = state.panPxY;
+                panOrigX = state.panX;
+                panOrigY = state.panY;
                 didDragPan = false;
             } else if (activeTouches.size === 2) {
                 const pts = Array.from(activeTouches.values());
@@ -1716,17 +1707,15 @@
             if (activeTouches.size === 2) {
                 const pts = Array.from(activeTouches.values());
                 const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
-                if (pinchStartDist > 10) {
-                    setZoomValue(pinchStartZoom * (dist / pinchStartDist));
-                }
+                if (pinchStartDist > 10) setZoomValue(pinchStartZoom * (dist / pinchStartDist));
                 didDragPan = true;
             } else if (activeTouches.size === 1 && state.currentZoom > 1.05) {
                 const dx = e.clientX - panStartX;
                 const dy = e.clientY - panStartY;
                 if (Math.hypot(dx, dy) > 6) {
                     didDragPan = true;
-                    state.panPxX = panOrigX + dx;
-                    state.panPxY = panOrigY + dy;
+                    state.panX = panOrigX + dx;
+                    state.panY = panOrigY + dy;
                     resetTripodAnchor();
                 }
             }
@@ -1737,8 +1726,8 @@
             if (activeTouches.size === 0 && !didDragPan) {
                 const now = performance.now();
                 if (now - lastTapTime < 280) {
-                    state.panPxX = 0;
-                    state.panPxY = 0;
+                    state.panX = 0;
+                    state.panY = 0;
                     resetTripodAnchor();
                     showToast('中央へリセット');
                     lastTapTime = 0;
@@ -1746,9 +1735,7 @@
                 }
                 lastTapTime = now;
 
-                if (state.mode === 'tracking' && tryLockAiTargetAt(e.clientX, e.clientY)) {
-                    return;
-                }
+                if (state.mode === 'tracking' && tryLockAiTargetAt(e.clientX, e.clientY)) return;
 
                 const rect = viewfinderStage.getBoundingClientRect();
                 const fx = e.clientX - rect.left;
@@ -1771,7 +1758,7 @@
         });
 
         // ====================================================================
-        // 9. NATIVE 4K SENSOR PHOTO CAPTURE, BURST & HIGH-BITRATE VIDEO REC
+        // 9. FULL-RESOLUTION 4K CAPTURE ENGINE & HIGH-BITRATE VIDEO RECORDER
         // ====================================================================
         function triggerFlash() {
             const fl = document.getElementById('shutterFlash');
@@ -1780,7 +1767,7 @@
             fl.classList.add('flash-anim');
         }
 
-        async function capturePhoto(modeTag = state.mode) {
+        async function captureFullResFrame(modeTag = state.mode) {
             if (!state.isCameraReady || !rawVideo.videoWidth) return;
             triggerFlash();
 
@@ -1799,7 +1786,7 @@
 
             captureCanvas.width = outW;
             captureCanvas.height = outH;
-            drawProcessedFrame(captureCtx, outW, outH, true);
+            drawFrameToContext(captureCtx, outW, outH, true);
 
             const dataUrl = captureCanvas.toDataURL('image/jpeg', 0.95);
             if (!dataUrl || dataUrl.length < 100) {
@@ -1846,7 +1833,7 @@
             const recH = state.actualHeight || 1080;
             recCanvas.width = recW;
             recCanvas.height = recH;
-            drawProcessedFrame(recCtx, recW, recH, false);
+            drawFrameToContext(recCtx, recW, recH, false);
 
             const stream = recCanvas.captureStream(state.desiredFps);
             const mimeCandidates = [
@@ -1861,7 +1848,7 @@
             try {
                 state.mediaRecorder = new MediaRecorder(stream, {
                     mimeType: mimeType || undefined,
-                    videoBitsPerSecond: state.desiredFps >= 60 ? 28000000 : 20000000
+                    videoBitsPerSecond: state.desiredFps >= 60 ? 36000000 : 24000000
                 });
             } catch {
                 state.mediaRecorder = new MediaRecorder(stream);
@@ -1872,7 +1859,8 @@
                 if (e.data && e.data.size > 0) state.recordedChunks.push(e.data);
             };
             state.mediaRecorder.onstop = async () => {
-                const durSec = Math.max(1, Math.round((Date.now() - state.recStartTime) / 1000));
+                const totalElapsedMs = state.recElapsedBeforePause + (state.isRecPaused ? 0 : (Date.now() - state.recStartTime));
+                const durSec = Math.max(1, Math.round(totalElapsedMs / 1000));
                 const finalMime = state.mediaRecorder.mimeType || 'video/webm';
                 const blob = new Blob(state.recordedChunks, { type: finalMime });
                 const arrayBuffer = await blob.arrayBuffer().catch(() => null);
@@ -1900,15 +1888,37 @@
 
             state.mediaRecorder.start(250);
             state.isRecording = true;
+            state.isRecPaused = false;
+            state.recElapsedBeforePause = 0;
             state.recStartTime = Date.now();
             document.getElementById('shutterCore').className = 'shutter-core video-rec';
+            document.getElementById('recPauseBtn').classList.remove('hidden');
+            document.getElementById('recPauseIcon').className = 'fa-solid fa-pause';
+
             const badge = document.getElementById('recTimerBadge');
             badge.classList.remove('hidden');
             badge.textContent = '00:00';
             state.recTimerInterval = setInterval(() => {
-                const sec = Math.floor((Date.now() - state.recStartTime) / 1000);
-                badge.textContent = formatDuration(sec);
-            }, 500);
+                const elapsedMs = state.recElapsedBeforePause + (state.isRecPaused ? 0 : (Date.now() - state.recStartTime));
+                badge.textContent = formatDuration(Math.floor(elapsedMs / 1000));
+            }, 400);
+        }
+
+        function toggleRecordPause() {
+            if (!state.isRecording || !state.mediaRecorder) return;
+            if (!state.isRecPaused && state.mediaRecorder.state === 'recording') {
+                state.mediaRecorder.pause();
+                state.recElapsedBeforePause += Date.now() - state.recStartTime;
+                state.isRecPaused = true;
+                document.getElementById('recPauseIcon').className = 'fa-solid fa-play';
+                showToast('録画を一時停止');
+            } else if (state.isRecPaused && state.mediaRecorder.state === 'paused') {
+                state.mediaRecorder.resume();
+                state.recStartTime = Date.now();
+                state.isRecPaused = false;
+                document.getElementById('recPauseIcon').className = 'fa-solid fa-pause';
+                showToast('録画を再開');
+            }
         }
 
         function stopVideoRecording() {
@@ -1916,14 +1926,16 @@
             state.isRecording = false;
             clearInterval(state.recTimerInterval);
             document.getElementById('recTimerBadge').classList.add('hidden');
+            document.getElementById('recPauseBtn').classList.add('hidden');
             updateShutterStyle();
             if (state.mediaRecorder && state.mediaRecorder.state !== 'inactive') {
                 state.mediaRecorder.stop();
             }
+            state.isRecPaused = false;
         }
 
         // ====================================================================
-        // 10. AI AUTO-TRACKING ENGINE (Full-Sensor Panning + Distance Auto-Zoom)
+        // 10. ASYNC THROTTLED AI AUTO-TRACKING (160ms Worker, Zero Render Stall)
         // ====================================================================
         async function ensureCocoModel() {
             if (state.cocoModel) return;
@@ -1945,21 +1957,21 @@
 
             while (state.mode === 'tracking') {
                 if (!state.isModalOpen && state.isCameraReady && rawVideo.videoWidth > 0) {
-                    const w = aiWorkCanvas.width;
-                    const h = aiWorkCanvas.height;
-                    aiWorkCtx.save();
+                    const w = aiCanvas.width;
+                    const h = aiCanvas.height;
+                    aiCtx.save();
                     if (state.facingMode === 'user') {
-                        aiWorkCtx.translate(w, 0);
-                        aiWorkCtx.scale(-1, 1);
+                        aiCtx.translate(w, 0);
+                        aiCtx.scale(-1, 1);
                     }
-                    // Draws the FULL uncropped wide sensor so subjects outside zoom crop are still tracked!
-                    aiWorkCtx.drawImage(rawVideo, 0, 0, w, h);
-                    aiWorkCtx.restore();
+                    // Monitors full uncropped wide sensor
+                    aiCtx.drawImage(rawVideo, 0, 0, w, h);
+                    aiCtx.restore();
 
                     let dets = [];
                     if (state.cocoModel) {
                         try {
-                            const raw = await state.cocoModel.detect(aiWorkCanvas);
+                            const raw = await state.cocoModel.detect(aiCanvas);
                             dets = raw.filter(d => d.score > 0.42).map(d => ({
                                 cx: (d.bbox[0] + d.bbox[2] / 2) / w,
                                 cy: (d.bbox[1] + d.bbox[3] / 2) / h,
@@ -1970,7 +1982,7 @@
                             }));
                         } catch {}
                     } else {
-                        const data = aiWorkCtx.getImageData(0, 0, w, h).data;
+                        const data = aiCtx.getImageData(0, 0, w, h).data;
                         const luma = new Uint8Array(w * h);
                         for (let i = 0, p = 0; i < data.length; i += 4, p++) {
                             luma[p] = (data[i] * 77 + data[i + 1] * 150 + data[i + 2] * 29) >> 8;
@@ -1989,7 +2001,7 @@
                                     }
                                 }
                             }
-                            if (cnt > 12 && (maxX - minX) > 16 && (maxY - minY) > 16) {
+                            if (cnt > 12 && (maxX - minX) > 18 && (maxY - minY) > 18) {
                                 dets.push({
                                     cx: ((minX + maxX) / 2) / w,
                                     cy: ((minY + maxY) / 2) / h,
@@ -2006,7 +2018,7 @@
                     state.detections = dets;
                     updateLockedAiTarget(dets);
                 }
-                await new Promise(r => setTimeout(r, 80));
+                await new Promise(r => setTimeout(r, 160));
             }
             state.aiLoopRunning = false;
             aiOverlayCtx.clearRect(0, 0, aiOverlayCanvas.width, aiOverlayCanvas.height);
@@ -2014,13 +2026,10 @@
 
         function updateLockedAiTarget(dets) {
             if (!state.lockedTarget) return;
-            let best = null, bestDist = 0.36;
+            let best = null, bestDist = 0.38;
             for (const d of dets) {
                 const dist = Math.hypot(d.cx - state.lockedTarget.cx, d.cy - state.lockedTarget.cy);
-                if (dist < bestDist) {
-                    bestDist = dist;
-                    best = d;
-                }
+                if (dist < bestDist) { bestDist = dist; best = d; }
             }
             if (!best) return;
 
@@ -2028,31 +2037,28 @@
             state.lockedTarget.cy = best.cy;
             state.lockedTarget.w = best.w;
             state.lockedTarget.h = best.h;
-            state.lockedTarget.smoothX += (best.cx - state.lockedTarget.smoothX) * 0.42;
-            state.lockedTarget.smoothY += (best.cy - state.lockedTarget.smoothY) * 0.42;
+            state.lockedTarget.smoothX += (best.cx - state.lockedTarget.smoothX) * 0.45;
+            state.lockedTarget.smoothY += (best.cy - state.lockedTarget.smoothY) * 0.45;
 
             const hwFactor = state.hasHwZoom ? Math.max(0.5, state.appliedHwZoom) : 1.0;
             const unzoomedSensorH = Math.max(0.012, best.h / hwFactor);
             const estMeters = Math.max(0.8, Math.min(120, 1.65 / unzoomedSensorH));
             let idealZoom = state.desiredFramingH / unzoomedSensorH;
 
-            // Calculate minimum zoom required so sensor pan margin can pull off-center subject dead-center
             const offsetDist = Math.max(Math.abs(best.cx - 0.5), Math.abs(best.cy - 0.5));
             const requiredPanZoom = offsetDist > 0.04 ? Math.min(2.6, 1.0 / Math.max(0.38, 1.0 - offsetDist * 1.45)) : state.minZoom;
 
-            // If subject is near the physical outer rim of the wide sensor, slightly ease zoom to avoid clipping
-            const nearSensorRim = offsetDist > 0.38;
-            if (nearSensorRim && idealZoom > 2.2) {
+            if (offsetDist > 0.38 && idealZoom > 2.2) {
                 idealZoom = Math.max(1.4, idealZoom * 0.85);
             }
 
             if (state.autoDistZoom) {
                 const minZ = state.autoCenter ? Math.max(state.minZoom, requiredPanZoom) : state.minZoom;
                 const clampedZoom = Math.max(minZ, Math.min(state.maxZoom, idealZoom));
-                state.targetZoom += (clampedZoom - state.targetZoom) * 0.45;
+                state.targetZoom += (clampedZoom - state.targetZoom) * 0.48;
                 updateZoomPillsActive();
             } else if (state.autoCenter && offsetDist > 0.08 && state.targetZoom < requiredPanZoom) {
-                state.targetZoom += (requiredPanZoom - state.targetZoom) * 0.35;
+                state.targetZoom += (requiredPanZoom - state.targetZoom) * 0.38;
                 updateZoomPillsActive();
             }
 
@@ -2114,11 +2120,7 @@
             const y = clientY - rect.top;
             for (const b of state.lastRenderedBoxes) {
                 if (x >= b.rx - 14 && x <= b.rx + b.rw + 14 && y >= b.ry - 14 && y <= b.ry + b.rh + 14) {
-                    state.lockedTarget = {
-                        ...b.det,
-                        smoothX: b.det.cx,
-                        smoothY: b.det.cy
-                    };
+                    state.lockedTarget = { ...b.det, smoothX: b.det.cx, smoothY: b.det.cy };
                     document.getElementById('aiUnlockBtn').classList.remove('hidden');
                     showToast(`ロックオン: ${b.det.class}`);
                     return true;
@@ -2128,12 +2130,11 @@
         }
 
         // ====================================================================
-        // 11. LONG EXPOSURE ENGINE (Exact Geometry Parity -> Zero Zoom Shift!)
+        // 11. LONG EXPOSURE ENGINE (Shared Geometry -> Zero Zoom/Crop Shift)
         // ====================================================================
         function startLongExposure() {
             if (!state.isCameraReady || state.leActive || !rawVideo.videoWidth) return;
 
-            // Use the exact same aspect-aware dimensions as capturePhoto so framing/zoom matches 100%
             const vw = rawVideo.videoWidth;
             const vh = rawVideo.videoHeight;
             const viewW = viewfinderStage.clientWidth || window.innerWidth;
@@ -2147,8 +2148,7 @@
                 outW = Math.max(720, Math.round(vw * (viewW / viewH)));
             }
 
-            // Cap accumulation buffer at 2560px long edge for 60fps real-time speed while saving crisp 4K/2.5K
-            const scale = Math.min(1, 2560 / Math.max(outW, outH));
+            const scale = Math.min(1, 2160 / Math.max(outW, outH));
             const w = Math.round(outW * scale);
             const h = Math.round(outH * scale);
 
@@ -2159,7 +2159,7 @@
             lePreviewCanvas.style.objectFit = state.fitContain ? 'contain' : 'cover';
             lePreviewCanvas.classList.remove('hidden');
 
-            drawProcessedFrame(leAccumCtx, w, h, false);
+            drawFrameToContext(leAccumCtx, w, h, true);
             const initData = leAccumCtx.getImageData(0, 0, w, h).data;
             state.leAccumBuffer = new Float32Array(initData.length);
             for (let i = 0; i < initData.length; i++) state.leAccumBuffer[i] = initData[i];
@@ -2176,7 +2176,7 @@
         function processLongExposureFrame(now) {
             const w = leAccumCanvas.width;
             const h = leAccumCanvas.height;
-            drawProcessedFrame(leAccumCtx, w, h, false);
+            drawFrameToContext(leAccumCtx, w, h, false);
             const curr = leAccumCtx.getImageData(0, 0, w, h);
             const d = curr.data;
             const acc = state.leAccumBuffer;
@@ -2225,6 +2225,7 @@
 
             const dataUrl = lePreviewCanvas.toDataURL('image/jpeg', 0.95);
             lePreviewCanvas.classList.add('hidden');
+            state.leAccumBuffer = null;
             if (dataUrl && dataUrl.length > 100) {
                 await saveMediaRecord({
                     id: `le_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
@@ -2245,7 +2246,7 @@
         }
 
         // ====================================================================
-        // 12. MOON MODE (Ephemeris Arrow + Precision Fine-Tuning + Auto Crater Opt)
+        // 12. MOON MODE (Meeus Ephemeris + Fine Steppers + 220ms Auto Recognition)
         // ====================================================================
         function computeMoonPosition(date, lat, lon) {
             const rad = Math.PI / 180;
@@ -2276,13 +2277,13 @@
         }
 
         function detectAndTrackMoon(now) {
-            if (now - state.lastMoonDetectTime < 180 || !rawVideo.videoWidth) return;
-            state.lastMoonDetectTime = now;
+            if (now - state.lastMoonScanTime < 220 || !rawVideo.videoWidth) return;
+            state.lastMoonScanTime = now;
 
-            const w = moonDetectCanvas.width;
-            const h = moonDetectCanvas.height;
-            moonDetectCtx.drawImage(rawVideo, 0, 0, w, h);
-            const data = moonDetectCtx.getImageData(0, 0, w, h).data;
+            const w = moonScanCanvas.width;
+            const h = moonScanCanvas.height;
+            moonScanCtx.drawImage(rawVideo, 0, 0, w, h);
+            const data = moonScanCtx.getImageData(0, 0, w, h).data;
 
             let sumX = 0, sumY = 0, count = 0;
             let minX = w, maxX = 0, minY = h, maxY = 0;
@@ -2306,7 +2307,6 @@
             const boxW = (maxX - minX) / w;
             const boxH = (maxY - minY) / h;
 
-            // Compact bright lunar disc check (not a washed-out daytime sky)
             if (count >= 4 && count < (w * h * 0.18) && boxW < 0.45 && boxH < 0.45) {
                 const cx = (sumX / count) / w;
                 const cy = (sumY / count) / h;
@@ -2319,20 +2319,17 @@
                     const viewH = viewfinderStage.clientHeight || window.innerHeight;
                     const g = computeRenderGeometry(viewW, viewH);
 
-                    // Auto-pan to keep Moon centered
                     const targetPanX = (0.5 - cx) * viewW * g.baseDigitalScale;
                     const targetPanY = (0.5 - cy) * viewH * g.baseDigitalScale;
-                    state.panPxX += (targetPanX - state.panPxX) * 0.25;
-                    state.panPxY += (targetPanY - state.panPxY) * 0.25;
+                    state.panX += (targetPanX - state.panX) * 0.28;
+                    state.panY += (targetPanY - state.panY) * 0.28;
 
-                    // Auto-zoom if Moon is small in frame
                     const desiredMoonSpan = 0.26;
                     const idealMoonZoom = Math.max(12, Math.min(60, desiredMoonSpan / (radiusNorm * 2)));
                     if (state.targetZoom < idealMoonZoom * 0.85) {
-                        setZoomValue(state.targetZoom + (idealMoonZoom - state.targetZoom) * 0.2);
+                        setZoomValue(state.targetZoom + (idealMoonZoom - state.targetZoom) * 0.25);
                     }
 
-                    // Auto-optimize exposure & crater contrast against highlight blowout
                     if (state.moonEv > -1.6) {
                         state.moonEv = -1.8;
                         state.moonCrater = 80;
@@ -2421,14 +2418,9 @@
 
         function attachOrientationListener() {
             window.addEventListener('deviceorientation', (e) => {
-                if (typeof e.webkitCompassHeading === 'number') {
-                    state.deviceHeading = e.webkitCompassHeading;
-                } else if (typeof e.alpha === 'number') {
-                    state.deviceHeading = (360 - e.alpha) % 360;
-                }
-                if (typeof e.beta === 'number') {
-                    state.devicePitch = Math.max(-90, Math.min(90, e.beta - 90));
-                }
+                if (typeof e.webkitCompassHeading === 'number') state.deviceHeading = e.webkitCompassHeading;
+                else if (typeof e.alpha === 'number') state.deviceHeading = (360 - e.alpha) % 360;
+                if (typeof e.beta === 'number') state.devicePitch = Math.max(-90, Math.min(90, e.beta - 90));
             });
         }
 
@@ -2448,10 +2440,7 @@
                 cameraAppRoot.style.display = 'none';
                 cameraAppRoot.style.visibility = 'hidden';
                 rawVideo.style.display = 'none';
-                if (state.rafId) {
-                    cancelAnimationFrame(state.rafId);
-                    state.rafId = null;
-                }
+                if (state.rafId) { cancelAnimationFrame(state.rafId); state.rafId = null; }
             } else {
                 cameraAppRoot.style.display = '';
                 cameraAppRoot.style.visibility = 'visible';
@@ -2539,10 +2528,7 @@
             state.currentViewerItem = item;
             const stage = document.getElementById('viewerStage');
             stage.innerHTML = '';
-            if (state.viewerObjectUrl) {
-                URL.revokeObjectURL(state.viewerObjectUrl);
-                state.viewerObjectUrl = null;
-            }
+            if (state.viewerObjectUrl) { URL.revokeObjectURL(state.viewerObjectUrl); state.viewerObjectUrl = null; }
 
             const d = new Date(item.timestamp);
             document.getElementById('viewerDateTitle').textContent = d.toLocaleString('ja-JP');
@@ -2595,9 +2581,7 @@
                     await navigator.share({ files, title: 'Silent Pro Camera' });
                     showToast('写真アプリへ保存完了');
                     return;
-                } catch (e) {
-                    if (e && e.name === 'AbortError') return;
-                }
+                } catch (e) { if (e && e.name === 'AbortError') return; }
             }
 
             files.forEach(file => {
@@ -2695,10 +2679,7 @@
                 const val = state.editorParams[p.key] || 0;
                 btn.className = `px-2.5 py-1 rounded-full text-[11px] font-semibold shrink-0 transition ${active ? 'bg-[#FFD60A] text-black' : (val !== 0 ? 'bg-white/25 text-[#FFD60A]' : 'bg-white/10 text-white/75')}`;
                 btn.textContent = val !== 0 ? `${p.label} ${val}` : p.label;
-                btn.addEventListener('click', () => {
-                    state.editorActiveParam = p.key;
-                    buildEditorUI();
-                });
+                btn.addEventListener('click', () => { state.editorActiveParam = p.key; buildEditorUI(); });
                 tRow.appendChild(btn);
             });
 
@@ -2823,7 +2804,6 @@
             updateShutterStyle();
             updateTelemetryUI();
 
-            // Re-negotiate camera stream if switching between 4K still modes and FPS video modes
             if (prevStill !== nextStill) {
                 await startCamera();
             }
@@ -2833,7 +2813,7 @@
             btn.addEventListener('click', () => switchMode(btn.dataset.mode));
         });
 
-        // Shutter Button (Tap + Hold Burst)
+        // Shutter Button (Tap + Press-and-Hold Burst)
         const shutterBtn = document.getElementById('shutterBtn');
         let shutterDownTime = 0;
 
@@ -2849,7 +2829,7 @@
                     state.burstTimer = setInterval(() => {
                         state.burstCount++;
                         b.textContent = state.burstCount;
-                        capturePhoto('burst');
+                        captureFullResFrame('burst');
                     }, 180);
                 }, 380);
             }
@@ -2865,7 +2845,7 @@
                 return;
             }
             if (performance.now() - shutterDownTime < 380) {
-                if (state.mode === 'photo' || state.mode === 'moon') capturePhoto(state.mode);
+                if (state.mode === 'photo' || state.mode === 'moon') captureFullResFrame(state.mode);
                 else if (state.mode === 'video' || state.mode === 'tracking') {
                     if (state.isRecording) stopVideoRecording();
                     else startVideoRecording();
@@ -2877,6 +2857,7 @@
         };
         shutterBtn.addEventListener('pointerup', endShutterPress);
         shutterBtn.addEventListener('pointercancel', endShutterPress);
+        document.getElementById('recPauseBtn').addEventListener('click', toggleRecordPause);
 
         // Settings Bar & Controls
         function syncSettingsButtonsUI() {
@@ -2898,6 +2879,7 @@
             btn.addEventListener('click', () => {
                 state.videoDesiredHeight = parseInt(btn.dataset.res, 10);
                 syncSettingsButtonsUI();
+                updateTelemetryUI();
                 if (!isStillMode()) startCamera();
                 else showToast(`動画解像度を ${btn.textContent} に設定（静止画は自動4K）`);
             });
@@ -2907,6 +2889,7 @@
             btn.addEventListener('click', () => {
                 state.desiredFps = parseInt(btn.dataset.fps, 10);
                 syncSettingsButtonsUI();
+                updateTelemetryUI();
                 if (!isStillMode()) startCamera();
                 else showToast(`動画FPSを ${btn.textContent} に設定（静止画は自動4K）`);
             });
@@ -2949,21 +2932,19 @@
             try {
                 await state.videoTrack.applyConstraints({ advanced: [{ torch: state.torchOn }] });
                 document.getElementById('torchBtn').classList.toggle('text-[#FFD60A]', state.torchOn);
-            } catch {
-                showToast('ライト切替に失敗しました');
-            }
+            } catch { showToast('ライト切替に失敗しました'); }
         });
 
         document.getElementById('flipCameraBtn').addEventListener('click', () => {
             state.facingMode = state.facingMode === 'environment' ? 'user' : 'environment';
-            state.panPxX = 0;
-            state.panPxY = 0;
+            state.panX = 0;
+            state.panY = 0;
             startCamera();
         });
 
         document.getElementById('panResetHud').addEventListener('click', () => {
-            state.panPxX = 0;
-            state.panPxY = 0;
+            state.panX = 0;
+            state.panY = 0;
             resetTripodAnchor();
         });
 
@@ -2978,12 +2959,12 @@
         // AI HUD Controls
         document.getElementById('aiCenterToggleBtn').addEventListener('click', (e) => {
             state.autoCenter = !state.autoCenter;
-            e.target.textContent = `中央自動寄せ ${state.autoCenter ? 'ON' : 'OFF'}`;
+            e.target.textContent = `中央寄せ ${state.autoCenter ? 'ON' : 'OFF'}`;
             e.target.className = state.autoCenter ? 'px-2.5 py-1 rounded-full bg-[#FFD60A] text-black font-bold active:scale-95' : 'px-2.5 py-1 rounded-full bg-white/15 text-white/75 active:scale-95';
         });
         document.getElementById('aiDistZoomToggleBtn').addEventListener('click', (e) => {
             state.autoDistZoom = !state.autoDistZoom;
-            e.target.textContent = `距離自動倍率 ${state.autoDistZoom ? 'ON' : 'OFF'}`;
+            e.target.textContent = `自動倍率 ${state.autoDistZoom ? 'ON' : 'OFF'}`;
             e.target.className = state.autoDistZoom ? 'px-2.5 py-1 rounded-full bg-[#FFD60A] text-black font-bold active:scale-95' : 'px-2.5 py-1 rounded-full bg-white/15 text-white/75 active:scale-95';
         });
         document.querySelectorAll('.ai-frame-btn').forEach(btn => {
@@ -3026,15 +3007,9 @@
             if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
                 try {
                     const res = await DeviceOrientationEvent.requestPermission();
-                    if (res === 'granted') {
-                        attachOrientationListener();
-                        showToast('コンパスを有効化しました');
-                    }
+                    if (res === 'granted') { attachOrientationListener(); showToast('コンパスを有効化しました'); }
                 } catch {}
-            } else {
-                attachOrientationListener();
-                showToast('コンパスを有効化しました');
-            }
+            } else { attachOrientationListener(); showToast('コンパスを有効化しました'); }
             if (navigator.geolocation) {
                 navigator.geolocation.getCurrentPosition(pos => {
                     state.userLat = pos.coords.latitude;
@@ -3056,44 +3031,17 @@
         document.getElementById('moonZoomMinus').addEventListener('click', () => setZoomValue(state.targetZoom - (state.targetZoom > 10 ? 2 : 0.5)));
         document.getElementById('moonZoomPlus').addEventListener('click', () => setZoomValue(state.targetZoom + (state.targetZoom >= 10 ? 2 : 0.5)));
 
-        document.getElementById('moonEvSlider').addEventListener('input', (e) => {
-            state.moonEv = parseFloat(e.target.value);
-            syncMoonFineSliders();
-        });
-        document.getElementById('moonEvMinus').addEventListener('click', () => {
-            state.moonEv = Math.max(-4, Math.round((state.moonEv - 0.1) * 10) / 10);
-            syncMoonFineSliders();
-        });
-        document.getElementById('moonEvPlus').addEventListener('click', () => {
-            state.moonEv = Math.min(1, Math.round((state.moonEv + 0.1) * 10) / 10);
-            syncMoonFineSliders();
-        });
+        document.getElementById('moonEvSlider').addEventListener('input', (e) => { state.moonEv = parseFloat(e.target.value); syncMoonFineSliders(); });
+        document.getElementById('moonEvMinus').addEventListener('click', () => { state.moonEv = Math.max(-4, Math.round((state.moonEv - 0.1) * 10) / 10); syncMoonFineSliders(); });
+        document.getElementById('moonEvPlus').addEventListener('click', () => { state.moonEv = Math.min(1, Math.round((state.moonEv + 0.1) * 10) / 10); syncMoonFineSliders(); });
 
-        document.getElementById('moonFocusSlider').addEventListener('input', (e) => {
-            applyMoonHardwareFocus(parseFloat(e.target.value));
-            syncMoonFineSliders();
-        });
-        document.getElementById('moonFocusMinus').addEventListener('click', () => {
-            applyMoonHardwareFocus(state.moonFocus - 0.02);
-            syncMoonFineSliders();
-        });
-        document.getElementById('moonFocusPlus').addEventListener('click', () => {
-            applyMoonHardwareFocus(state.moonFocus + 0.02);
-            syncMoonFineSliders();
-        });
+        document.getElementById('moonFocusSlider').addEventListener('input', (e) => { applyMoonHardwareFocus(parseFloat(e.target.value)); syncMoonFineSliders(); });
+        document.getElementById('moonFocusMinus').addEventListener('click', () => { applyMoonHardwareFocus(state.moonFocus - 0.02); syncMoonFineSliders(); });
+        document.getElementById('moonFocusPlus').addEventListener('click', () => { applyMoonHardwareFocus(state.moonFocus + 0.02); syncMoonFineSliders(); });
 
-        document.getElementById('moonCraterSlider').addEventListener('input', (e) => {
-            state.moonCrater = parseInt(e.target.value, 10);
-            syncMoonFineSliders();
-        });
-        document.getElementById('moonCraterMinus').addEventListener('click', () => {
-            state.moonCrater = Math.max(0, state.moonCrater - 5);
-            syncMoonFineSliders();
-        });
-        document.getElementById('moonCraterPlus').addEventListener('click', () => {
-            state.moonCrater = Math.min(100, state.moonCrater + 5);
-            syncMoonFineSliders();
-        });
+        document.getElementById('moonCraterSlider').addEventListener('input', (e) => { state.moonCrater = parseInt(e.target.value, 10); syncMoonFineSliders(); });
+        document.getElementById('moonCraterMinus').addEventListener('click', () => { state.moonCrater = Math.max(0, state.moonCrater - 5); syncMoonFineSliders(); });
+        document.getElementById('moonCraterPlus').addEventListener('click', () => { state.moonCrater = Math.min(100, state.moonCrater + 5); syncMoonFineSliders(); });
 
         // Gallery, Viewer & Editor Modal Buttons
         document.getElementById('openGalleryBtn').addEventListener('click', async () => {
@@ -3107,9 +3055,7 @@
             setModalVisibility('galleryModal', true);
         });
 
-        document.getElementById('closeGalleryBtn').addEventListener('click', () => {
-            setModalVisibility('galleryModal', false);
-        });
+        document.getElementById('closeGalleryBtn').addEventListener('click', () => setModalVisibility('galleryModal', false));
 
         document.getElementById('gallerySelectToggleBtn').addEventListener('click', (e) => {
             state.selectMode = !state.selectMode;
@@ -3183,9 +3129,7 @@
             renderEditorCanvas();
         });
 
-        document.getElementById('cancelEditorBtn').addEventListener('click', () => {
-            setModalVisibility('editorModal', false);
-        });
+        document.getElementById('cancelEditorBtn').addEventListener('click', () => setModalVisibility('editorModal', false));
 
         document.getElementById('saveEditorBtn').addEventListener('click', async () => {
             if (!state.editorItem) return;
