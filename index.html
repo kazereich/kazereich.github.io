@@ -133,7 +133,7 @@
 </head>
 <body class="bg-black text-white overflow-hidden">
 
-    <!-- Hidden Raw Sensor Stream & Pre-Allocated Offscreen Buffers (Zero-Allocation Hot Loop) -->
+    <!-- Hidden Raw Sensor Stream & Pre-Allocated Offscreen Buffers -->
     <video id="rawVideo" autoplay playsinline muted webkit-playsinline></video>
     <canvas id="captureCanvas" class="hidden"></canvas>
     <canvas id="recCanvas" class="hidden"></canvas>
@@ -199,22 +199,18 @@
 
             <!-- Collapsible Pro Control Strip -->
             <div id="proSettingsBar" class="hidden pointer-events-auto glass-panel rounded-2xl p-2.5 flex flex-wrap items-center gap-2 text-[11px]">
-                <!-- Video Resolution (Stills always capture in native 4K!) -->
                 <div class="flex items-center bg-white/10 rounded-full p-0.5" title="動画解像度（静止画は自動4K）">
                     <button data-res="2160" class="res-btn px-2.5 py-1 rounded-full font-semibold text-white/70">4K</button>
                     <button data-res="1080" class="res-btn px-2.5 py-1 rounded-full font-semibold bg-[#FFD60A] text-black">1080p</button>
                     <button data-res="720" class="res-btn px-2.5 py-1 rounded-full font-semibold text-white/70">720p</button>
                 </div>
-                <!-- Video FPS -->
                 <div class="flex items-center bg-white/10 rounded-full p-0.5">
                     <button data-fps="60" class="fps-btn px-2.5 py-1 rounded-full font-semibold bg-[#FFD60A] text-black">60fps</button>
                     <button data-fps="30" class="fps-btn px-2.5 py-1 rounded-full font-semibold text-white/70">30fps</button>
                 </div>
-                <!-- Fit Toggle -->
                 <button id="aspectToggleBtn" class="px-3 py-1 rounded-full bg-white/10 font-semibold text-white/90 active:scale-95">
                     全画面
                 </button>
-                <!-- Virtual Gimbal PRO 3-State -->
                 <button id="gimbalCycleBtn" class="px-3 py-1 rounded-full bg-[#FFD60A] text-black font-bold active:scale-95">
                     <i class="fa-solid fa-hand-sparkles mr-1"></i>超強力 (1.22x)
                 </button>
@@ -223,7 +219,6 @@
             <!-- Second Row: Left 2D Gimbal Vector HUD & Pan Reset | Right Aspect-Accurate Wide PiP -->
             <div class="flex items-start justify-between gap-2">
                 <div class="flex flex-col gap-1.5 pointer-events-auto">
-                    <!-- 2D Gimbal Vector HUD -->
                     <div id="gimbalHudIndicator" class="glass-pill rounded-full px-2.5 py-1 flex items-center gap-2 text-[10px] font-mono w-fit">
                         <div class="relative w-5 h-5 rounded-full border border-emerald-400/60 bg-black/60 flex items-center justify-center">
                             <div class="w-1 h-1 rounded-full bg-white/30"></div>
@@ -232,7 +227,6 @@
                         <span id="gimbalHudLabel" class="text-emerald-300 font-bold">GIMBAL PRO</span>
                         <span id="gimbalLockPct" class="text-[#FFD60A] font-bold">100%</span>
                     </div>
-                    <!-- Pan Reset Pill -->
                     <button id="panResetHud" class="hidden glass-pill rounded-full px-3 py-1 text-[10px] font-bold text-[#FFD60A] w-fit active:scale-95">
                         <i class="fa-solid fa-crosshairs mr-1"></i>中央リセット
                     </button>
@@ -302,7 +296,6 @@
 
         <!-- 3. MOON MODE AR COMPASS GUIDE & PRECISION FINE-TUNING HUD -->
         <div id="moonHud" class="hidden absolute inset-x-3 top-28 bottom-44 z-30 pointer-events-none flex flex-col justify-between">
-            <!-- Top Section: Meeus Ephemeris Arrow / Horizon Banner -->
             <div class="flex flex-col items-center gap-1.5">
                 <div id="moonArrowBox" class="hidden glass-panel rounded-2xl px-3.5 py-2.5 flex items-center gap-3 pointer-events-auto">
                     <div class="relative w-11 h-11 rounded-full border-2 border-white/25 flex items-center justify-center bg-black/60 shrink-0">
@@ -334,7 +327,6 @@
                 </div>
             </div>
 
-            <!-- Bottom Section: Precision Fine-Tuning Steppers & Sliders -->
             <div class="glass-panel rounded-2xl p-2.5 flex flex-col gap-1.5 pointer-events-auto text-[10px]">
                 <div class="flex items-center gap-2">
                     <span class="w-16 font-bold text-white/85 shrink-0">倍率</span>
@@ -369,7 +361,6 @@
 
         <!-- BOTTOM CONTROLS -->
         <div class="absolute bottom-0 inset-x-0 z-40 pb-[max(14px,env(safe-area-inset-bottom))] pt-2 px-3 bg-gradient-to-t from-black/95 via-black/75 to-transparent flex flex-col gap-2.5">
-            <!-- Expandable Inertia Zoom Dial -->
             <div id="zoomDialContainer" class="hidden w-full max-w-md mx-auto glass-pill rounded-2xl px-3 py-2 flex flex-col items-center gap-1">
                 <div class="flex items-center justify-between w-full text-[10px] font-mono text-white/75">
                     <span>1x</span>
@@ -379,10 +370,8 @@
                 <canvas id="zoomDialCanvas" width="320" height="34" class="w-full h-[34px] touch-none cursor-ew-resize"></canvas>
             </div>
 
-            <!-- Quick Zoom Pills -->
             <div id="zoomPillsRow" class="flex items-center justify-center gap-1.5 overflow-x-auto no-scrollbar"></div>
 
-            <!-- 5-Mode Carousel -->
             <div id="modeCarousel" class="flex items-center justify-center gap-4 text-xs font-bold tracking-wide overflow-x-auto no-scrollbar py-0.5">
                 <button data-mode="photo" class="mode-btn text-[#FFD60A] transition">写真</button>
                 <button data-mode="video" class="mode-btn text-white/55 transition">動画</button>
@@ -391,16 +380,13 @@
                 <button data-mode="moon" class="mode-btn text-white/55 transition">月撮影</button>
             </div>
 
-            <!-- Shutter Row -->
             <div class="flex items-center justify-between max-w-sm mx-auto w-full px-4">
-                <!-- Gallery Thumbnail Button -->
                 <button id="openGalleryBtn" class="relative w-[52px] h-[52px] rounded-2xl overflow-hidden border-2 border-white/25 bg-neutral-900 flex items-center justify-center active:scale-95 transition">
                     <img id="galleryThumbImg" class="hidden w-full h-full object-cover" alt="Gallery">
                     <i id="galleryThumbIcon" class="fa-regular fa-images text-white/60 text-lg"></i>
                     <span id="galleryCountBadge" class="hidden absolute bottom-0.5 right-0.5 px-1.5 py-0.2 rounded-full bg-black/85 text-[9px] font-mono font-bold text-white">0</span>
                 </button>
 
-                <!-- Main Shutter Button + Pause/Resume + Burst Badge -->
                 <div class="relative flex items-center justify-center gap-3">
                     <span id="burstBadge" class="hidden absolute -top-7 px-2.5 py-0.5 rounded-full bg-[#FFD60A] text-black font-mono text-xs font-extrabold shadow">0</span>
                     <button id="shutterBtn" class="shutter-ring" aria-label="シャッター">
@@ -411,7 +397,6 @@
                     </button>
                 </div>
 
-                <!-- Camera Flip Button -->
                 <button id="flipCameraBtn" class="w-[52px] h-[52px] rounded-full glass-pill flex items-center justify-center text-lg text-white active:scale-95 transition" title="カメラ切替">
                     <i class="fa-solid fa-camera-rotate"></i>
                 </button>
@@ -484,39 +469,94 @@
     </div>
 
     <!-- ====================================================================== -->
-    <!-- EXCLUSIVE 15-PARAMETER PHOTO EDITOR MODAL (Direct Overwrite Save)      -->
+    <!-- iPHONE-AUTHENTIC PHOTO EDITOR MODAL (iOS Photos Exact Replica + More)  -->
     <!-- ====================================================================== -->
     <div id="editorModal" class="hidden fixed inset-0 z-[80] bg-black flex flex-col">
-        <div class="pt-[max(12px,env(safe-area-inset-top))] pb-3 px-4 border-b border-white/10 flex items-center justify-between bg-black">
-            <button id="cancelEditorBtn" class="text-sm font-semibold text-white/75 active:opacity-70">キャンセル</button>
-            <h2 class="text-sm font-bold">写真編集</h2>
-            <button id="saveEditorBtn" class="px-3.5 py-1.5 rounded-full bg-[#FFD60A] text-black text-xs font-extrabold active:scale-95">完了・上書き保存</button>
+        <!-- iOS Top Bar -->
+        <div class="pt-[max(10px,env(safe-area-inset-top))] pb-2.5 px-4 flex items-center justify-between bg-black border-b border-white/10">
+            <button id="cancelEditorBtn" class="text-[15px] font-normal text-white/90 active:opacity-60">キャンセル</button>
+            <div class="flex items-center gap-3">
+                <button id="edAutoEnhanceBtn" class="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center text-xs text-[#FFD60A] active:scale-90" title="自動補正">
+                    <i class="fa-solid fa-wand-magic-sparkles"></i>
+                </button>
+                <button id="edResetBtn" class="px-2.5 py-1 rounded-full bg-white/10 text-[11px] font-semibold text-red-400 active:scale-95">元に戻す</button>
+            </div>
+            <button id="saveEditorBtn" class="px-4 py-1.5 rounded-full bg-[#FFD60A] text-black text-[13px] font-bold active:scale-95">完了</button>
         </div>
 
-        <div class="flex-1 bg-black flex items-center justify-center overflow-hidden p-3">
-            <canvas id="editorCanvas" class="max-w-full max-h-full object-contain rounded-lg"></canvas>
+        <!-- Preview Stage + Press-and-Hold Compare Pill -->
+        <div class="relative flex-1 bg-black flex items-center justify-center overflow-hidden p-3">
+            <canvas id="editorCanvas" class="max-w-full max-h-full object-contain rounded-sm"></canvas>
+            <button id="edCompareHoldBtn" class="absolute bottom-3 right-3 glass-pill px-3 py-1.5 rounded-full text-[11px] font-semibold text-white/90 active:bg-[#FFD60A] active:text-black transition">
+                <i class="fa-regular fa-eye mr-1"></i>長押しでオリジナル
+            </button>
+            <div id="edOriginalBadge" class="hidden absolute top-3 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full bg-black/80 border border-white/20 text-[11px] font-bold text-white">
+                オリジナル
+            </div>
         </div>
 
-        <div class="pb-[max(14px,env(safe-area-inset-bottom))] pt-2 px-4 border-t border-white/10 bg-neutral-950 flex flex-col gap-3">
-            <div class="flex items-center justify-between text-xs">
-                <div class="flex items-center gap-2">
-                    <button id="edRotateBtn" class="px-3 py-1.5 rounded-full bg-white/10 font-semibold active:scale-95">
-                        <i class="fa-solid fa-rotate-right mr-1"></i>90°回転
-                    </button>
-                    <button id="edFlipBtn" class="px-3 py-1.5 rounded-full bg-white/10 font-semibold active:scale-95">
-                        <i class="fa-solid fa-arrows-left-right mr-1"></i>左右反転
-                    </button>
+        <!-- iOS Bottom Control Deck -->
+        <div class="pb-[max(12px,env(safe-area-inset-bottom))] pt-2 bg-black border-t border-white/10 flex flex-col gap-2">
+
+            <!-- PANEL A: 調整 (Adjust - Circular Icon Dials + Ruler Slider) -->
+            <div id="edPanelAdjust" class="flex flex-col gap-2">
+                <!-- Active Parameter Label & Numeric Value -->
+                <div class="flex items-center justify-center gap-2 text-xs font-semibold tracking-wide">
+                    <span id="edActiveParamName" class="text-white/90">自動</span>
+                    <span id="edActiveParamVal" class="font-mono text-[#FFD60A] font-bold">0</span>
                 </div>
-                <button id="edResetBtn" class="px-3 py-1.5 rounded-full bg-white/10 text-amber-300 font-semibold active:scale-95">リセット</button>
+
+                <!-- Circular SVG Progress Ring Icons Strip -->
+                <div id="editorDialStrip" class="flex items-center gap-3.5 overflow-x-auto no-scrollbar px-6 py-1"></div>
+
+                <!-- Precision Tick-Mark Ruler Slider -->
+                <div class="px-5 flex flex-col items-center">
+                    <canvas id="edRulerCanvas" width="340" height="36" class="w-full max-w-md h-[36px] touch-none cursor-ew-resize"></canvas>
+                </div>
             </div>
 
-            <div id="editorPresetsRow" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1"></div>
-            <div id="editorParamTabs" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1"></div>
+            <!-- PANEL B: フィルタ (iPhone Built-in + Original Presets) -->
+            <div id="edPanelFilters" class="hidden flex flex-col gap-2 py-2">
+                <div class="text-center text-xs font-semibold text-[#FFD60A]" id="edActiveFilterName">オリジナル</div>
+                <div id="editorPresetsRow" class="flex items-center gap-2.5 overflow-x-auto no-scrollbar px-4 py-1"></div>
+            </div>
 
-            <div class="flex items-center gap-3">
-                <span id="edActiveParamName" class="text-xs font-bold text-[#FFD60A] w-24 shrink-0">露出</span>
-                <input id="edActiveSlider" type="range" min="-100" max="100" value="0" class="pro-slider flex-1">
-                <span id="edActiveParamVal" class="text-xs font-mono text-white/80 w-10 text-right shrink-0">0</span>
+            <!-- PANEL C: 切り取り (Crop / Rotate / Flip / Aspect) -->
+            <div id="edPanelCrop" class="hidden flex flex-col gap-2.5 px-4 py-2">
+                <div class="flex items-center justify-center gap-3">
+                    <button id="edRotateBtn" class="px-3.5 py-2 rounded-full bg-white/10 text-xs font-semibold flex items-center gap-1.5 active:scale-95">
+                        <i class="fa-solid fa-rotate-right text-[#FFD60A]"></i>90°回転
+                    </button>
+                    <button id="edFlipHBtn" class="px-3.5 py-2 rounded-full bg-white/10 text-xs font-semibold flex items-center gap-1.5 active:scale-95">
+                        <i class="fa-solid fa-arrows-left-right text-[#FFD60A]"></i>左右反転
+                    </button>
+                    <button id="edFlipVBtn" class="px-3.5 py-2 rounded-full bg-white/10 text-xs font-semibold flex items-center gap-1.5 active:scale-95">
+                        <i class="fa-solid fa-arrows-up-down text-[#FFD60A]"></i>上下反転
+                    </button>
+                </div>
+                <div id="edAspectRow" class="flex items-center justify-center gap-2 text-[11px] font-semibold">
+                    <button data-crop="free" class="crop-aspect-btn px-3 py-1 rounded-full bg-[#FFD60A] text-black font-bold">自由</button>
+                    <button data-crop="1:1" class="crop-aspect-btn px-3 py-1 rounded-full bg-white/10 text-white/80">スクエア</button>
+                    <button data-crop="16:9" class="crop-aspect-btn px-3 py-1 rounded-full bg-white/10 text-white/80">16:9</button>
+                    <button data-crop="4:3" class="crop-aspect-btn px-3 py-1 rounded-full bg-white/10 text-white/80">4:3</button>
+                    <button data-crop="9:16" class="crop-aspect-btn px-3 py-1 rounded-full bg-white/10 text-white/80">9:16</button>
+                </div>
+            </div>
+
+            <!-- iOS Bottom Mode Switcher Tabs (調整 / フィルタ / 切り取り) -->
+            <div class="flex items-center justify-center gap-8 pt-1 border-t border-white/10 text-xs font-bold">
+                <button data-edtab="adjust" class="ed-tab-btn flex flex-col items-center gap-1 text-[#FFD60A]">
+                    <i class="fa-solid fa-sliders text-sm"></i>
+                    <span>調整</span>
+                </button>
+                <button data-edtab="filters" class="ed-tab-btn flex flex-col items-center gap-1 text-white/50">
+                    <i class="fa-solid fa-circle-half-stroke text-sm"></i>
+                    <span>フィルタ</span>
+                </button>
+                <button data-edtab="crop" class="ed-tab-btn flex flex-col items-center gap-1 text-white/50">
+                    <i class="fa-solid fa-crop-simple text-sm"></i>
+                    <span>切り取り</span>
+                </button>
             </div>
         </div>
     </div>
@@ -556,6 +596,8 @@
         const zoomDialCtx = zoomDialCanvas.getContext('2d');
         const editorCanvas = document.getElementById('editorCanvas');
         const editorCtx = editorCanvas.getContext('2d', { willReadFrequently: true });
+        const edRulerCanvas = document.getElementById('edRulerCanvas');
+        const edRulerCtx = edRulerCanvas.getContext('2d');
 
         // Pre-Allocated Typed Arrays for Zero-Allocation Optical Flow (96x54)
         const FLOW_W = 96;
@@ -652,7 +694,7 @@
             recElapsedBeforePause: 0,
             recTimerInterval: null,
 
-            // Async Throttled AI Tracking (160ms interval)
+            // Async Throttled AI Tracking
             cocoModel: null,
             aiLoopRunning: false,
             detections: [],
@@ -671,7 +713,7 @@
             leFrameCount: 0,
             leAccumBuffer: null,
 
-            // Moon Mode (220ms throttled scan)
+            // Moon Mode
             userLat: 34.48,
             userLon: 135.55,
             deviceHeading: null,
@@ -685,7 +727,7 @@
             moonDetected: null,
             lastMoonScanTime: 0,
 
-            // Library & Editor
+            // Library & iPhone Photo Editor
             db: null,
             mediaList: [],
             selectMode: false,
@@ -693,11 +735,16 @@
             currentViewerItem: null,
             viewerObjectUrl: null,
             editorSourceImg: null,
+            editorProxyCanvas: null,
             editorItem: null,
+            editorTab: 'adjust',
+            editorCompareOriginal: false,
             editorRotate: 0,
             editorFlipX: false,
+            editorFlipY: false,
+            editorCropAspect: 'free',
             editorPreset: 'original',
-            editorActiveParam: 'exposure',
+            editorActiveParam: 'auto',
             editorParams: {}
         };
 
@@ -1189,7 +1236,6 @@
                             const dRollRad = Math.atan2(rYR.shift - rYL.shift, FLOW_W * 0.5);
                             const dRollDeg = Math.max(-2.5, Math.min(2.5, dRollRad * (180 / Math.PI)));
 
-                            // 1.35px anti-jitter deadband
                             const normDx = Math.abs(dxPx) < 0.11 ? 0 : (dxPx / FLOW_W);
                             const normDy = Math.abs(dyPx) < 0.11 ? 0 : (dyPx / FLOW_H);
 
@@ -1244,7 +1290,6 @@
 
         // ====================================================================
         // 5. DUAL-PIPELINE RENDER GEOMETRY ENGINE (computeRenderGeometry)
-        //    Shared across Lightweight Preview AND Native 4K Full-Res Capture!
         // ====================================================================
         const geomResult = {
             vw: 1920, vh: 1080, viewW: 390, viewH: 844,
@@ -1336,7 +1381,6 @@
 
             const g = computeRenderGeometry(targetW, targetH);
             ctx.save();
-            // Use medium smoothing in real-time preview for 60/120fps speed, high for 4K capture
             ctx.imageSmoothingEnabled = true;
             ctx.imageSmoothingQuality = isFullResCapture ? 'high' : 'medium';
 
@@ -1366,7 +1410,6 @@
             ctx.restore();
         }
 
-        // Lightweight Low-Latency Preview Renderer (Capped at 1.75x DPR for 60/120fps fluidity)
         function renderPreviewFrame() {
             if (state.hasHwZoom && state.videoTrack && !state.isRecording) {
                 const desiredHw = Math.max(state.hwZoomMin, Math.min(state.hwZoomMax, state.currentZoom));
@@ -1400,7 +1443,7 @@
         }
 
         // ====================================================================
-        // 6. ASPECT-RATIO-MATCHED WIDE-ANGLE REFERENCE PiP (30fps Throttled)
+        // 6. ASPECT-RATIO-MATCHED WIDE-ANGLE REFERENCE PiP
         // ====================================================================
         function updateWidePip() {
             const wrapper = document.getElementById('pipWrapper');
@@ -1515,7 +1558,7 @@
         pipCanvas.addEventListener('pointerup', () => { state.isDraggingPip = false; });
 
         // ====================================================================
-        // 7. MAIN 60FPS / 120FPS BUTTERY-SMOOTH RENDER LOOP
+        // 7. MAIN 60FPS / 120FPS RENDER LOOP
         // ====================================================================
         function startRenderLoop() {
             if (state.rafId) cancelAnimationFrame(state.rafId);
@@ -1542,7 +1585,6 @@
                     updateTelemetryUI();
                 }
 
-                // Delta-Time Logarithmic Zoom Interpolation
                 const zoomSpeed = state.isRecording ? 7.5 : 14.0;
                 const alpha = 1 - Math.exp(-zoomSpeed * dt);
                 const logCurr = Math.log(Math.max(0.5, state.currentZoom));
@@ -1554,7 +1596,6 @@
                     updateVirtualGimbal();
                     renderPreviewFrame();
 
-                    // Throttle PiP rendering to every 2nd frame (30fps) for zero overhead
                     if ((state.frameCounter & 1) === 0) updateWidePip();
 
                     if (state.isZoomDialOpen) drawZoomDial();
@@ -1935,7 +1976,7 @@
         }
 
         // ====================================================================
-        // 10. ASYNC THROTTLED AI AUTO-TRACKING (160ms Worker, Zero Render Stall)
+        // 10. ASYNC THROTTLED AI AUTO-TRACKING
         // ====================================================================
         async function ensureCocoModel() {
             if (state.cocoModel) return;
@@ -1964,7 +2005,6 @@
                         aiCtx.translate(w, 0);
                         aiCtx.scale(-1, 1);
                     }
-                    // Monitors full uncropped wide sensor
                     aiCtx.drawImage(rawVideo, 0, 0, w, h);
                     aiCtx.restore();
 
@@ -2130,7 +2170,7 @@
         }
 
         // ====================================================================
-        // 11. LONG EXPOSURE ENGINE (Shared Geometry -> Zero Zoom/Crop Shift)
+        // 11. LONG EXPOSURE ENGINE
         // ====================================================================
         function startLongExposure() {
             if (!state.isCameraReady || state.leActive || !rawVideo.videoWidth) return;
@@ -2246,7 +2286,7 @@
         }
 
         // ====================================================================
-        // 12. MOON MODE (Meeus Ephemeris + Fine Steppers + 220ms Auto Recognition)
+        // 12. MOON MODE
         // ====================================================================
         function computeMoonPosition(date, lat, lon) {
             const rad = Math.PI / 180;
@@ -2598,49 +2638,74 @@
         }
 
         // ====================================================================
-        // 14. 15-PARAMETER PHOTO EDITOR (Direct Overwrite Save)
+        // 14. iPHONE-AUTHENTIC PHOTO EDITOR (iOS Photos Exact Replica + Original)
         // ====================================================================
-        const EDITOR_PARAMS = [
-            { key: 'exposure', label: '露出' },
-            { key: 'brilliance', label: 'ブリリアンス' },
-            { key: 'highlights', label: 'ハイライト' },
-            { key: 'shadows', label: 'シャドウ' },
-            { key: 'contrast', label: 'コントラスト' },
-            { key: 'brightness', label: '明るさ' },
-            { key: 'blackpoint', label: 'ブラックポイント' },
-            { key: 'saturation', label: '彩度' },
-            { key: 'vibrance', label: '自然な彩度' },
-            { key: 'warmth', label: '暖かみ' },
-            { key: 'tint', label: '色合い' },
-            { key: 'sharpness', label: 'シャープネス' },
-            { key: 'definition', label: '精細度' },
-            { key: 'denoise', label: 'ノイズ除去' },
-            { key: 'vignette', label: 'ビネット' }
+        const IOS_ADJUSTMENTS = [
+            { key: 'auto', label: '自動', icon: 'fa-wand-magic-sparkles', min: -100, max: 100 },
+            { key: 'exposure', label: '露出', icon: 'fa-plus-minus', min: -100, max: 100 },
+            { key: 'brilliance', label: 'ブリリアンス', icon: 'fa-sun', min: -100, max: 100 },
+            { key: 'highlights', label: 'ハイライト', icon: 'fa-circle-half-stroke', min: -100, max: 100 },
+            { key: 'shadows', label: 'シャドウ', icon: 'fa-moon', min: -100, max: 100 },
+            { key: 'contrast', label: 'コントラスト', icon: 'fa-adjust', min: -100, max: 100 },
+            { key: 'brightness', label: '明るさ', icon: 'fa-lightbulb', min: -100, max: 100 },
+            { key: 'blackpoint', label: 'ブラックポイント', icon: 'fa-circle', min: -100, max: 100 },
+            { key: 'saturation', label: '彩度', icon: 'fa-droplet', min: -100, max: 100 },
+            { key: 'vibrance', label: '自然な彩度', icon: 'fa-palette', min: -100, max: 100 },
+            { key: 'warmth', label: '暖かみ', icon: 'fa-temperature-half', min: -100, max: 100 },
+            { key: 'tint', label: '色合い', icon: 'fa-eye-dropper', min: -100, max: 100 },
+            { key: 'sharpness', label: 'シャープネス', icon: 'fa-play', min: 0, max: 100 },
+            { key: 'definition', label: '精細度', icon: 'fa-gem', min: 0, max: 100 },
+            { key: 'denoise', label: 'ノイズ除去', icon: 'fa-braille', min: 0, max: 100 },
+            { key: 'vignette', label: 'ビネット', icon: 'fa-record-vinyl', min: -100, max: 100 },
+            // Original Custom Adjustments
+            { key: 'invert', label: '色反転', icon: 'fa-retweet', min: 0, max: 100, badge: 'PRO' },
+            { key: 'sheer', label: 'シアー透過', icon: 'fa-layer-group', min: 0, max: 100, badge: 'PRO' }
         ];
 
-        const EDITOR_PRESETS = [
+        const IOS_FILTERS = [
             { id: 'original', label: 'オリジナル', vals: {} },
-            { id: 'vivid', label: 'ビビッド', vals: { saturation: 35, contrast: 18, vibrance: 25 } },
-            { id: 'dramatic', label: 'ドラマチック', vals: { contrast: 40, shadows: -25, saturation: -15, vignette: 35 } },
-            { id: 'mono', label: 'モノ', vals: { saturation: -100, contrast: 15 } },
-            { id: 'silver', label: 'シルバートーン', vals: { saturation: -100, contrast: 28, highlights: 20, shadows: -15 } },
-            { id: 'noir', label: 'ノワール', vals: { saturation: -100, contrast: 55, blackpoint: 35, vignette: 45 } },
-            { id: 'film', label: 'フィルム', vals: { warmth: 18, contrast: -8, shadows: 15, vignette: 20 } },
-            { id: 'cool', label: 'クール', vals: { warmth: -28, tint: 10, contrast: 12 } }
+            { id: 'vivid', label: 'ビビッド', vals: { saturation: 36, contrast: 18, vibrance: 28, brilliance: 15 } },
+            { id: 'vivid_warm', label: 'ビビッド(暖)', vals: { saturation: 32, contrast: 16, warmth: 32, brilliance: 14 } },
+            { id: 'vivid_cool', label: 'ビビッド(冷)', vals: { saturation: 32, contrast: 18, warmth: -32, tint: 10 } },
+            { id: 'dramatic', label: 'ドラマチック', vals: { contrast: 42, shadows: -28, highlights: -18, saturation: -18, vignette: 32 } },
+            { id: 'dramatic_warm', label: 'ドラマチック(暖)', vals: { contrast: 40, shadows: -25, warmth: 35, saturation: -12, vignette: 32 } },
+            { id: 'dramatic_cool', label: 'ドラマチック(冷)', vals: { contrast: 42, shadows: -28, warmth: -35, saturation: -16, vignette: 35 } },
+            { id: 'mono', label: 'モノ', vals: { saturation: -100, contrast: 14 } },
+            { id: 'silvertone', label: 'シルバートーン', vals: { saturation: -100, contrast: 28, highlights: 22, shadows: -16, brilliance: 12 } },
+            { id: 'noir', label: 'ノワール', vals: { saturation: -100, contrast: 58, blackpoint: 38, vignette: 45 } },
+            // Original Presets
+            { id: 'neg_invert', label: 'ネガ反転', vals: { invert: 100, contrast: 15 } },
+            { id: 'sheer_pro', label: 'シアー強調', vals: { sheer: 82, brilliance: 28, definition: 45, sharpness: 35, highlights: -32, shadows: 38 } },
+            { id: 'xray_tone', label: 'X線トーン', vals: { invert: 100, sheer: 75, saturation: -100, contrast: 45, brilliance: 30 } }
         ];
 
         function resetEditorParams() {
             state.editorParams = {};
-            EDITOR_PARAMS.forEach(p => { state.editorParams[p.key] = 0; });
+            IOS_ADJUSTMENTS.forEach(p => { state.editorParams[p.key] = 0; });
             state.editorRotate = 0;
             state.editorFlipX = false;
+            state.editorFlipY = false;
+            state.editorCropAspect = 'free';
             state.editorPreset = 'original';
+            state.editorActiveParam = 'auto';
+            state.editorCompareOriginal = false;
+        }
+
+        function applyAutoEnhanceValues() {
+            state.editorParams.auto = 65;
+            state.editorParams.brilliance = 26;
+            state.editorParams.highlights = -18;
+            state.editorParams.shadows = 24;
+            state.editorParams.contrast = 14;
+            state.editorParams.vibrance = 20;
+            state.editorParams.blackpoint = 8;
         }
 
         function openPhotoEditor(item) {
             state.editorItem = item;
             resetEditorParams();
-            buildEditorUI();
+            buildEditorDialsAndFilters();
+            switchEditorTab('adjust');
 
             const img = new Image();
             const imgSrc = getRecordImageSrc(item);
@@ -2649,101 +2714,331 @@
             img.onload = () => {
                 if (imgSrc.revoke) URL.revokeObjectURL(imgSrc.src);
                 state.editorSourceImg = img;
-                renderEditorCanvas();
+
+                // Create fast 1280px proxy canvas for smooth 60fps interactive dragging
+                const proxy = document.createElement('canvas');
+                const pScale = Math.min(1, 1280 / Math.max(img.width, img.height));
+                proxy.width = Math.round(img.width * pScale);
+                proxy.height = Math.round(img.height * pScale);
+                const pCtx = proxy.getContext('2d');
+                pCtx.imageSmoothingEnabled = true;
+                pCtx.imageSmoothingQuality = 'high';
+                pCtx.drawImage(img, 0, 0, proxy.width, proxy.height);
+                state.editorProxyCanvas = proxy;
+
+                renderEditorPreview();
                 setModalVisibility('editorModal', true);
             };
         }
 
-        function buildEditorUI() {
-            const pRow = document.getElementById('editorPresetsRow');
-            pRow.innerHTML = '';
-            EDITOR_PRESETS.forEach(pr => {
-                const btn = document.createElement('button');
-                btn.className = `px-3 py-1 rounded-full text-[11px] font-semibold shrink-0 transition ${state.editorPreset === pr.id ? 'bg-[#FFD60A] text-black' : 'bg-white/10 text-white/80'}`;
-                btn.textContent = pr.label;
-                btn.addEventListener('click', () => {
-                    EDITOR_PARAMS.forEach(p => { state.editorParams[p.key] = 0; });
-                    Object.assign(state.editorParams, pr.vals);
-                    state.editorPreset = pr.id;
-                    buildEditorUI();
-                    renderEditorCanvas();
-                });
-                pRow.appendChild(btn);
+        function switchEditorTab(tabName) {
+            state.editorTab = tabName;
+            document.querySelectorAll('.ed-tab-btn').forEach(btn => {
+                const active = btn.dataset.edtab === tabName;
+                btn.classList.toggle('text-[#FFD60A]', active);
+                btn.classList.toggle('text-white/50', !active);
             });
-
-            const tRow = document.getElementById('editorParamTabs');
-            tRow.innerHTML = '';
-            EDITOR_PARAMS.forEach(p => {
-                const btn = document.createElement('button');
-                const active = state.editorActiveParam === p.key;
-                const val = state.editorParams[p.key] || 0;
-                btn.className = `px-2.5 py-1 rounded-full text-[11px] font-semibold shrink-0 transition ${active ? 'bg-[#FFD60A] text-black' : (val !== 0 ? 'bg-white/25 text-[#FFD60A]' : 'bg-white/10 text-white/75')}`;
-                btn.textContent = val !== 0 ? `${p.label} ${val}` : p.label;
-                btn.addEventListener('click', () => { state.editorActiveParam = p.key; buildEditorUI(); });
-                tRow.appendChild(btn);
-            });
-
-            const activeMeta = EDITOR_PARAMS.find(p => p.key === state.editorActiveParam) || EDITOR_PARAMS[0];
-            const val = state.editorParams[activeMeta.key] || 0;
-            document.getElementById('edActiveParamName').textContent = activeMeta.label;
-            document.getElementById('edActiveSlider').value = val;
-            document.getElementById('edActiveParamVal').textContent = val;
+            document.getElementById('edPanelAdjust').classList.toggle('hidden', tabName !== 'adjust');
+            document.getElementById('edPanelFilters').classList.toggle('hidden', tabName !== 'filters');
+            document.getElementById('edPanelCrop').classList.toggle('hidden', tabName !== 'crop');
+            if (tabName === 'adjust') drawEditorRuler();
         }
 
-        function renderEditorCanvas() {
-            const img = state.editorSourceImg;
-            if (!img) return;
+        function buildEditorDialsAndFilters() {
+            const strip = document.getElementById('editorDialStrip');
+            strip.innerHTML = '';
+            const radius = 21;
+            const circumference = 2 * Math.PI * radius;
+
+            IOS_ADJUSTMENTS.forEach(adj => {
+                const val = state.editorParams[adj.key] || 0;
+                const active = state.editorActiveParam === adj.key;
+                const norm = Math.min(1, Math.abs(val) / 100);
+                const dashOffset = circumference * (1 - norm);
+
+                const wrap = document.createElement('button');
+                wrap.className = 'flex flex-col items-center gap-1 shrink-0 active:scale-95 transition';
+                wrap.innerHTML = `
+                    <div class="relative w-12 h-12 flex items-center justify-center">
+                        <svg class="w-12 h-12 -rotate-90" viewBox="0 0 48 48">
+                            <circle cx="24" cy="24" r="${radius}" fill="rgba(255,255,255,0.08)" stroke="rgba(255,255,255,0.22)" stroke-width="2.5"></circle>
+                            <circle cx="24" cy="24" r="${radius}" fill="none"
+                                stroke="${val >= 0 ? '#FFD60A' : '#ffffff'}"
+                                stroke-width="2.5"
+                                stroke-dasharray="${circumference.toFixed(1)}"
+                                stroke-dashoffset="${dashOffset.toFixed(1)}"
+                                stroke-linecap="round"></circle>
+                        </svg>
+                        <i class="fa-solid ${adj.icon} text-sm ${active ? 'text-[#FFD60A]' : (val !== 0 ? 'text-white' : 'text-white/75')}"></i>
+                        ${adj.badge ? `<span class="absolute -top-0.5 -right-0.5 px-1 rounded bg-[#FFD60A] text-black text-[7px] font-extrabold">${adj.badge}</span>` : ''}
+                    </div>
+                    <span class="text-[9px] font-semibold ${active ? 'text-[#FFD60A]' : 'text-white/65'} whitespace-nowrap">${adj.label}</span>
+                `;
+                wrap.addEventListener('click', () => {
+                    if (adj.key === 'auto' && state.editorActiveParam === 'auto') {
+                        if (state.editorParams.auto === 0) applyAutoEnhanceValues();
+                        else resetEditorParams();
+                        buildEditorDialsAndFilters();
+                        renderEditorPreview();
+                        return;
+                    }
+                    state.editorActiveParam = adj.key;
+                    buildEditorDialsAndFilters();
+                });
+                strip.appendChild(wrap);
+            });
+
+            const activeMeta = IOS_ADJUSTMENTS.find(a => a.key === state.editorActiveParam) || IOS_ADJUSTMENTS[0];
+            const activeVal = state.editorParams[activeMeta.key] || 0;
+            document.getElementById('edActiveParamName').textContent = activeMeta.label;
+            document.getElementById('edActiveParamVal').textContent = activeVal > 0 ? `+${activeVal}` : `${activeVal}`;
+            drawEditorRuler();
+
+            // Build Filter Cards
+            const pRow = document.getElementById('editorPresetsRow');
+            pRow.innerHTML = '';
+            IOS_FILTERS.forEach(fl => {
+                const active = state.editorPreset === fl.id;
+                const card = document.createElement('button');
+                card.className = `px-3.5 py-2 rounded-xl text-xs font-bold shrink-0 border transition ${active ? 'bg-[#FFD60A] text-black border-[#FFD60A]' : 'bg-white/10 text-white/85 border-white/10'}`;
+                card.textContent = fl.label;
+                card.addEventListener('click', () => {
+                    IOS_ADJUSTMENTS.forEach(p => { state.editorParams[p.key] = 0; });
+                    Object.assign(state.editorParams, fl.vals);
+                    state.editorPreset = fl.id;
+                    document.getElementById('edActiveFilterName').textContent = fl.label;
+                    buildEditorDialsAndFilters();
+                    renderEditorPreview();
+                });
+                pRow.appendChild(card);
+            });
+        }
+
+        function drawEditorRuler() {
+            const w = edRulerCanvas.width;
+            const h = edRulerCanvas.height;
+            edRulerCtx.clearRect(0, 0, w, h);
+
+            const meta = IOS_ADJUSTMENTS.find(a => a.key === state.editorActiveParam) || IOS_ADJUSTMENTS[0];
+            const val = state.editorParams[meta.key] || 0;
+            const norm = meta.min === 0 ? (val / meta.max) : ((val - meta.min) / (meta.max - meta.min));
+            const zeroNorm = meta.min === 0 ? 0 : 0.5;
+
+            const totalTicks = 40;
+            for (let i = 0; i <= totalTicks; i++) {
+                const t = i / totalTicks;
+                const x = 12 + t * (w - 24);
+                const isMajor = i % 5 === 0;
+                const inRange = (val >= 0 && t >= zeroNorm && t <= norm) || (val < 0 && t <= zeroNorm && t >= norm);
+
+                edRulerCtx.strokeStyle = inRange ? '#FFD60A' : (isMajor ? 'rgba(255,255,255,0.65)' : 'rgba(255,255,255,0.25)');
+                edRulerCtx.lineWidth = isMajor ? 1.6 : 1;
+                edRulerCtx.beginPath();
+                edRulerCtx.moveTo(x, isMajor ? 10 : 14);
+                edRulerCtx.lineTo(x, h - 6);
+                edRulerCtx.stroke();
+            }
+
+            // Center / Zero Dot
+            const zeroX = 12 + zeroNorm * (w - 24);
+            edRulerCtx.fillStyle = val === 0 ? '#FFD60A' : 'rgba(255,255,255,0.8)';
+            edRulerCtx.beginPath();
+            edRulerCtx.arc(zeroX, 5, 2.5, 0, Math.PI * 2);
+            edRulerCtx.fill();
+
+            // Active Yellow Needle
+            const needleX = 12 + norm * (w - 24);
+            edRulerCtx.strokeStyle = '#FFD60A';
+            edRulerCtx.lineWidth = 3;
+            edRulerCtx.beginPath();
+            edRulerCtx.moveTo(needleX, 6);
+            edRulerCtx.lineTo(needleX, h - 3);
+            edRulerCtx.stroke();
+        }
+
+        let isDraggingEdRuler = false;
+        function updateEditorFromRuler(clientX) {
+            const rect = edRulerCanvas.getBoundingClientRect();
+            const norm = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+            const meta = IOS_ADJUSTMENTS.find(a => a.key === state.editorActiveParam) || IOS_ADJUSTMENTS[0];
+            let newVal = Math.round(meta.min + norm * (meta.max - meta.min));
+            if (meta.min < 0 && Math.abs(newVal) <= 3) newVal = 0; // Tactile zero-detent like iOS Photos
+
+            if (meta.key === 'auto') {
+                const ratio = newVal / 100;
+                state.editorParams.auto = newVal;
+                state.editorParams.brilliance = Math.round(40 * ratio);
+                state.editorParams.highlights = Math.round(-28 * ratio);
+                state.editorParams.shadows = Math.round(35 * ratio);
+                state.editorParams.contrast = Math.round(22 * ratio);
+                state.editorParams.vibrance = Math.round(28 * ratio);
+            } else {
+                state.editorParams[meta.key] = newVal;
+            }
+
+            buildEditorDialsAndFilters();
+            renderEditorPreview();
+        }
+
+        edRulerCanvas.addEventListener('pointerdown', (e) => {
+            isDraggingEdRuler = true;
+            edRulerCanvas.setPointerCapture(e.pointerId);
+            updateEditorFromRuler(e.clientX);
+        });
+        edRulerCanvas.addEventListener('pointermove', (e) => { if (isDraggingEdRuler) updateEditorFromRuler(e.clientX); });
+        edRulerCanvas.addEventListener('pointerup', () => { isDraggingEdRuler = false; });
+
+        // Core Pixel-Accurate Rendering Pipeline (Used for both Proxy Preview and Full-Res Save)
+        function renderEditedImageToCanvas(sourceDrawable, targetCanvas) {
             const rot90 = state.editorRotate % 180 !== 0;
-            const maxDim = 2160;
-            const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
-            const w = Math.round((rot90 ? img.height : img.width) * scale);
-            const h = Math.round((rot90 ? img.width : img.height) * scale);
+            const srcW = rot90 ? sourceDrawable.height : sourceDrawable.width;
+            const srcH = rot90 ? sourceDrawable.width : sourceDrawable.height;
 
-            editorCanvas.width = w;
-            editorCanvas.height = h;
+            // Aspect ratio crop calculation
+            let cropW = srcW;
+            let cropH = srcH;
+            if (state.editorCropAspect !== 'free') {
+                const [aw, ah] = state.editorCropAspect.split(':').map(Number);
+                const targetAspect = aw / ah;
+                if (srcW / srcH > targetAspect) {
+                    cropW = Math.round(srcH * targetAspect);
+                } else {
+                    cropH = Math.round(srcW / targetAspect);
+                }
+            }
+
+            targetCanvas.width = cropW;
+            targetCanvas.height = cropH;
+            const ctx = targetCanvas.getContext('2d', { willReadFrequently: true });
+            ctx.save();
+            ctx.imageSmoothingEnabled = true;
+            ctx.imageSmoothingQuality = 'high';
+
+            if (state.editorCompareOriginal) {
+                ctx.translate(cropW / 2, cropH / 2);
+                ctx.rotate((state.editorRotate * Math.PI) / 180);
+                ctx.scale(state.editorFlipX ? -1 : 1, state.editorFlipY ? -1 : 1);
+                ctx.drawImage(sourceDrawable, -sourceDrawable.width / 2, -sourceDrawable.height / 2);
+                ctx.restore();
+                return;
+            }
+
             const p = state.editorParams;
-
-            const bri = 100 + p.exposure * 0.55 + p.brightness * 0.45 + p.brilliance * 0.2;
-            const con = 100 + p.contrast * 0.65 + p.definition * 0.25 + p.sharpness * 0.15 - p.denoise * 0.1;
-            const sat = Math.max(0, 100 + p.saturation + p.vibrance * 0.5);
+            const bri = 100 + p.exposure * 0.55 + p.brightness * 0.45 + p.brilliance * 0.22;
+            const con = 100 + p.contrast * 0.65 + p.definition * 0.22 - p.denoise * 0.08;
+            const sat = Math.max(0, 100 + p.saturation + p.vibrance * 0.45);
             const sep = p.warmth > 0 ? p.warmth * 0.35 : 0;
             const hue = p.tint * 0.45 + (p.warmth < 0 ? p.warmth * 0.3 : 0);
             const blur = p.denoise > 0 ? (p.denoise / 100) * 1.4 : 0;
 
-            editorCtx.save();
-            editorCtx.imageSmoothingEnabled = true;
-            editorCtx.imageSmoothingQuality = 'high';
-            editorCtx.filter = `brightness(${bri.toFixed(1)}%) contrast(${con.toFixed(1)}%) saturate(${sat.toFixed(1)}%) sepia(${sep.toFixed(1)}%) hue-rotate(${hue.toFixed(1)}deg) blur(${blur.toFixed(2)}px)`;
-            editorCtx.translate(w / 2, h / 2);
-            editorCtx.rotate((state.editorRotate * Math.PI) / 180);
-            editorCtx.scale(state.editorFlipX ? -1 : 1, 1);
-            editorCtx.drawImage(img, -img.width * scale / 2, -img.height * scale / 2, img.width * scale, img.height * scale);
-            editorCtx.restore();
+            ctx.filter = `brightness(${bri.toFixed(1)}%) contrast(${con.toFixed(1)}%) saturate(${sat.toFixed(1)}%) sepia(${sep.toFixed(1)}%) hue-rotate(${hue.toFixed(1)}deg) blur(${blur.toFixed(2)}px)`;
+            ctx.translate(cropW / 2, cropH / 2);
+            ctx.rotate((state.editorRotate * Math.PI) / 180);
+            ctx.scale(state.editorFlipX ? -1 : 1, state.editorFlipY ? -1 : 1);
+            ctx.drawImage(sourceDrawable, -sourceDrawable.width / 2, -sourceDrawable.height / 2);
+            ctx.restore();
 
-            if (p.highlights !== 0 || p.shadows !== 0 || p.blackpoint !== 0) {
-                const imgData = editorCtx.getImageData(0, 0, w, h);
+            // Pixel-level passes: Highlights, Shadows, Black Point, Color Inversion, Sheer Detail, Sharpness
+            const needsPixelPass = p.highlights !== 0 || p.shadows !== 0 || p.blackpoint !== 0 ||
+                                   p.invert > 0 || p.sheer > 0 || p.sharpness > 0 || p.definition > 0;
+
+            if (needsPixelPass) {
+                const imgData = ctx.getImageData(0, 0, cropW, cropH);
                 const d = imgData.data;
-                const hi = p.highlights * 0.6;
-                const sh = p.shadows * 0.6;
-                const bp = p.blackpoint * 0.45;
-                for (let i = 0; i < d.length; i += 4) {
-                    const lum = (d[i] * 0.299 + d[i + 1] * 0.587 + d[i + 2] * 0.114) / 255;
-                    const adj = (lum > 0.55 ? hi * (lum - 0.55) : 0) + (lum < 0.45 ? sh * (0.45 - lum) : 0) - bp * (1 - lum);
-                    d[i] = Math.max(0, Math.min(255, d[i] + adj));
-                    d[i + 1] = Math.max(0, Math.min(255, d[i + 1] + adj));
-                    d[i + 2] = Math.max(0, Math.min(255, d[i + 2] + adj));
+                const orig = (p.sheer > 0 || p.sharpness > 0 || p.definition > 0) ? new Uint8ClampedArray(d) : null;
+
+                const hi = p.highlights * 0.62;
+                const sh = p.shadows * 0.62;
+                const bp = p.blackpoint * 0.48;
+                const invRatio = Math.max(0, Math.min(1, p.invert / 100));
+                const sheerAmt = Math.max(0, Math.min(1, p.sheer / 100));
+                const sharpAmt = Math.max(0, (p.sharpness * 0.012) + (p.definition * 0.008) + (sheerAmt * 1.45));
+
+                for (let y = 0; y < cropH; y++) {
+                    const rowOff = y * cropW * 4;
+                    for (let x = 0; x < cropW; x++) {
+                        const i = rowOff + (x << 2);
+                        let r = d[i];
+                        let g = d[i + 1];
+                        let b = d[i + 2];
+
+                        // 1. Highlights / Shadows / Blackpoint
+                        const lum = (r * 0.299 + g * 0.587 + b * 0.114) / 255;
+                        const adj = (lum > 0.55 ? hi * (lum - 0.55) : 0) +
+                                    (lum < 0.45 ? sh * (0.45 - lum) : 0) -
+                                    bp * (1 - lum);
+                        r += adj;
+                        g += adj;
+                        b += adj;
+
+                        // 2. Sheer Detail (Micro-Shadow Reveal + Highlight Compression + Local Contour Separation)
+                        if (sheerAmt > 0 && orig && x > 1 && x < cropW - 2 && y > 1 && y < cropH - 2) {
+                            const iL = i - 8;
+                            const iR = i + 8;
+                            const iU = i - cropW * 8;
+                            const iD = i + cropW * 8;
+                            const avgR = (orig[iL] + orig[iR] + orig[iU] + orig[iD]) * 0.25;
+                            const avgG = (orig[iL + 1] + orig[iR + 1] + orig[iU + 1] + orig[iD + 1]) * 0.25;
+                            const avgB = (orig[iL + 2] + orig[iR + 2] + orig[iU + 2] + orig[iD + 2]) * 0.25;
+
+                            // High-frequency local micro-contrast boost for hidden folds & contours
+                            const detailGain = 1.0 + sheerAmt * 2.1;
+                            r = avgR + (r - avgR) * detailGain;
+                            g = avgG + (g - avgG) * detailGain;
+                            b = avgB + (b - avgB) * detailGain;
+
+                            // Non-linear shadow lift + highlight taming to reveal underlying tonal gradient
+                            const lumaNorm = Math.max(0, Math.min(1, (r * 0.299 + g * 0.587 + b * 0.114) / 255));
+                            const sheerLift = sheerAmt * (42 * Math.pow(1 - lumaNorm, 1.35) - 24 * Math.pow(lumaNorm, 2.2));
+                            r += sheerLift;
+                            g += sheerLift;
+                            b += sheerLift;
+                        }
+
+                        // 3. Sharpness / Definition Unsharp Mask
+                        if (sharpAmt > 0 && orig && x > 0 && x < cropW - 1 && y > 0 && y < cropH - 1) {
+                            const iL = i - 4;
+                            const iR = i + 4;
+                            const iU = i - cropW * 4;
+                            const iD = i + cropW * 4;
+                            const blurR = (orig[iL] + orig[iR] + orig[iU] + orig[iD]) * 0.25;
+                            const blurG = (orig[iL + 1] + orig[iR + 1] + orig[iU + 1] + orig[iD + 1]) * 0.25;
+                            const blurB = (orig[iL + 2] + orig[iR + 2] + orig[iU + 2] + orig[iD + 2]) * 0.25;
+                            r += (orig[i] - blurR) * sharpAmt;
+                            g += (orig[i + 1] - blurG) * sharpAmt;
+                            b += (orig[i + 2] - blurB) * sharpAmt;
+                        }
+
+                        // 4. Smooth Color Inversion (0% -> 100% Negative)
+                        if (invRatio > 0) {
+                            r = r * (1 - invRatio) + (255 - r) * invRatio;
+                            g = g * (1 - invRatio) + (255 - g) * invRatio;
+                            b = b * (1 - invRatio) + (255 - b) * invRatio;
+                        }
+
+                        d[i] = Math.max(0, Math.min(255, r));
+                        d[i + 1] = Math.max(0, Math.min(255, g));
+                        d[i + 2] = Math.max(0, Math.min(255, b));
+                    }
                 }
-                editorCtx.putImageData(imgData, 0, 0);
+                ctx.putImageData(imgData, 0, 0);
             }
 
+            // 5. Vignette
             if (p.vignette !== 0) {
-                const grad = editorCtx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.28, w / 2, h / 2, Math.max(w, h) * 0.72);
+                const grad = ctx.createRadialGradient(cropW / 2, cropH / 2, Math.min(cropW, cropH) * 0.28, cropW / 2, cropH / 2, Math.max(cropW, cropH) * 0.72);
                 const alpha = Math.min(0.85, Math.abs(p.vignette) / 100 * 0.8);
                 grad.addColorStop(0, 'rgba(0,0,0,0)');
                 grad.addColorStop(1, p.vignette > 0 ? `rgba(0,0,0,${alpha})` : `rgba(255,255,255,${alpha * 0.6})`);
-                editorCtx.fillStyle = grad;
-                editorCtx.fillRect(0, 0, w, h);
+                ctx.fillStyle = grad;
+                ctx.fillRect(0, 0, cropW, cropH);
             }
+        }
+
+        function renderEditorPreview() {
+            const src = state.editorProxyCanvas || state.editorSourceImg;
+            if (!src) return;
+            renderEditedImageToCanvas(src, editorCanvas);
         }
 
         // ====================================================================
@@ -3043,7 +3338,7 @@
         document.getElementById('moonCraterMinus').addEventListener('click', () => { state.moonCrater = Math.max(0, state.moonCrater - 5); syncMoonFineSliders(); });
         document.getElementById('moonCraterPlus').addEventListener('click', () => { state.moonCrater = Math.min(100, state.moonCrater + 5); syncMoonFineSliders(); });
 
-        // Gallery, Viewer & Editor Modal Buttons
+        // Gallery, Viewer & iPhone Editor Modal Buttons
         document.getElementById('openGalleryBtn').addEventListener('click', async () => {
             if (state.isRecording) stopVideoRecording();
             await loadMediaList();
@@ -3106,34 +3401,75 @@
             }
         });
 
-        document.getElementById('edActiveSlider').addEventListener('input', (e) => {
-            const val = parseInt(e.target.value, 10);
-            state.editorParams[state.editorActiveParam] = val;
-            document.getElementById('edActiveParamVal').textContent = val;
-            renderEditorCanvas();
+        // iPhone Editor Controls
+        document.querySelectorAll('.ed-tab-btn').forEach(btn => {
+            btn.addEventListener('click', () => switchEditorTab(btn.dataset.edtab));
         });
 
-        document.getElementById('edRotateBtn').addEventListener('click', () => {
-            state.editorRotate = (state.editorRotate + 90) % 360;
-            renderEditorCanvas();
-        });
-
-        document.getElementById('edFlipBtn').addEventListener('click', () => {
-            state.editorFlipX = !state.editorFlipX;
-            renderEditorCanvas();
+        document.getElementById('edAutoEnhanceBtn').addEventListener('click', () => {
+            applyAutoEnhanceValues();
+            buildEditorDialsAndFilters();
+            renderEditorPreview();
+            showToast('自動補正を適用');
         });
 
         document.getElementById('edResetBtn').addEventListener('click', () => {
             resetEditorParams();
-            buildEditorUI();
-            renderEditorCanvas();
+            buildEditorDialsAndFilters();
+            renderEditorPreview();
+            showToast('編集をリセット');
+        });
+
+        const edCompareBtn = document.getElementById('edCompareHoldBtn');
+        const startCompare = (e) => {
+            e.preventDefault();
+            state.editorCompareOriginal = true;
+            document.getElementById('edOriginalBadge').classList.remove('hidden');
+            renderEditorPreview();
+        };
+        const endCompare = () => {
+            if (!state.editorCompareOriginal) return;
+            state.editorCompareOriginal = false;
+            document.getElementById('edOriginalBadge').classList.add('hidden');
+            renderEditorPreview();
+        };
+        edCompareBtn.addEventListener('pointerdown', startCompare);
+        edCompareBtn.addEventListener('pointerup', endCompare);
+        edCompareBtn.addEventListener('pointercancel', endCompare);
+        edCompareBtn.addEventListener('pointerleave', endCompare);
+
+        document.getElementById('edRotateBtn').addEventListener('click', () => {
+            state.editorRotate = (state.editorRotate + 90) % 360;
+            renderEditorPreview();
+        });
+        document.getElementById('edFlipHBtn').addEventListener('click', () => {
+            state.editorFlipX = !state.editorFlipX;
+            renderEditorPreview();
+        });
+        document.getElementById('edFlipVBtn').addEventListener('click', () => {
+            state.editorFlipY = !state.editorFlipY;
+            renderEditorPreview();
+        });
+        document.querySelectorAll('.crop-aspect-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                state.editorCropAspect = btn.dataset.crop;
+                document.querySelectorAll('.crop-aspect-btn').forEach(b => {
+                    const act = b === btn;
+                    b.className = `crop-aspect-btn px-3 py-1 rounded-full ${act ? 'bg-[#FFD60A] text-black font-bold' : 'bg-white/10 text-white/80'}`;
+                });
+                renderEditorPreview();
+            });
         });
 
         document.getElementById('cancelEditorBtn').addEventListener('click', () => setModalVisibility('editorModal', false));
 
         document.getElementById('saveEditorBtn').addEventListener('click', async () => {
-            if (!state.editorItem) return;
-            const dataUrl = editorCanvas.toDataURL('image/jpeg', 0.95);
+            if (!state.editorItem || !state.editorSourceImg) return;
+
+            // Render final edits on the FULL-RESOLUTION original image (4K)
+            const fullResOut = document.createElement('canvas');
+            renderEditedImageToCanvas(state.editorSourceImg, fullResOut);
+            const dataUrl = fullResOut.toDataURL('image/jpeg', 0.95);
             if (!dataUrl || dataUrl.length < 100) return;
 
             const updated = {
@@ -3142,8 +3478,8 @@
                 thumbDataUrl: dataUrl,
                 arrayBuffer: dataUrlToArrayBuffer(dataUrl),
                 blob: null,
-                width: editorCanvas.width,
-                height: editorCanvas.height,
+                width: fullResOut.width,
+                height: fullResOut.height,
                 edited: true
             };
             await saveMediaRecord(updated);
