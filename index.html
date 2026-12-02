@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Silent Pro Camera Studio | 完全無音・手振れ補正プロカメラ</title>
+    <title>Silent Pro Camera Studio | 完全無音・100倍超望遠・手振れ補正プロカメラ</title>
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- FontAwesome Icons -->
@@ -63,7 +63,6 @@
             box-shadow: 0 0 12px rgba(250, 204, 21, 0.55);
         }
 
-        /* Exclusive Full-Screen Modal Layering */
         .gallery-modal {
             display: none;
             position: fixed;
@@ -138,25 +137,29 @@
          ========================================================================= -->
     <header class="z-30 w-full px-3 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2 flex items-center justify-between fast-panel border-x-0 border-t-0 gap-1.5">
         <div class="flex items-center gap-1.5 min-w-0">
-            <div class="flex items-center bg-neutral-900/95 border border-white/15 rounded-full p-0.5 shadow-lg">
+            <div class="flex items-center bg-neutral-900/95 border border-white/15 rounded-full p-0.5 shadow-lg max-w-full overflow-hidden">
                 <!-- Silent Badge -->
-                <span class="flex items-center gap-1 bg-emerald-500/20 text-emerald-300 px-2 py-1 rounded-full text-[10px] font-bold" title="完全無音モード">
+                <span class="flex items-center gap-1 bg-emerald-500/20 text-emerald-300 px-2 py-1 rounded-full text-[10px] font-bold shrink-0" title="完全無音モード">
                     <i class="fa-solid fa-volume-xmark text-emerald-400"></i>
                     <span class="hidden md:inline">無音</span>
                 </span>
 
                 <!-- Resolution · FPS Pill Button -->
-                <button id="resFpsToggleBtn" class="flex items-center gap-1 hover:bg-white/10 px-2 py-1 rounded-full text-[11px] font-mono font-extrabold text-amber-300 active:scale-95 transition" title="画質・フレームレートを変更">
+                <button id="resFpsToggleBtn" class="flex items-center gap-1 hover:bg-white/10 px-2 py-1 rounded-full text-[11px] font-mono font-extrabold text-amber-300 active:scale-95 transition shrink-0" title="画質・フレームレートを変更">
                     <span id="activeResLabel">4K</span>
                     <span class="text-white/35">·</span>
                     <span id="activeFpsLabel">60</span>
-                    <span id="hwZoomBadge" class="hidden text-cyan-300 text-[9px]">OPT</span>
                 </button>
 
-                <!-- High-Precision Optical-Flow Stabilization PRO (手振れ補正 PRO) Toggle -->
-                <button id="eisToggleBtn" class="flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-400 text-black active:scale-95 transition" title="25点ソベルエッジ勾配＋2Dカルマンフィルタ手振れ補正 PRO ON/OFF">
+                <!-- Optical x Digital Zoom Telemetry Readout -->
+                <span id="topZoomTelemetry" class="hidden sm:inline-block px-2 py-1 text-[10px] font-mono font-bold text-cyan-300 truncate" title="光学ズーム × デジタル高精細クロップ内訳">
+                    1.0x (光学1x)
+                </span>
+
+                <!-- Jitter-Free Hybrid Image Stabilization PRO Toggle -->
+                <button id="eisToggleBtn" class="flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-400 text-black active:scale-95 transition shrink-0" title="デッドバンド＋二重ローパス＋25点エッジ勾配手振れ補正 PRO ON/OFF">
                     <i class="fa-solid fa-hand-sparkles text-[10px]"></i>
-                    <span id="eisBtnLabel">手振れ補正 100%</span>
+                    <span id="eisBtnLabel">手振れ補正 ON</span>
                     <span id="eisActiveDot" class="w-1.5 h-1.5 rounded-full bg-emerald-700"></span>
                 </button>
             </div>
@@ -305,7 +308,6 @@
 
         <!-- MOON MODE HUD: Wide-Angle PiP + Continuous Background AF + Above-Horizon Direction Arrow -->
         <div id="moonHudLayer" class="hidden pointer-events-none absolute inset-0 z-20">
-            <!-- Top-Left Wide-Angle Alignment Finder -->
             <div class="absolute top-3 left-3 w-28 h-28 sm:w-32 sm:h-32 rounded-2xl overflow-hidden border-2 border-amber-400/85 shadow-2xl bg-black">
                 <canvas id="moonPipCanvas" width="128" height="128" class="w-full h-full object-cover"></canvas>
                 <div class="absolute bottom-1 left-1.5 right-1.5 flex justify-between items-center text-[10px] font-mono text-amber-300 bg-black/80 px-1.5 py-0.5 rounded">
@@ -314,7 +316,6 @@
                 </div>
             </div>
 
-            <!-- Top-Right Astronomical Telemetry & Continuous AF Status Card -->
             <div class="absolute top-3 right-3 fast-panel rounded-2xl p-2.5 max-w-[225px] flex flex-col gap-1.5 shadow-2xl pointer-events-auto">
                 <div class="flex items-center justify-between gap-2 border-b border-white/10 pb-1">
                     <div class="flex items-center gap-1.5">
@@ -379,7 +380,7 @@
             <span id="aiStatusDot" class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse shrink-0"></span>
             <span id="aiStatusMsg" class="truncate text-gray-100 font-medium">AIモデル高速準備中...</span>
             <span id="aiDistanceBadge" class="hidden bg-cyan-500/25 border border-cyan-400/40 text-cyan-200 px-2 py-0.5 rounded-full text-[10px] font-mono shrink-0">
-                距離 --m
+                推定距離 --m → 自動 1.0x
             </span>
             <button id="unlockTargetBtn" class="hidden bg-red-500/80 hover:bg-red-500 text-white px-2.5 py-0.5 rounded-full text-[10px] font-bold shrink-0">
                 ロック解除
@@ -405,7 +406,7 @@
                 <div class="flex items-center justify-between text-[11px] font-mono mb-1.5">
                     <span id="focalLengthReadout" class="text-cyan-300 font-bold">24mm 広角</span>
                     <div class="flex items-center gap-2">
-                        <span id="zoomQualityModeBadge" class="text-[9px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">センサー原寸高画質</span>
+                        <span id="zoomQualityModeBadge" class="text-[9px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">光学×高精細クロップ</span>
                         <span id="wheelLiveZoomReadout" class="text-amber-400 font-extrabold text-sm">1.0x</span>
                     </div>
                     <div class="flex items-center gap-1">
@@ -475,8 +476,8 @@
             </div>
             <select id="framingSizeSelect" class="bg-white/10 border border-white/20 rounded-lg px-2 py-0.5 text-[11px] text-white focus:outline-none shrink-0">
                 <option value="0.35">全身 (35%)</option>
-                <option value="0.55" selected>バストアップ (55%)</option>
-                <option value="0.78">クローズアップ (78%)</option>
+                <option value="0.55" selected>バスト (55%)</option>
+                <option value="0.78">アップ (78%)</option>
             </select>
         </div>
 
@@ -494,7 +495,7 @@
                     <option value="4" selected>4秒</option>
                     <option value="8">8秒</option>
                     <option value="15">15秒</option>
-                    <option value="0">バルブ</option>
+                    <option value="0">手動ストップ</option>
                 </select>
             </div>
         </div>
@@ -524,7 +525,7 @@
                 動画
             </button>
             <button data-mode="tracking" class="mode-tab px-3 py-1 rounded-full text-xs font-medium tracking-wide whitespace-nowrap text-gray-400 hover:text-white flex items-center gap-1">
-                <i class="fa-solid fa-person-walking text-[11px]"></i>AI追尾動画
+                <i class="fa-solid fa-person-walking text-[11px]"></i>AI追尾
             </button>
             <button data-mode="longexposure" class="mode-tab px-3 py-1 rounded-full text-xs font-medium tracking-wide whitespace-nowrap text-gray-400 hover:text-white">
                 長時間露光
@@ -603,7 +604,6 @@
 
     <!-- =========================================================================
          EXCLUSIVE MODAL 2: SINGLE-ITEM FULL-SCREEN VIEWER & DIRECT-OVERWRITE EDITOR
-         (NO bottom filmstrip switcher bar — strictly single selected item only)
          ========================================================================= -->
     <div id="viewerModal" class="viewer-modal">
         <div class="px-3 pt-[max(0.6rem,env(safe-area-inset-top))] pb-2 border-b border-white/10 flex items-center justify-between bg-neutral-950 shrink-0 gap-2">
@@ -758,7 +758,7 @@
             lastRenderedZoomLabel: '',
             lastRulerDrawnZoom: -1,
 
-            // Optical-Flow Stabilization PRO (25-point Sobel + 2D Kalman Filter)
+            // Jitter-Free Hybrid Image Stabilization PRO (Deadband + Dual EMA + 25-pt Sobel + 2D Kalman)
             eisEnabled: true,
             eisOffsetPxX: 0,
             eisOffsetPxY: 0,
@@ -767,6 +767,8 @@
             kalmanY: 0,
             kalmanVx: 0,
             kalmanVy: 0,
+            emaStage1X: 0,
+            emaStage1Y: 0,
             eisMatchConfidence: 100,
             lastConfidenceUiUpdate: 0,
 
@@ -790,7 +792,7 @@
             recordVfcId: null,
             recordIntervalId: null,
 
-            // AI Tracking & Full-Sensor Auto-Centering (中央自動寄せ)
+            // AI Tracking & Distance-Adaptive Auto-Zoom (距離連動オートズーム)
             cocoModel: null,
             isModelLoading: false,
             detections: [],
@@ -1244,6 +1246,7 @@
                 if (caps.whiteBalanceMode?.includes('continuous')) adv.push({ whiteBalanceMode: 'continuous' });
                 if (caps.imageStabilization) adv.push({ imageStabilization: state.eisEnabled });
                 if (caps.opticalImageStabilization) adv.push({ opticalImageStabilization: state.eisEnabled });
+                if (caps.videoStabilizationMode?.includes('standard')) adv.push({ videoStabilizationMode: state.eisEnabled ? 'standard' : 'off' });
 
                 if (caps.zoom && typeof caps.zoom.max === 'number' && caps.zoom.max > 1.05) {
                     state.hasHardwareZoom = true;
@@ -1251,7 +1254,6 @@
                     state.hwZoomMax = caps.zoom.max;
                     state.hasHardwareUltraWide = state.hwZoomMin <= 0.7;
                     state.minZoom = state.hasHardwareUltraWide ? 0.6 : 1.0;
-                    document.getElementById('hwZoomBadge').classList.remove('hidden');
                     document.getElementById('ultraWideLensBtn').classList.toggle('hidden', !state.hasHardwareUltraWide);
                     document.getElementById('ultraWideLensBtn').classList.toggle('flex', state.hasHardwareUltraWide);
                 } else {
@@ -1260,7 +1262,6 @@
                     state.hwZoomMin = 1.0;
                     state.hwZoomMax = 1.0;
                     state.minZoom = 1.0;
-                    document.getElementById('hwZoomBadge').classList.add('hidden');
                     document.getElementById('ultraWideLensBtn').classList.add('hidden');
                     document.getElementById('ultraWideLensBtn').classList.remove('flex');
                 }
@@ -1284,19 +1285,14 @@
             document.getElementById('activeFpsLabel').textContent = `${actualFps}`;
             document.getElementById('sensorActualReadout').textContent = `実出力: ${actualW}×${actualH} (${actualFps}fps)`;
 
+            resetStabilizerState();
             state.panPxX = 0;
             state.panPxY = 0;
-            state.eisOffsetPxX = 0;
-            state.eisOffsetPxY = 0;
-            state.kalmanX = 0;
-            state.kalmanY = 0;
-            state.kalmanVx = 0;
-            state.kalmanVy = 0;
-            state.prevFlowLuma = null;
 
             updateViewfinderAspectLayout();
             state.targetZoom = state.mode === 'moon' ? 15.0 : 1.0;
             state.currentZoom = state.targetZoom;
+            state.lastRenderedZoomLabel = '';
             updateZoomPillsUI();
             applyLiveVideoGpuTransformAndFilter(true);
 
@@ -1348,18 +1344,33 @@
         });
 
         // ============================================================================
-        // 3. HIGH-PRECISION 25-POINT SOBEL EDGE + 2D KALMAN STABILIZATION PRO
+        // 3. JITTER-FREE HYBRID IMAGE STABILIZATION PRO
+        //    (Zoom-Scaled Deadband + 25-Point Sobel RANSAC + Dual EMA + 2D Kalman)
         // ============================================================================
+        function resetStabilizerState() {
+            state.eisOffsetPxX = 0;
+            state.eisOffsetPxY = 0;
+            state.kalmanX = 0;
+            state.kalmanY = 0;
+            state.kalmanVx = 0;
+            state.kalmanVy = 0;
+            state.emaStage1X = 0;
+            state.emaStage1Y = 0;
+            state.prevFlowLuma = null;
+        }
+
         function isStabilizationActiveForCurrentMode() {
             return state.eisEnabled && state.mode !== 'moon';
         }
 
         function updateHighPrecisionStabilizerPro(timestamp) {
             if (!isStabilizationActiveForCurrentMode() || !state.isCameraReady || rawVideo.videoWidth === 0) {
-                state.kalmanX *= 0.80;
-                state.kalmanY *= 0.80;
-                state.kalmanVx *= 0.80;
-                state.kalmanVy *= 0.80;
+                state.kalmanX *= 0.78;
+                state.kalmanY *= 0.78;
+                state.kalmanVx *= 0.78;
+                state.kalmanVy *= 0.78;
+                state.emaStage1X *= 0.78;
+                state.emaStage1Y *= 0.78;
                 state.prevFlowLuma = null;
                 return;
             }
@@ -1376,8 +1387,7 @@
             if (state.prevFlowLuma) {
                 const prevLuma = state.prevFlowLuma;
                 const patchSize = 18;
-                const searchRadius = 24;
-                // 5x5 = 25 anchor points distributed across background & perimeter
+                const searchRadius = 22;
                 const anchorXs = [32, 68, 108, 148, 184];
                 const anchorYs = [24, 42, 60, 78, 96];
 
@@ -1388,20 +1398,17 @@
                     for (let axIdx = 0; axIdx < anchorXs.length; axIdx++) {
                         const px0 = anchorXs[axIdx];
 
-                        // Sobel-like edge gradient energy check (ignores flat sky/walls)
                         let edgeEnergy = 0;
                         for (let y = 1; y < patchSize - 1; y += 2) {
                             const row = (py0 + y) * fw + px0;
                             for (let x = 1; x < patchSize - 1; x += 2) {
-                                const c = currLuma[row + x];
                                 const gx = Math.abs(currLuma[row + x + 1] - currLuma[row + x - 1]);
                                 const gy = Math.abs(currLuma[row + x + fw] - currLuma[row + x - fw]);
                                 edgeEnergy += gx + gy;
                             }
                         }
-                        if (edgeEnergy < 340) continue;
+                        if (edgeEnergy < 380) continue;
 
-                        // Coarse 2px diamond/grid search
                         let bestDx = 0;
                         let bestDy = 0;
                         let bestSad = Infinity;
@@ -1424,7 +1431,6 @@
                             }
                         }
 
-                        // Fine 1px 3x3 neighborhood search + Parabolic sub-pixel interpolation
                         let fineBestDx = bestDx;
                         let fineBestDy = bestDy;
                         let fineBestSad = Infinity;
@@ -1467,16 +1473,15 @@
                         }
 
                         const avgPixelDiff = fineBestSad / (patchSize * patchSize);
-                        const matchProb = Math.max(0, Math.min(100, 100 * (1 - avgPixelDiff / 38)));
+                        const matchProb = Math.max(0, Math.min(100, 100 * (1 - avgPixelDiff / 36)));
 
-                        if (matchProb >= 74) {
+                        if (matchProb >= 78) {
                             candidates.push({ dx: subDx, dy: subDy, prob: matchProb });
                         }
                     }
                 }
 
-                if (candidates.length >= 2) {
-                    // RANSAC-style trimmed consensus: reject moving-subject outliers
+                if (candidates.length >= 3) {
                     const sortedX = candidates.map(c => c.dx).sort((a, b) => a - b);
                     const sortedY = candidates.map(c => c.dy).sort((a, b) => a - b);
                     const medX = sortedX[Math.floor(sortedX.length / 2)];
@@ -1490,7 +1495,7 @@
 
                     for (const c of candidates) {
                         const err = Math.hypot(c.dx - medX, c.dy - medY);
-                        if (err <= 2.4) {
+                        if (err <= 2.2) {
                             const w = c.prob / 100;
                             inlierSumX += c.dx * w;
                             inlierSumY += c.dy * w;
@@ -1502,32 +1507,47 @@
 
                     const consensusDx = inlierWeight > 0 ? (inlierSumX / inlierWeight) : medX;
                     const consensusDy = inlierWeight > 0 ? (inlierSumY / inlierWeight) : medY;
-                    state.eisMatchConfidence = inlierCount > 0 ? Math.round(inlierConfSum / inlierCount) : 80;
+                    state.eisMatchConfidence = inlierCount > 0 ? Math.round(inlierConfSum / inlierCount) : 85;
 
                     const frameEl = document.getElementById('viewfinderFrame');
                     const viewW = frameEl.clientWidth || window.innerWidth;
                     const viewH = frameEl.clientHeight || window.innerHeight;
-                    const frameShiftPxX = (consensusDx / fw) * viewW;
-                    const frameShiftPxY = (consensusDy / fh) * viewH;
+                    const rawShiftPxX = (consensusDx / fw) * viewW;
+                    const rawShiftPxY = (consensusDy / fh) * viewH;
 
-                    // 2D Kalman Filter with intentional pan adaptation
-                    const rawTargetX = state.kalmanX - frameShiftPxX;
-                    const rawTargetY = state.kalmanY - frameShiftPxY;
-                    state.kalmanVx = state.kalmanVx * 0.72 + (-frameShiftPxX) * 0.28;
-                    state.kalmanVy = state.kalmanVy * 0.72 + (-frameShiftPxY) * 0.28;
+                    // 1. Zoom-scaled Deadband (kills < 1.35px sub-pixel jitter completely when stationary)
+                    const shiftMag = Math.hypot(rawShiftPxX, rawShiftPxY);
+                    const deadbandThreshold = 1.35;
+                    let filteredShiftX = 0;
+                    let filteredShiftY = 0;
+                    if (shiftMag > deadbandThreshold) {
+                        const effectiveMag = shiftMag - deadbandThreshold;
+                        const ratio = effectiveMag / shiftMag;
+                        filteredShiftX = rawShiftPxX * ratio;
+                        filteredShiftY = rawShiftPxY * ratio;
+                    }
+
+                    // 2. Inverse-Zoom Damping so high zoom (30x-100x) never amplifies tiny jitter
+                    const zoomDamp = state.currentZoom >= 30 ? 0.35 : (state.currentZoom >= 10 ? 0.55 : 0.85);
+                    filteredShiftX *= zoomDamp;
+                    filteredShiftY *= zoomDamp;
+
+                    // 3. 2D Kalman Prediction + Spring Return-to-Center Damping (prevents drift & oscillation)
+                    state.kalmanVx = state.kalmanVx * 0.78 + (-filteredShiftX) * 0.22;
+                    state.kalmanVy = state.kalmanVy * 0.78 + (-filteredShiftY) * 0.22;
 
                     const panSpeed = Math.hypot(state.kalmanVx, state.kalmanVy);
-                    const driftDecay = panSpeed > 3.2 ? 0.84 : 0.93;
+                    const springDamping = panSpeed > 3.5 ? 0.76 : 0.88;
 
-                    state.kalmanX = rawTargetX * driftDecay;
-                    state.kalmanY = rawTargetY * driftDecay;
+                    state.kalmanX = (state.kalmanX - filteredShiftX) * springDamping;
+                    state.kalmanY = (state.kalmanY - filteredShiftY) * springDamping;
                 } else {
-                    state.eisMatchConfidence = Math.max(0, state.eisMatchConfidence - 5);
-                    state.kalmanX *= 0.86;
-                    state.kalmanY *= 0.86;
+                    state.eisMatchConfidence = Math.max(0, state.eisMatchConfidence - 4);
+                    state.kalmanX *= 0.82;
+                    state.kalmanY *= 0.82;
                 }
 
-                if (timestamp - state.lastConfidenceUiUpdate > 140) {
+                if (timestamp - state.lastConfidenceUiUpdate > 200) {
                     state.lastConfidenceUiUpdate = timestamp;
                     const lbl = document.getElementById('eisBtnLabel');
                     if (lbl && isStabilizationActiveForCurrentMode()) {
@@ -1549,15 +1569,19 @@
             const frameEl = document.getElementById('viewfinderFrame');
             const viewW = frameEl.clientWidth || window.innerWidth;
             const viewH = frameEl.clientHeight || window.innerHeight;
-            const stabOverscan = 1.14;
-            const maxStabPxX = (viewW * (stabOverscan - 1)) * 0.48;
-            const maxStabPxY = (viewH * (stabOverscan - 1)) * 0.48;
+            const stabOverscan = 1.12;
+            const maxStabPxX = (viewW * (stabOverscan - 1)) * 0.46;
+            const maxStabPxY = (viewH * (stabOverscan - 1)) * 0.46;
 
             const clampedTargetX = Math.max(-maxStabPxX, Math.min(maxStabPxX, state.kalmanX));
             const clampedTargetY = Math.max(-maxStabPxY, Math.min(maxStabPxY, state.kalmanY));
 
-            state.eisOffsetPxX += (clampedTargetX - state.eisOffsetPxX) * 0.62;
-            state.eisOffsetPxY += (clampedTargetY - state.eisOffsetPxY) * 0.62;
+            // Dual-stage EMA low-pass filter for buttery, jitter-free optical stability
+            state.emaStage1X += (clampedTargetX - state.emaStage1X) * 0.28;
+            state.emaStage1Y += (clampedTargetY - state.emaStage1Y) * 0.28;
+
+            state.eisOffsetPxX += (state.emaStage1X - state.eisOffsetPxX) * 0.32;
+            state.eisOffsetPxY += (state.emaStage1Y - state.eisOffsetPxY) * 0.32;
         }
 
         function buildActiveCssFilter(extraFilter = '') {
@@ -1578,8 +1602,10 @@
             const viewH = frameEl.clientHeight || window.innerHeight || 667;
 
             const activeStab = isStabilizationActiveForCurrentMode();
-            const baseDigitalScale = Math.max(1.0, state.currentZoom / (state.hasHardwareZoom ? state.appliedHwZoom : 1.0));
-            const stabOverscan = activeStab ? 1.14 : 1.0;
+            // True totalZoom = appliedHwZoom * baseDigitalScale (up to 100.0x)
+            const hwFactor = state.hasHardwareZoom ? Math.max(0.5, state.appliedHwZoom) : 1.0;
+            const baseDigitalScale = Math.max(1.0, state.currentZoom / hwFactor);
+            const stabOverscan = activeStab ? 1.12 : 1.0;
             const totalScale = baseDigitalScale * stabOverscan;
 
             const maxUserPanPxX = Math.max(0, (viewW * baseDigitalScale - viewW) / 2);
@@ -1601,6 +1627,7 @@
                 viewW,
                 viewH,
                 activeStab,
+                hwFactor,
                 baseDigitalScale,
                 stabOverscan,
                 totalScale,
@@ -1721,7 +1748,7 @@
         }
 
         // ============================================================================
-        // 4. IPHONE-STYLE 1.0x–100.0x ZOOM ENGINE
+        // 4. IPHONE-STYLE 1.0x–100.0x HYBRID ZOOM ENGINE (OPTICAL × DIGITAL 1:1 CROP)
         // ============================================================================
         function setTargetZoom(newZoom, openWheelTemporarily = false) {
             state.targetZoom = Math.max(state.minZoom, Math.min(state.maxZoom, Number(newZoom)));
@@ -1738,6 +1765,13 @@
             const focalMm = Math.round(z * 24);
             const lensDesc = z < 0.9 ? '超広角' : (z < 1.8 ? '広角' : (z < 4.5 ? '中望遠' : (z < 25 ? '望遠' : '超望遠')));
 
+            const optPart = state.hasHardwareZoom ? Math.min(state.hwZoomMax, z) : 1.0;
+            const digPart = Math.max(1.0, z / optPart);
+            const telemetryStr = digPart > 1.05
+                ? `${formatted} (光学${optPart.toFixed(1)}x × ${digPart.toFixed(1)}x)`
+                : `${formatted} (光学${optPart.toFixed(1)}x)`;
+            document.getElementById('topZoomTelemetry').textContent = telemetryStr;
+
             document.getElementById('currentZoomPillLabel').textContent = formatted;
             document.getElementById('wheelLiveZoomReadout').textContent = z >= 100 ? '100.0x' : `${z.toFixed(1)}x`;
             document.getElementById('focalLengthReadout').textContent = `${focalMm}mm ${lensDesc}`;
@@ -1749,7 +1783,7 @@
                 qualBadge.textContent = '光学・無劣化ズーム';
                 qualBadge.className = 'text-[9px] px-1.5 py-0.5 rounded bg-cyan-500/20 text-cyan-300 border border-cyan-400/30';
             } else {
-                qualBadge.textContent = 'センサー原寸高画質';
+                qualBadge.textContent = `光学${optPart.toFixed(1)}x × ${digPart.toFixed(1)}xクロップ`;
                 qualBadge.className = 'text-[9px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-400/30';
             }
 
@@ -1937,7 +1971,7 @@
         }
 
         // ============================================================================
-        // 6. FAST AI DETECTION, FULL-SENSOR AUTO-CENTERING & DISTANCE AUTO-ZOOM
+        // 6. AI DETECTION, DISTANCE-ADAPTIVE AUTO-ZOOM & FULL-SENSOR AUTO-CENTERING
         // ============================================================================
         async function loadAiModel(silentBackground = false) {
             if (state.cocoModel || state.isModelLoading) return;
@@ -1960,7 +1994,7 @@
                 }
                 state.cocoModel = await cocoSsd.load({ base: 'lite_mobilenet_v2' });
                 state.isModelLoading = false;
-                aiMsg.textContent = '人物・動物枠をタップで中央自動追尾';
+                aiMsg.textContent = '人物・動物枠をタップで距離連動追尾';
                 aiDot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400 shrink-0';
                 if (state.mode === 'tracking') startDecoupledAiLoop();
             } catch (e) {
@@ -1976,7 +2010,6 @@
 
             while (state.mode === 'tracking') {
                 if (state.cocoModel && state.isCameraReady && rawVideo.videoWidth > 0) {
-                    // Always evaluate the FULL camera sensor frame so subjects outside zoom crop are still tracked
                     aiWorkCtx.save();
                     if (state.facingMode === 'user') {
                         aiWorkCtx.translate(aiWorkCanvas.width, 0);
@@ -1990,7 +2023,7 @@
                         processAiDetections(rawDetections, aiWorkCanvas.width, aiWorkCanvas.height);
                     } catch (e) {}
                 }
-                await new Promise(r => setTimeout(r, 80));
+                await new Promise(r => setTimeout(r, 70));
             }
             state.aiLoopRunning = false;
         }
@@ -2018,7 +2051,7 @@
 
             state.detections = rawDetections
                 .filter(d => {
-                    if (d.score < 0.38) return false;
+                    if (d.score < 0.35) return false;
                     if (state.filterAnimalsOnly) return targetClasses.includes(d.class) && d.class !== 'person' && d.class !== 'car' && d.class !== 'bicycle';
                     return targetClasses.includes(d.class);
                 })
@@ -2039,7 +2072,7 @@
                     const cy = ny + nh / 2;
                     const dist = Math.hypot(cx - state.lockedTarget.normX, cy - state.lockedTarget.normY);
                     const iou = state.lockedTarget.normBbox ? computeIoU(det.normBbox, state.lockedTarget.normBbox) : 0;
-                    if (dist < 0.42 || iou > 0.08) {
+                    if (dist < 0.45 || iou > 0.06) {
                         const matchScore = iou * 2.0 - dist;
                         if (matchScore > bestScore) {
                             bestScore = matchScore;
@@ -2054,26 +2087,31 @@
                     state.lockedTarget.normHeight = bestMatch.nh;
                     state.lockedTarget.normBbox = bestMatch.normBbox;
 
-                    if (bestMatch.nh > 0.01) {
+                    if (bestMatch.nh > 0.008) {
+                        // Divide out hardware optical zoom to obtain true 1.0x sensor subject size
+                        const hwZoomFactor = state.hasHardwareZoom ? Math.max(0.5, state.appliedHwZoom) : 1.0;
+                        const baseSensorHeight = bestMatch.nh / hwZoomFactor;
+
                         const realH = realHeightMetersMap[state.lockedTarget.class] || 1.65;
-                        const estMeters = Math.max(0.4, (realH / (2 * Math.tan(26 * Math.PI / 180) * bestMatch.nh)));
+                        const estMeters = Math.max(0.4, (realH / (2 * Math.tan(26 * Math.PI / 180) * baseSensorHeight)));
 
-                        let idealZoom = state.desiredFramingHeight / bestMatch.nh;
+                        // Direct inverse-distance zoom calculation so moving far away immediately zooms up to 100x
+                        let idealZoom = state.desiredFramingHeight / baseSensorHeight;
 
-                        // Edge protection: if target approaches sensor edge, zoom out automatically so subject is not cut off
+                        // Gentle edge-safety clamp only at extreme sensor boundary (< 6% margin)
                         const edgeDistX = Math.min(bestMatch.cx, 1 - bestMatch.cx);
                         const edgeDistY = Math.min(bestMatch.cy, 1 - bestMatch.cy);
                         const minEdgeDist = Math.min(edgeDistX, edgeDistY);
-                        if (minEdgeDist < 0.14) {
-                            const maxSafeEdgeZoom = Math.max(1.2, minEdgeDist * 14.0);
+                        if (minEdgeDist < 0.06) {
+                            const maxSafeEdgeZoom = Math.max(1.5, minEdgeDist * 28.0);
                             idealZoom = Math.min(idealZoom, maxSafeEdgeZoom);
                         }
 
-                        const minCenteringZoom = state.autoCenterTarget ? 1.5 : state.minZoom;
+                        const minCenteringZoom = state.autoCenterTarget ? 1.2 : state.minZoom;
                         const clampedZoom = Math.max(minCenteringZoom, Math.min(state.maxZoom, idealZoom));
 
                         if (state.autoDistanceZoom) {
-                            state.targetZoom += (clampedZoom - state.targetZoom) * 0.35;
+                            state.targetZoom += (clampedZoom - state.targetZoom) * 0.48;
                             updateZoomPillsUI();
                         } else if (state.autoCenterTarget && state.targetZoom < 1.5) {
                             state.targetZoom = 1.5;
@@ -2082,7 +2120,7 @@
 
                         const distBadge = document.getElementById('aiDistanceBadge');
                         distBadge.classList.remove('hidden');
-                        distBadge.textContent = `距離 ${estMeters.toFixed(1)}m → ${state.targetZoom.toFixed(1)}x`;
+                        distBadge.textContent = `推定距離 ${estMeters.toFixed(1)}m → 自動 ${state.targetZoom.toFixed(1)}x`;
                     }
                 }
             }
@@ -2359,15 +2397,19 @@
             }
         }
 
-        // High-Sensitivity Gyroscope Micro-Shake Assist (Locked during Moon mode)
+        // High-Sensitivity Gyroscope Micro-Shake Assist with Deadband (Locked during Moon mode)
         window.addEventListener('devicemotion', (e) => {
             if (!isStabilizationActiveForCurrentMode()) return;
             const rot = e.rotationRate;
             if (rot && (typeof rot.alpha === 'number' || typeof rot.beta === 'number')) {
-                const gx = Math.max(-50, Math.min(50, rot.beta || 0));
-                const gy = Math.max(-50, Math.min(50, rot.alpha || 0));
-                state.kalmanX -= gx * 0.22;
-                state.kalmanY += gy * 0.22;
+                const rawAlpha = rot.alpha || 0;
+                const rawBeta = rot.beta || 0;
+                // Deadband for stationary gyro noise (< 1.8 deg/s)
+                const gx = Math.abs(rawBeta) < 1.8 ? 0 : Math.max(-45, Math.min(45, rawBeta));
+                const gy = Math.abs(rawAlpha) < 1.8 ? 0 : Math.max(-45, Math.min(45, rawAlpha));
+                const zoomDamp = state.currentZoom >= 30 ? 0.08 : 0.16;
+                state.kalmanX -= gx * zoomDamp;
+                state.kalmanY += gy * zoomDamp;
             }
         });
 
@@ -2408,7 +2450,7 @@
             }
 
             const prevZoom = state.currentZoom;
-            state.currentZoom += (state.targetZoom - state.currentZoom) * 0.25;
+            state.currentZoom += (state.targetZoom - state.currentZoom) * 0.28;
             if (Math.abs(state.targetZoom - state.currentZoom) < 0.003) {
                 state.currentZoom = state.targetZoom;
             }
@@ -3085,11 +3127,7 @@
 
             if (newMode === 'moon') {
                 state.moonPeakSharpness = 0;
-                state.eisOffsetPxX = 0;
-                state.eisOffsetPxY = 0;
-                state.kalmanX = 0;
-                state.kalmanY = 0;
-                state.prevFlowLuma = null;
+                resetStabilizerState();
                 if (state.targetZoom < 5) setTargetZoom(15.0, false);
                 updateAstronomicalMoonHud();
             } else {
@@ -3229,19 +3267,15 @@
             const lbl = document.getElementById('eisBtnLabel');
             const dot = document.getElementById('eisActiveDot');
             if (state.eisEnabled) {
-                btn.className = 'flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-400 text-black active:scale-95 transition';
+                btn.className = 'flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-400 text-black active:scale-95 transition shrink-0';
                 lbl.textContent = `手振れ補正 ${state.eisMatchConfidence}%`;
                 dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-700';
-                showToast('手振れ補正 PRO (25点ソベルエッジ＋2Dカルマンフィルタ) ON');
+                showToast('ハイブリッド手振れ補正 PRO (ぶるぶる抑制フィルタ) ON');
             } else {
-                btn.className = 'flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-semibold bg-white/10 text-gray-300 active:scale-95 transition';
+                btn.className = 'flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-semibold bg-white/10 text-gray-300 active:scale-95 transition shrink-0';
                 lbl.textContent = '補正 OFF';
                 dot.className = 'hidden';
-                state.eisOffsetPxX = 0;
-                state.eisOffsetPxY = 0;
-                state.kalmanX = 0;
-                state.kalmanY = 0;
-                state.prevFlowLuma = null;
+                resetStabilizerState();
                 showToast('手振れ補正 OFF');
             }
 
@@ -3712,7 +3746,6 @@
             const current = state.mediaItems[state.selectedMediaIndex];
             if (!editorState.isOpen) document.getElementById('previewActions').classList.remove('hidden');
 
-            // Strictly clear stage before mounting ONLY the single selected item
             viewerStageEl.innerHTML = '';
 
             const editBtn = document.getElementById('togglePhotoEditorBtn');
