@@ -36,7 +36,7 @@
             border: 1px solid rgba(255, 255, 255, 0.14);
         }
         .glass-panel {
-            background: rgba(12, 12, 16, 0.84);
+            background: rgba(12, 12, 16, 0.86);
             backdrop-filter: blur(20px);
             -webkit-backdrop-filter: blur(20px);
             border: 1px solid rgba(255, 255, 255, 0.12);
@@ -105,7 +105,7 @@
         input[type="range"].pro-slider {
             -webkit-appearance: none;
             appearance: none;
-            background: rgba(255, 255, 255, 0.18);
+            background: rgba(255, 255, 255, 0.2);
             height: 4px;
             border-radius: 999px;
             outline: none;
@@ -113,8 +113,8 @@
         input[type="range"].pro-slider::-webkit-slider-thumb {
             -webkit-appearance: none;
             appearance: none;
-            width: 18px;
-            height: 18px;
+            width: 16px;
+            height: 16px;
             border-radius: 50%;
             background: #ffd60a;
             border: 2px solid #000;
@@ -137,6 +137,7 @@
     <canvas id="recCanvas" class="hidden"></canvas>
     <canvas id="flowCanvas" width="128" height="72" class="hidden"></canvas>
     <canvas id="aiWorkCanvas" width="256" height="192" class="hidden"></canvas>
+    <canvas id="moonDetectCanvas" width="160" height="120" class="hidden"></canvas>
     <canvas id="leAccumCanvas" class="hidden"></canvas>
 
     <!-- ====================================================================== -->
@@ -147,7 +148,7 @@
         <!-- HIGH-DPI FULL-SENSOR VIEWFINDER STAGE -->
         <div id="viewfinderStage" class="relative w-full h-full overflow-hidden bg-black">
             <canvas id="viewfinderCanvas"></canvas>
-            <canvas id="lePreviewCanvas" class="hidden absolute inset-0 w-full h-full object-cover pointer-events-none z-10"></canvas>
+            <canvas id="lePreviewCanvas" class="hidden absolute inset-0 w-full h-full pointer-events-none z-10"></canvas>
             <canvas id="aiOverlayCanvas" class="absolute inset-0 w-full h-full pointer-events-none z-20"></canvas>
             <div id="shutterFlash" class="pointer-events-none absolute inset-0 bg-white opacity-0 z-30"></div>
 
@@ -159,7 +160,7 @@
                     </div>
                     <div class="pointer-events-auto flex flex-col items-center gap-1 bg-black/60 px-1.5 py-2 rounded-full border border-white/15">
                         <i class="fa-solid fa-sun text-[#FFD60A] text-[10px]"></i>
-                        <input id="evSlider" type="range" min="-2" max="2" step="0.1" value="0"
+                        <input id="evSlider" type="range" min="-4" max="2" step="0.1" value="0"
                                class="w-1.5 h-20 accent-[#FFD60A] cursor-pointer"
                                style="writing-mode: vertical-lr; direction: rtl;">
                     </div>
@@ -173,7 +174,7 @@
                 <!-- Top-Left Telemetry Pill -->
                 <div class="glass-pill rounded-full px-3 py-1.5 flex items-center gap-2 text-[11px] font-semibold max-w-[68vw] overflow-x-auto no-scrollbar whitespace-nowrap">
                     <span class="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>
-                    <span id="telemetryText">無音 | 1080p·60fps | ジンバル超強力</span>
+                    <span id="telemetryText">無音 | 4K·静止画 | Virtual Gimbal PRO</span>
                     <span id="tripodStatusBadge" class="hidden px-1.5 py-0.5 rounded-full bg-[#FFD60A] text-black font-extrabold text-[9px]">🔒 三脚ロック</span>
                     <span id="recTimerBadge" class="hidden px-2 py-0.5 rounded-full bg-red-600 text-white font-mono text-[10px] font-bold">00:00</span>
                     <span id="zoomBreakdownBadge" class="text-[#FFD60A] font-mono text-[10px]">1.0x (光学1.0x × 1.0x)</span>
@@ -195,13 +196,13 @@
 
             <!-- Collapsible Pro Control Strip -->
             <div id="proSettingsBar" class="hidden pointer-events-auto glass-panel rounded-2xl p-2.5 flex flex-wrap items-center gap-2 text-[11px]">
-                <!-- Resolution -->
-                <div class="flex items-center bg-white/10 rounded-full p-0.5">
+                <!-- Video Resolution (Stills auto-force 4K!) -->
+                <div class="flex items-center bg-white/10 rounded-full p-0.5" title="動画解像度（静止画は自動4K）">
                     <button data-res="2160" class="res-btn px-2.5 py-1 rounded-full font-semibold text-white/70">4K</button>
                     <button data-res="1080" class="res-btn px-2.5 py-1 rounded-full font-semibold bg-[#FFD60A] text-black">1080p</button>
                     <button data-res="720" class="res-btn px-2.5 py-1 rounded-full font-semibold text-white/70">720p</button>
                 </div>
-                <!-- FPS -->
+                <!-- Video FPS -->
                 <div class="flex items-center bg-white/10 rounded-full p-0.5">
                     <button data-fps="60" class="fps-btn px-2.5 py-1 rounded-full font-semibold bg-[#FFD60A] text-black">60fps</button>
                     <button data-fps="30" class="fps-btn px-2.5 py-1 rounded-full font-semibold text-white/70">30fps</button>
@@ -251,7 +252,10 @@
             通知
         </div>
 
-        <!-- MODE-SPECIFIC FLOATING HUDS -->
+        <!-- ================================================================== -->
+        <!-- MODE-SPECIFIC FLOATING HUDS                                        -->
+        <!-- ================================================================== -->
+
         <!-- 1. AI TRACKING HUD -->
         <div id="aiHud" class="hidden absolute bottom-44 inset-x-3 z-40 glass-panel rounded-2xl p-2.5 flex flex-col gap-2">
             <div class="flex items-center justify-between gap-2 text-[11px]">
@@ -293,30 +297,74 @@
             </div>
         </div>
 
-        <!-- 3. MOON MODE AR HUD -->
-        <div id="moonHud" class="hidden absolute inset-x-3 top-28 z-30 pointer-events-none flex flex-col items-center gap-2">
-            <div id="moonArrowBox" class="hidden glass-panel rounded-2xl px-4 py-3 flex items-center gap-4 pointer-events-auto">
-                <div class="relative w-12 h-12 rounded-full border-2 border-white/25 flex items-center justify-center bg-black/50">
-                    <i id="moonDirArrow" class="fa-solid fa-arrow-up text-2xl text-[#FFD60A] transition-transform duration-100"></i>
-                </div>
-                <div class="flex flex-col text-xs">
-                    <span id="moonAlignTitle" class="font-bold text-[#FFD60A]">月の方向へ回転してください</span>
-                    <span id="moonTelemetry" class="font-mono text-[10px] text-white/80">方位 ---° / 高度 --°</span>
-                    <div class="w-36 h-1.5 bg-white/15 rounded-full overflow-hidden mt-1">
-                        <div id="moonElevGauge" class="h-full bg-[#FFD60A] transition-all duration-150" style="width:50%"></div>
+        <!-- 3. MOON MODE AR GUIDE & PRECISION FINE-TUNING HUD -->
+        <div id="moonHud" class="hidden absolute inset-x-3 top-28 bottom-44 z-30 pointer-events-none flex flex-col justify-between">
+            <!-- Top Section: Sky Ephemeris Arrow / Below Horizon Notice -->
+            <div class="flex flex-col items-center gap-1.5">
+                <div id="moonArrowBox" class="hidden glass-panel rounded-2xl px-3.5 py-2.5 flex items-center gap-3 pointer-events-auto">
+                    <div class="relative w-11 h-11 rounded-full border-2 border-white/25 flex items-center justify-center bg-black/60 shrink-0">
+                        <i id="moonDirArrow" class="fa-solid fa-arrow-up text-xl text-[#FFD60A] transition-transform duration-100"></i>
+                    </div>
+                    <div class="flex flex-col text-xs">
+                        <span id="moonAlignTitle" class="font-bold text-[#FFD60A]">月の方向へ回転してください</span>
+                        <span id="moonTelemetry" class="font-mono text-[10px] text-white/80">方位 ---° / 高度 --°</span>
+                        <div class="w-36 h-1.5 bg-white/15 rounded-full overflow-hidden mt-1">
+                            <div id="moonElevGauge" class="h-full bg-[#FFD60A] transition-all duration-150" style="width:50%"></div>
+                        </div>
                     </div>
                 </div>
+
+                <div id="moonBelowBanner" class="hidden glass-panel rounded-full px-4 py-1.5 text-xs font-semibold text-amber-300 pointer-events-auto">
+                    <i class="fa-solid fa-moon mr-1.5"></i>月は現在地平線下（高度 <span id="moonBelowAlt">--</span>°）
+                </div>
+
+                <div class="flex flex-wrap items-center justify-center gap-1.5 pointer-events-auto">
+                    <button id="moonCompassPermBtn" class="glass-pill px-2.5 py-1 rounded-full text-[10px] font-semibold text-sky-300 active:scale-95">
+                        <i class="fa-regular fa-compass mr-1"></i>コンパス許可
+                    </button>
+                    <button id="moonAutoOptToggleBtn" class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-[#FFD60A] text-black active:scale-95">
+                        <i class="fa-solid fa-wand-magic-sparkles mr-1"></i>月自動認識・最適調整 ON
+                    </button>
+                    <span id="moonDetectedBadge" class="hidden px-2.5 py-1 rounded-full bg-emerald-500/90 text-black text-[10px] font-extrabold">
+                        🌕 月を認識
+                    </span>
+                </div>
             </div>
-            <div id="moonBelowBanner" class="hidden glass-panel rounded-full px-4 py-2 text-xs font-semibold text-amber-300 pointer-events-auto">
-                <i class="fa-solid fa-moon mr-1.5"></i>現在、月は地平線の下にあります（高度 <span id="moonBelowAlt">--</span>°）
-            </div>
-            <div class="flex items-center gap-2 pointer-events-auto">
-                <button id="moonCompassPermBtn" class="glass-pill px-3 py-1.5 rounded-full text-[11px] font-semibold text-sky-300 active:scale-95">
-                    <i class="fa-regular fa-compass mr-1"></i>コンパス許可
-                </button>
-                <button id="moonAutoAfAeBtn" class="glass-pill px-3 py-1.5 rounded-full text-[11px] font-bold text-[#FFD60A] active:scale-95">
-                    <i class="fa-solid fa-wand-magic-sparkles mr-1"></i>月面自動露出/AF
-                </button>
+
+            <!-- Bottom Section: Moon Precision Fine-Tuning Panel (Zoom, EV, Focus, Crater Contrast) -->
+            <div class="glass-panel rounded-2xl p-2.5 flex flex-col gap-1.5 pointer-events-auto text-[10px]">
+                <!-- Zoom Fine Stepper -->
+                <div class="flex items-center gap-2">
+                    <span class="w-16 font-bold text-white/85 shrink-0">倍率</span>
+                    <button id="moonZoomMinus" class="w-6 h-6 rounded-full bg-white/15 font-bold active:scale-90">−</button>
+                    <input id="moonZoomSlider" type="range" min="1" max="100" step="0.5" value="1" class="pro-slider flex-1">
+                    <button id="moonZoomPlus" class="w-6 h-6 rounded-full bg-white/15 font-bold active:scale-90">＋</button>
+                    <span id="moonZoomVal" class="w-11 text-right font-mono font-bold text-[#FFD60A]">1.0x</span>
+                </div>
+                <!-- Exposure EV Fine Stepper -->
+                <div class="flex items-center gap-2">
+                    <span class="w-16 font-bold text-white/85 shrink-0">露出 EV</span>
+                    <button id="moonEvMinus" class="w-6 h-6 rounded-full bg-white/15 font-bold active:scale-90">−</button>
+                    <input id="moonEvSlider" type="range" min="-4" max="1" step="0.1" value="-1.2" class="pro-slider flex-1">
+                    <button id="moonEvPlus" class="w-6 h-6 rounded-full bg-white/15 font-bold active:scale-90">＋</button>
+                    <span id="moonEvVal" class="w-11 text-right font-mono font-bold text-[#FFD60A]">-1.2</span>
+                </div>
+                <!-- Manual Focus MF Fine Stepper -->
+                <div class="flex items-center gap-2">
+                    <span class="w-16 font-bold text-white/85 shrink-0">ピント MF</span>
+                    <button id="moonFocusMinus" class="w-6 h-6 rounded-full bg-white/15 font-bold active:scale-90">−</button>
+                    <input id="moonFocusSlider" type="range" min="0" max="1" step="0.02" value="1" class="pro-slider flex-1">
+                    <button id="moonFocusPlus" class="w-6 h-6 rounded-full bg-white/15 font-bold active:scale-90">＋</button>
+                    <span id="moonFocusVal" class="w-11 text-right font-mono font-bold text-[#FFD60A]">∞</span>
+                </div>
+                <!-- Crater Detail / Contrast Fine Stepper -->
+                <div class="flex items-center gap-2">
+                    <span class="w-16 font-bold text-white/85 shrink-0">クレーター</span>
+                    <button id="moonCraterMinus" class="w-6 h-6 rounded-full bg-white/15 font-bold active:scale-90">−</button>
+                    <input id="moonCraterSlider" type="range" min="0" max="100" step="5" value="65" class="pro-slider flex-1">
+                    <button id="moonCraterPlus" class="w-6 h-6 rounded-full bg-white/15 font-bold active:scale-90">＋</button>
+                    <span id="moonCraterVal" class="w-11 text-right font-mono font-bold text-[#FFD60A]">65%</span>
+                </div>
             </div>
         </div>
 
@@ -486,7 +534,7 @@
         const viewfinderCanvas = document.getElementById('viewfinderCanvas');
         const vfCtx = viewfinderCanvas.getContext('2d', { alpha: false });
         const lePreviewCanvas = document.getElementById('lePreviewCanvas');
-        const lePreviewCtx = lePreviewCanvas.getContext('2d');
+        const lePreviewCtx = lePreviewCanvas.getContext('2d', { alpha: false });
         const aiOverlayCanvas = document.getElementById('aiOverlayCanvas');
         const aiOverlayCtx = aiOverlayCanvas.getContext('2d');
         const captureCanvas = document.getElementById('captureCanvas');
@@ -497,6 +545,8 @@
         const flowCtx = flowCanvas.getContext('2d', { willReadFrequently: true });
         const aiWorkCanvas = document.getElementById('aiWorkCanvas');
         const aiWorkCtx = aiWorkCanvas.getContext('2d', { willReadFrequently: true });
+        const moonDetectCanvas = document.getElementById('moonDetectCanvas');
+        const moonDetectCtx = moonDetectCanvas.getContext('2d', { willReadFrequently: true });
         const leAccumCanvas = document.getElementById('leAccumCanvas');
         const leAccumCtx = leAccumCanvas.getContext('2d', { willReadFrequently: true });
         const pipCanvas = document.getElementById('pipCanvas');
@@ -518,11 +568,12 @@
             torchOn: false,
             fitContain: false,
 
-            desiredHeight: 1080,
+            // Resolution & FPS (Stills always force 4K regardless of video FPS)
+            videoDesiredHeight: 1080,
             desiredFps: 60,
-            actualWidth: 1920,
-            actualHeight: 1080,
-            actualFps: 60,
+            actualWidth: 3840,
+            actualHeight: 2160,
+            actualFps: 30,
             measuredFps: 60,
             fpsFrames: 0,
             fpsLastStamp: performance.now(),
@@ -579,7 +630,7 @@
             recStartTime: 0,
             recTimerInterval: null,
 
-            // AI Tracking
+            // AI Tracking (Full-Sensor Auto-Centering + Distance Zoom)
             cocoModel: null,
             aiLoopRunning: false,
             detections: [],
@@ -590,7 +641,7 @@
             prevFallbackLuma: null,
             lastRenderedBoxes: [],
 
-            // Long Exposure
+            // Long Exposure (Exact geometry parity with live viewfinder)
             leMode: 'trails',
             leDuration: 4,
             leActive: false,
@@ -598,15 +649,19 @@
             leFrameCount: 0,
             leAccumBuffer: null,
 
-            // Moon Mode
+            // Moon Mode (Sky Ephemeris + Fine-Tuning + Auto Moon Recognition & Crater Opt)
             userLat: 34.48,
             userLon: 135.55,
             deviceHeading: null,
             devicePitch: 30,
             moonAzimuth: 180,
             moonAltitude: 35,
-            moonGain: 1.0,
-            moonAfDebounce: 0,
+            moonAutoOpt: true,
+            moonEv: -1.2,
+            moonFocus: 1.0,
+            moonCrater: 65,
+            moonDetected: null,
+            lastMoonDetectTime: 0,
 
             // Library & Editor
             db: null,
@@ -623,6 +678,10 @@
             editorActiveParam: 'exposure',
             editorParams: {}
         };
+
+        function isStillMode(mode = state.mode) {
+            return mode === 'photo' || mode === 'longexp' || mode === 'moon';
+        }
 
         // ====================================================================
         // 1. SINGLETON TOAST
@@ -711,7 +770,7 @@
 
         function saveLocalStorageFallback() {
             try {
-                const lightList = state.mediaList.slice(0, 12).map(m => ({
+                const lightList = state.mediaList.slice(0, 10).map(m => ({
                     id: m.id,
                     type: m.type,
                     dataUrl: m.type === 'photo' ? m.dataUrl : undefined,
@@ -839,7 +898,7 @@
         }
 
         // ====================================================================
-        // 3. CAMERA STREAM INITIALIZATION (Max Sensor Quality + True 60fps)
+        // 3. CAMERA STREAM INITIALIZATION (Forced 4K for Stills / FPS for Video)
         // ====================================================================
         async function startCamera() {
             if (state.stream) {
@@ -849,38 +908,47 @@
             state.isCameraReady = false;
             resetGimbalState();
 
+            const stillMode = isStillMode();
+            const targetH = stillMode ? 2160 : state.videoDesiredHeight;
+
             const tryGetStream = async (height, fps, strictFps) => {
-                const constraints = {
-                    audio: false,
-                    video: {
-                        facingMode: { ideal: state.facingMode },
-                        width: { ideal: Math.round(height * (16 / 9)) },
-                        height: { ideal: height },
-                        frameRate: strictFps ? { ideal: fps, min: 50 } : { ideal: fps }
-                    }
+                const videoConstraint = {
+                    facingMode: { ideal: state.facingMode },
+                    width: { ideal: Math.round(height * (16 / 9)) },
+                    height: { ideal: height }
                 };
-                return navigator.mediaDevices.getUserMedia(constraints);
+                if (!stillMode) {
+                    videoConstraint.frameRate = strictFps ? { ideal: fps, min: 50 } : { ideal: fps };
+                }
+                return navigator.mediaDevices.getUserMedia({ audio: false, video: videoConstraint });
             };
 
             let stream = null;
             try {
-                if (state.desiredFps >= 60) {
+                if (stillMode) {
+                    // Always request 4K (2160p) for Photo, Long Exposure, and Moon modes
                     try {
-                        stream = await tryGetStream(state.desiredHeight, 60, true);
+                        stream = await tryGetStream(2160, 30, false);
                     } catch {
-                        if (state.desiredHeight > 1080) {
-                            state.desiredHeight = 1080;
+                        stream = await tryGetStream(1080, 30, false);
+                    }
+                } else if (state.desiredFps >= 60) {
+                    try {
+                        stream = await tryGetStream(targetH, 60, true);
+                    } catch {
+                        if (state.videoDesiredHeight > 1080) {
+                            state.videoDesiredHeight = 1080;
                             syncSettingsButtonsUI();
                             showToast('4K 60fps非対応のため 1080p 60fpsへ自動調整');
                         }
                         try {
                             stream = await tryGetStream(1080, 60, true);
                         } catch {
-                            stream = await tryGetStream(state.desiredHeight, 60, false);
+                            stream = await tryGetStream(state.videoDesiredHeight, 60, false);
                         }
                     }
                 } else {
-                    stream = await tryGetStream(state.desiredHeight, 30, false);
+                    stream = await tryGetStream(targetH, 30, false);
                 }
             } catch {
                 try {
@@ -907,10 +975,10 @@
             state.capabilities = caps;
             state.actualWidth = settings.width || rawVideo.videoWidth || 1920;
             state.actualHeight = settings.height || rawVideo.videoHeight || 1080;
-            state.actualFps = Math.round(settings.frameRate || state.desiredFps);
+            state.actualFps = Math.round(settings.frameRate || (stillMode ? 30 : state.desiredFps));
 
-            if (state.desiredFps >= 60 && state.desiredHeight > 1080 && state.actualFps < 50) {
-                state.desiredHeight = 1080;
+            if (!stillMode && state.desiredFps >= 60 && state.videoDesiredHeight > 1080 && state.actualFps < 50) {
+                state.videoDesiredHeight = 1080;
                 syncSettingsButtonsUI();
                 showToast('60fps確保のため 1080pへ自動切替');
                 return startCamera();
@@ -932,6 +1000,10 @@
                 state.appliedHwZoom = 1.0;
             }
 
+            if (state.mode === 'moon') {
+                applyMoonHardwareFocus(state.moonFocus);
+            }
+
             state.targetZoom = Math.max(state.minZoom, Math.min(state.maxZoom, state.targetZoom));
             state.currentZoom = state.targetZoom;
             state.isCameraReady = true;
@@ -951,7 +1023,6 @@
 
         function getGimbalOverscan() {
             if (!isGimbalActive()) return 1.0;
-            // At >= 15x digital zoom, surrounding sensor pixels act as a lossless crop buffer!
             if (state.currentZoom >= 15.0) {
                 return state.gimbalMode === 'ultra' ? 1.08 : 1.05;
             }
@@ -1085,7 +1156,6 @@
                     tripodBadge.classList.remove('hidden');
                     document.getElementById('gimbalHudLabel').textContent = 'TRIPOD LOCK';
 
-                    // Reference Anchor Frame Lock (Eliminates 100x random-walk drift!)
                     if (!state.anchorProj) {
                         state.anchorProj = curr;
                         state.anchorDriftX = 0;
@@ -1101,7 +1171,6 @@
                     state.gimbalLockPct = Math.round(Math.max(0, Math.min(100, avgCorr * 100)));
 
                     if (avgCorr < 0.36) {
-                        // User intentionally panned far away: re-anchor cleanly
                         state.anchorProj = curr;
                         state.anchorDriftX = 0;
                         state.anchorDriftY = 0;
@@ -1113,13 +1182,11 @@
                         const dRollRad = Math.atan2(rYR.shift - rYL.shift, fw * 0.5);
                         const dRollDeg = Math.max(-3.0, Math.min(3.0, dRollRad * (180 / Math.PI)));
 
-                        // Ultra-low drift alpha (0.025 at 15x -> 0.010 at 100x)
                         const zoomRatio = Math.min(1, (state.currentZoom - 15) / 85);
                         const driftAlpha = 0.025 - zoomRatio * 0.015;
                         state.anchorDriftX += (dxNorm - state.anchorDriftX) * driftAlpha;
                         state.anchorDriftY += (dyNorm - state.anchorDriftY) * driftAlpha;
 
-                        // Exploit surrounding sensor pixels (±22% sensor shift!) for rock-solid lock
                         const maxSensorShift = state.gimbalMode === 'ultra' ? 0.22 : 0.14;
                         const targetX = maxSensorShift * Math.tanh((dxNorm - state.anchorDriftX) / maxSensorShift);
                         const targetY = maxSensorShift * Math.tanh((dyNorm - state.anchorDriftY) / maxSensorShift);
@@ -1149,6 +1216,7 @@
                             const dRollRad = Math.atan2(rYR.shift - rYL.shift, fw * 0.5);
                             const dRollDeg = Math.max(-2.5, Math.min(2.5, dRollRad * (180 / Math.PI)));
 
+                            // Micro-jitter deadband (< 1.35px equivalent) so stationary framing is rock-solid
                             const normDx = Math.abs(dxPx) < 0.14 ? 0 : (dxPx / fw);
                             const normDy = Math.abs(dyPx) < 0.14 ? 0 : (dyPx / fh);
 
@@ -1172,7 +1240,6 @@
                     }
                 }
 
-                // Update 2D Vector HUD
                 const dot = document.getElementById('gimbalVectorDot');
                 const pct = document.getElementById('gimbalLockPct');
                 const maxM = tripodActive ? 0.22 : (state.gimbalMode === 'ultra' ? 0.088 : 0.058);
@@ -1185,7 +1252,6 @@
             } catch {}
         }
 
-        // Optional Gyro Fusion
         window.addEventListener('devicemotion', (e) => {
             if (!isGimbalActive() || state.isModalOpen) return;
             const rot = e.rotationRate;
@@ -1200,11 +1266,16 @@
         });
 
         // ====================================================================
-        // 5. UNIFIED HIGH-DPI VIEWFINDER, PHOTO CAPTURE & VIDEO PIPELINE
+        // 5. UNIFIED RENDER GEOMETRY ENGINE (computeRenderGeometry)
+        //    Guarantees 1:1 identical zoom, pan, aspect & framing across
+        //    Live Viewfinder, Photo Capture, Video Rec & Long Exposure!
         // ====================================================================
-        function getTransformMetrics() {
+        function computeRenderGeometry(targetW, targetH) {
+            const vw = rawVideo.videoWidth || 1920;
+            const vh = rawVideo.videoHeight || 1080;
             const viewW = viewfinderStage.clientWidth || window.innerWidth;
             const viewH = viewfinderStage.clientHeight || window.innerHeight;
+
             const activeStab = isGimbalActive();
             const hwFactor = state.hasHwZoom ? Math.max(0.5, state.appliedHwZoom) : 1.0;
             const baseDigitalScale = Math.max(1.0, state.currentZoom / hwFactor);
@@ -1222,7 +1293,6 @@
             state.panPxX = Math.max(-maxPanX, Math.min(maxPanX, state.panPxX));
             state.panPxY = Math.max(-maxPanY, Math.min(maxPanY, state.panPxY));
 
-            // At >= 15x, shift the sensor crop directly (multiplied by baseDigitalScale!) for zero-loss tripod lock
             let gimbalPxX = 0;
             let gimbalPxY = 0;
             if (activeStab) {
@@ -1235,37 +1305,6 @@
                 }
             }
             const rollDeg = activeStab ? (-state.smoothGimbalRollDeg) : 0;
-
-            return {
-                viewW, viewH, activeStab, hwFactor, baseDigitalScale, overscan, totalScale,
-                maxPanX, maxPanY,
-                tx: state.panPxX + gimbalPxX,
-                ty: state.panPxY + gimbalPxY,
-                rollDeg
-            };
-        }
-
-        function drawProcessedFrame(ctx, targetW, targetH, enhanceZoomPhoto = false) {
-            const vw = rawVideo.videoWidth;
-            const vh = rawVideo.videoHeight;
-            if (!vw || !vh) return;
-
-            const m = getTransformMetrics();
-            ctx.save();
-            ctx.imageSmoothingEnabled = true;
-            ctx.imageSmoothingQuality = 'high';
-            ctx.fillStyle = '#000000';
-            ctx.fillRect(0, 0, targetW, targetH);
-
-            const evBri = 100 + state.evCompensation * 28;
-            if (state.mode === 'moon') {
-                ctx.filter = `brightness(${Math.round(evBri * state.moonGain * 0.85)}%) contrast(142%) saturate(88%)`;
-            } else if (enhanceZoomPhoto && state.currentZoom > 2.0) {
-                const zoomBoost = Math.min(12, (state.currentZoom - 2.0) * 0.45);
-                ctx.filter = `brightness(${evBri}%) contrast(${(104 + zoomBoost).toFixed(1)}%) saturate(104%)`;
-            } else {
-                ctx.filter = state.evCompensation !== 0 ? `brightness(${evBri}%)` : 'none';
-            }
 
             const srcAspect = vw / vh;
             const dstAspect = targetW / targetH;
@@ -1288,18 +1327,54 @@
                 }
             }
 
-            const scaleX = targetW / (m.viewW || targetW);
-            const scaleY = targetH / (m.viewH || targetH);
+            const scaleX = targetW / (viewW || targetW);
+            const scaleY = targetH / (viewH || targetH);
 
-            ctx.translate(targetW / 2 + m.tx * scaleX, targetH / 2 + m.ty * scaleY);
-            ctx.rotate((m.rollDeg * Math.PI) / 180);
-            ctx.scale((state.facingMode === 'user' ? -1 : 1) * m.totalScale, m.totalScale);
-            ctx.drawImage(rawVideo, -drawW / 2, -drawH / 2, drawW, drawH);
+            return {
+                vw, vh, viewW, viewH,
+                activeStab, hwFactor, baseDigitalScale, overscan, totalScale,
+                maxPanX, maxPanY,
+                tx: state.panPxX + gimbalPxX,
+                ty: state.panPxY + gimbalPxY,
+                scaledTx: (state.panPxX + gimbalPxX) * scaleX,
+                scaledTy: (state.panPxY + gimbalPxY) * scaleY,
+                rollDeg,
+                drawW, drawH
+            };
+        }
+
+        function drawProcessedFrame(ctx, targetW, targetH, enhanceZoomPhoto = false) {
+            if (!rawVideo.videoWidth || !rawVideo.videoHeight) return;
+
+            const g = computeRenderGeometry(targetW, targetH);
+            ctx.save();
+            ctx.imageSmoothingEnabled = true;
+            ctx.imageSmoothingQuality = 'high';
+            ctx.fillStyle = '#000000';
+            ctx.fillRect(0, 0, targetW, targetH);
+
+            if (state.mode === 'moon') {
+                const moonBri = Math.max(15, Math.round(100 + state.moonEv * 22));
+                const moonCon = Math.round(108 + state.moonCrater * 0.72);
+                ctx.filter = `brightness(${moonBri}%) contrast(${moonCon}%) saturate(86%)`;
+            } else {
+                const evBri = 100 + state.evCompensation * 28;
+                if (enhanceZoomPhoto && state.currentZoom > 2.0) {
+                    const zoomBoost = Math.min(12, (state.currentZoom - 2.0) * 0.45);
+                    ctx.filter = `brightness(${evBri}%) contrast(${(104 + zoomBoost).toFixed(1)}%) saturate(104%)`;
+                } else {
+                    ctx.filter = state.evCompensation !== 0 ? `brightness(${evBri}%)` : 'none';
+                }
+            }
+
+            ctx.translate(targetW / 2 + g.scaledTx, targetH / 2 + g.scaledTy);
+            ctx.rotate((g.rollDeg * Math.PI) / 180);
+            ctx.scale((state.facingMode === 'user' ? -1 : 1) * g.totalScale, g.totalScale);
+            ctx.drawImage(rawVideo, -g.drawW / 2, -g.drawH / 2, g.drawW, g.drawH);
             ctx.restore();
         }
 
         function renderHighDpiViewfinder() {
-            // Lock hardware zoom changes during active recording so video never jumps
             if (state.hasHwZoom && state.videoTrack && !state.isRecording) {
                 const desiredHw = Math.max(state.hwZoomMin, Math.min(state.hwZoomMax, state.currentZoom));
                 const now = performance.now();
@@ -1323,8 +1398,8 @@
 
             drawProcessedFrame(vfCtx, bufW, bufH, false);
 
-            const m = getTransformMetrics();
-            const showReset = m.baseDigitalScale > 1.15 && (Math.abs(state.panPxX) > 6 || Math.abs(state.panPxY) > 6) &&
+            const g = computeRenderGeometry(bufW, bufH);
+            const showReset = g.baseDigitalScale > 1.15 && (Math.abs(state.panPxX) > 6 || Math.abs(state.panPxY) > 6) &&
                 !(state.mode === 'tracking' && state.lockedTarget && state.autoCenter);
             document.getElementById('panResetHud').classList.toggle('hidden', !showReset);
         }
@@ -1361,7 +1436,6 @@
             const viewH = viewfinderStage.clientHeight || window.innerHeight;
             const isPortrait = viewH >= viewW;
 
-            // Match true viewfinder aspect ratio so PiP is NEVER stretched horizontally
             const targetAspect = isPortrait ? (viewW / viewH) : (vw / vh);
             let cssW, cssH;
             if (isPortrait) {
@@ -1392,7 +1466,6 @@
                 pipCtx.scale(-1, 1);
             }
 
-            // Proper aspect-fill crop of rawVideo into PiP canvas
             const srcAspect = vw / vh;
             const dstAspect = pw / ph;
             let sx = 0, sy = 0, sw = vw, sh = vh;
@@ -1406,14 +1479,13 @@
             pipCtx.drawImage(rawVideo, sx, sy, sw, sh, 0, 0, pw, ph);
             pipCtx.restore();
 
-            // Compute exact normalized crop box
-            const m = getTransformMetrics();
+            const g = computeRenderGeometry(pw, ph);
             const relZoom = Math.max(1.0, state.currentZoom / (state.hasUltraWide ? 0.5 : 1.0));
             const boxW = Math.max(14, pw / relZoom);
             const boxH = Math.max(14, ph / relZoom);
 
-            const normPanX = m.maxPanX > 0 ? (-state.panPxX / (m.viewW * m.baseDigitalScale)) : 0;
-            const normPanY = m.maxPanY > 0 ? (-state.panPxY / (m.viewH * m.baseDigitalScale)) : 0;
+            const normPanX = g.maxPanX > 0 ? (-state.panPxX / (g.viewW * g.baseDigitalScale)) : 0;
+            const normPanY = g.maxPanY > 0 ? (-state.panPxY / (g.viewH * g.baseDigitalScale)) : 0;
             const cx = Math.max(boxW / 2, Math.min(pw - boxW / 2, pw * (0.5 + normPanX)));
             const cy = Math.max(boxH / 2, Math.min(ph - boxH / 2, ph * (0.5 + normPanY)));
 
@@ -1433,9 +1505,9 @@
             const rect = pipCanvas.getBoundingClientRect();
             const nx = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
             const ny = Math.max(0, Math.min(1, (clientY - rect.top) / rect.height));
-            const m = getTransformMetrics();
-            state.panPxX = (0.5 - nx) * m.viewW * m.baseDigitalScale;
-            state.panPxY = (0.5 - ny) * m.viewH * m.baseDigitalScale;
+            const g = computeRenderGeometry(100, 100);
+            state.panPxX = (0.5 - nx) * g.viewW * g.baseDigitalScale;
+            state.panPxY = (0.5 - ny) * g.viewH * g.baseDigitalScale;
             resetTripodAnchor();
         }
 
@@ -1495,17 +1567,22 @@
                     if (state.isRecording) drawProcessedFrame(recCtx, recCanvas.width, recCanvas.height, false);
                     if (state.leActive) processLongExposureFrame(now);
                     if (state.mode === 'tracking') renderAiOverlay();
-                    if (state.mode === 'moon') updateMoonHud();
+                    if (state.mode === 'moon') {
+                        detectAndTrackMoon(now);
+                        updateMoonHud();
+                    }
                 }
             };
             state.rafId = requestAnimationFrame(tick);
         }
 
         function updateTelemetryUI() {
+            const still = isStillMode();
             const resLabel = state.actualHeight >= 2000 ? '4K' : (state.actualHeight >= 1000 ? '1080p' : '720p');
             const gLabel = state.mode === 'moon' ? '月ロック' :
-                (state.gimbalMode === 'ultra' ? 'ジンバル超強力' : (state.gimbalMode === 'standard' ? 'ジンバル標準' : '補正OFF'));
-            document.getElementById('telemetryText').textContent = `無音 | ${resLabel}·${state.measuredFps}fps | ${gLabel}`;
+                (state.gimbalMode === 'ultra' ? 'Virtual Gimbal PRO' : (state.gimbalMode === 'standard' ? 'ジンバル標準' : '補正OFF'));
+            const fpsPart = still ? `${resLabel}·静止画` : `${resLabel}·${state.measuredFps}`;
+            document.getElementById('telemetryText').textContent = `無音 | ${fpsPart} | ${gLabel}`;
 
             const opt = state.hasHwZoom ? Math.min(state.hwZoomMax, state.appliedHwZoom) : 1.0;
             const dig = Math.max(1.0, state.currentZoom / opt);
@@ -1525,10 +1602,7 @@
                 btn.className = 'zoom-pill px-2.5 py-1 rounded-full text-[11px] font-mono font-bold transition glass-pill text-white/80 active:scale-95';
                 btn.textContent = z < 1 ? '.5x' : `${z}x`;
                 btn.addEventListener('click', () => {
-                    state.targetZoom = z;
-                    resetTripodAnchor();
-                    updateZoomPillsActive();
-                    updateTelemetryUI();
+                    setZoomValue(z);
                 });
                 row.appendChild(btn);
             });
@@ -1544,6 +1618,14 @@
             });
             row.appendChild(dialBtn);
             updateZoomPillsActive();
+        }
+
+        function setZoomValue(z) {
+            state.targetZoom = Math.max(state.minZoom, Math.min(state.maxZoom, z));
+            resetTripodAnchor();
+            updateZoomPillsActive();
+            syncMoonZoomSlider();
+            updateTelemetryUI();
         }
 
         function updateZoomPillsActive() {
@@ -1594,9 +1676,7 @@
             const norm = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
             const logMin = Math.log(state.minZoom);
             const logMax = Math.log(state.maxZoom);
-            state.targetZoom = Math.exp(logMin + norm * (logMax - logMin));
-            updateZoomPillsActive();
-            updateTelemetryUI();
+            setZoomValue(Math.exp(logMin + norm * (logMax - logMin)));
         }
         zoomDialCanvas.addEventListener('pointerdown', (e) => {
             isDraggingDial = true;
@@ -1637,9 +1717,7 @@
                 const pts = Array.from(activeTouches.values());
                 const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
                 if (pinchStartDist > 10) {
-                    state.targetZoom = Math.max(state.minZoom, Math.min(state.maxZoom, pinchStartZoom * (dist / pinchStartDist)));
-                    updateZoomPillsActive();
-                    updateTelemetryUI();
+                    setZoomValue(pinchStartZoom * (dist / pinchStartDist));
                 }
                 didDragPan = true;
             } else if (activeTouches.size === 1 && state.currentZoom > 1.05) {
@@ -1693,7 +1771,7 @@
         });
 
         // ====================================================================
-        // 9. NATIVE SENSOR PHOTO CAPTURE, BURST & HIGH-BITRATE VIDEO RECORDING
+        // 9. NATIVE 4K SENSOR PHOTO CAPTURE, BURST & HIGH-BITRATE VIDEO REC
         // ====================================================================
         function triggerFlash() {
             const fl = document.getElementById('shutterFlash');
@@ -1731,7 +1809,6 @@
 
             const arrayBuffer = dataUrlToArrayBuffer(dataUrl);
 
-            // Generate crisp thumbnail for instant library grid rendering
             const tCanvas = document.createElement('canvas');
             const tScale = Math.min(1, 360 / Math.max(outW, outH));
             tCanvas.width = Math.round(outW * tScale);
@@ -1846,7 +1923,7 @@
         }
 
         // ====================================================================
-        // 10. AI AUTO-TRACKING ENGINE (Full Sensor + Centering + Distance Zoom)
+        // 10. AI AUTO-TRACKING ENGINE (Full-Sensor Panning + Distance Auto-Zoom)
         // ====================================================================
         async function ensureCocoModel() {
             if (state.cocoModel) return;
@@ -1875,6 +1952,7 @@
                         aiWorkCtx.translate(w, 0);
                         aiWorkCtx.scale(-1, 1);
                     }
+                    // Draws the FULL uncropped wide sensor so subjects outside zoom crop are still tracked!
                     aiWorkCtx.drawImage(rawVideo, 0, 0, w, h);
                     aiWorkCtx.restore();
 
@@ -1928,7 +2006,7 @@
                     state.detections = dets;
                     updateLockedAiTarget(dets);
                 }
-                await new Promise(r => setTimeout(r, 85));
+                await new Promise(r => setTimeout(r, 80));
             }
             state.aiLoopRunning = false;
             aiOverlayCtx.clearRect(0, 0, aiOverlayCanvas.width, aiOverlayCanvas.height);
@@ -1936,7 +2014,7 @@
 
         function updateLockedAiTarget(dets) {
             if (!state.lockedTarget) return;
-            let best = null, bestDist = 0.28;
+            let best = null, bestDist = 0.36;
             for (const d of dets) {
                 const dist = Math.hypot(d.cx - state.lockedTarget.cx, d.cy - state.lockedTarget.cy);
                 if (dist < bestDist) {
@@ -1950,23 +2028,31 @@
             state.lockedTarget.cy = best.cy;
             state.lockedTarget.w = best.w;
             state.lockedTarget.h = best.h;
-            state.lockedTarget.smoothX += (best.cx - state.lockedTarget.smoothX) * 0.35;
-            state.lockedTarget.smoothY += (best.cy - state.lockedTarget.smoothY) * 0.35;
+            state.lockedTarget.smoothX += (best.cx - state.lockedTarget.smoothX) * 0.42;
+            state.lockedTarget.smoothY += (best.cy - state.lockedTarget.smoothY) * 0.42;
 
             const hwFactor = state.hasHwZoom ? Math.max(0.5, state.appliedHwZoom) : 1.0;
             const unzoomedSensorH = Math.max(0.012, best.h / hwFactor);
             const estMeters = Math.max(0.8, Math.min(120, 1.65 / unzoomedSensorH));
-            const idealZoom = state.desiredFramingH / unzoomedSensorH;
+            let idealZoom = state.desiredFramingH / unzoomedSensorH;
 
-            const nearEdge = Math.abs(best.cx - 0.5) > 0.16 || Math.abs(best.cy - 0.5) > 0.16;
-            const minCenterZoom = (state.autoCenter && nearEdge) ? 1.25 : state.minZoom;
-            const clampedZoom = Math.max(minCenterZoom, Math.min(state.maxZoom, idealZoom));
+            // Calculate minimum zoom required so sensor pan margin can pull off-center subject dead-center
+            const offsetDist = Math.max(Math.abs(best.cx - 0.5), Math.abs(best.cy - 0.5));
+            const requiredPanZoom = offsetDist > 0.04 ? Math.min(2.6, 1.0 / Math.max(0.38, 1.0 - offsetDist * 1.45)) : state.minZoom;
+
+            // If subject is near the physical outer rim of the wide sensor, slightly ease zoom to avoid clipping
+            const nearSensorRim = offsetDist > 0.38;
+            if (nearSensorRim && idealZoom > 2.2) {
+                idealZoom = Math.max(1.4, idealZoom * 0.85);
+            }
 
             if (state.autoDistZoom) {
-                state.targetZoom += (clampedZoom - state.targetZoom) * 0.42;
+                const minZ = state.autoCenter ? Math.max(state.minZoom, requiredPanZoom) : state.minZoom;
+                const clampedZoom = Math.max(minZ, Math.min(state.maxZoom, idealZoom));
+                state.targetZoom += (clampedZoom - state.targetZoom) * 0.45;
                 updateZoomPillsActive();
-            } else if (state.autoCenter && nearEdge && state.targetZoom < 1.25) {
-                state.targetZoom = 1.25;
+            } else if (state.autoCenter && offsetDist > 0.08 && state.targetZoom < requiredPanZoom) {
+                state.targetZoom += (requiredPanZoom - state.targetZoom) * 0.35;
                 updateZoomPillsActive();
             }
 
@@ -1982,15 +2068,15 @@
             }
             aiOverlayCtx.clearRect(0, 0, ow, oh);
 
-            const m = getTransformMetrics();
+            const g = computeRenderGeometry(ow, oh);
             state.lastRenderedBoxes = [];
 
             for (const d of state.detections) {
                 const isLocked = state.lockedTarget && Math.hypot(d.cx - state.lockedTarget.cx, d.cy - state.lockedTarget.cy) < 0.08;
-                const sx = (d.cx - 0.5) * ow * m.totalScale + ow / 2 + m.tx;
-                const sy = (d.cy - 0.5) * oh * m.totalScale + oh / 2 + m.ty;
-                const bw = d.w * ow * m.totalScale;
-                const bh = d.h * oh * m.totalScale;
+                const sx = (d.cx - 0.5) * ow * g.totalScale + ow / 2 + g.scaledTx;
+                const sy = (d.cy - 0.5) * oh * g.totalScale + oh / 2 + g.scaledTy;
+                const bw = d.w * ow * g.totalScale;
+                const bh = d.h * oh * g.totalScale;
                 const rx = sx - bw / 2;
                 const ry = sy - bh / 2;
 
@@ -2042,16 +2128,35 @@
         }
 
         // ====================================================================
-        // 11. LONG EXPOSURE ENGINE (光跡 / シルキー / 星空加算)
+        // 11. LONG EXPOSURE ENGINE (Exact Geometry Parity -> Zero Zoom Shift!)
         // ====================================================================
         function startLongExposure() {
-            if (!state.isCameraReady || state.leActive) return;
-            const w = Math.min(1280, state.actualWidth);
-            const h = Math.min(720, state.actualHeight);
+            if (!state.isCameraReady || state.leActive || !rawVideo.videoWidth) return;
+
+            // Use the exact same aspect-aware dimensions as capturePhoto so framing/zoom matches 100%
+            const vw = rawVideo.videoWidth;
+            const vh = rawVideo.videoHeight;
+            const viewW = viewfinderStage.clientWidth || window.innerWidth;
+            const viewH = viewfinderStage.clientHeight || window.innerHeight;
+            const isPortrait = viewH > viewW;
+
+            let outW = vw;
+            let outH = vh;
+            if (isPortrait && outW > outH) {
+                outH = vw;
+                outW = Math.max(720, Math.round(vw * (viewW / viewH)));
+            }
+
+            // Cap accumulation buffer at 2560px long edge for 60fps real-time speed while saving crisp 4K/2.5K
+            const scale = Math.min(1, 2560 / Math.max(outW, outH));
+            const w = Math.round(outW * scale);
+            const h = Math.round(outH * scale);
+
             leAccumCanvas.width = w;
             leAccumCanvas.height = h;
             lePreviewCanvas.width = w;
             lePreviewCanvas.height = h;
+            lePreviewCanvas.style.objectFit = state.fitContain ? 'contain' : 'cover';
             lePreviewCanvas.classList.remove('hidden');
 
             drawProcessedFrame(leAccumCtx, w, h, false);
@@ -2140,7 +2245,7 @@
         }
 
         // ====================================================================
-        // 12. MOON MODE (Meeus Ephemeris + Compass AR Arrow + Auto AF/AE)
+        // 12. MOON MODE (Ephemeris Arrow + Precision Fine-Tuning + Auto Crater Opt)
         // ====================================================================
         function computeMoonPosition(date, lat, lon) {
             const rad = Math.PI / 180;
@@ -2168,6 +2273,76 @@
                 azimuth: ((az / rad) + 360) % 360,
                 altitude: alt / rad
             };
+        }
+
+        function detectAndTrackMoon(now) {
+            if (now - state.lastMoonDetectTime < 180 || !rawVideo.videoWidth) return;
+            state.lastMoonDetectTime = now;
+
+            const w = moonDetectCanvas.width;
+            const h = moonDetectCanvas.height;
+            moonDetectCtx.drawImage(rawVideo, 0, 0, w, h);
+            const data = moonDetectCtx.getImageData(0, 0, w, h).data;
+
+            let sumX = 0, sumY = 0, count = 0;
+            let minX = w, maxX = 0, minY = h, maxY = 0;
+            for (let y = 4; y < h - 4; y++) {
+                for (let x = 4; x < w - 4; x++) {
+                    const i = (y * w + x) * 4;
+                    const luma = (data[i] * 77 + data[i + 1] * 150 + data[i + 2] * 29) >> 8;
+                    if (luma > 215) {
+                        sumX += x;
+                        sumY += y;
+                        count++;
+                        if (x < minX) minX = x;
+                        if (x > maxX) maxX = x;
+                        if (y < minY) minY = y;
+                        if (y > maxY) maxY = y;
+                    }
+                }
+            }
+
+            const badge = document.getElementById('moonDetectedBadge');
+            const boxW = (maxX - minX) / w;
+            const boxH = (maxY - minY) / h;
+
+            // Compact bright lunar disc check (not a washed-out daytime sky)
+            if (count >= 4 && count < (w * h * 0.18) && boxW < 0.45 && boxH < 0.45) {
+                const cx = (sumX / count) / w;
+                const cy = (sumY / count) / h;
+                const radiusNorm = Math.max(0.015, Math.max(boxW, boxH) / 2);
+                state.moonDetected = { cx, cy, radiusNorm };
+                badge.classList.remove('hidden');
+
+                if (state.moonAutoOpt) {
+                    const viewW = viewfinderStage.clientWidth || window.innerWidth;
+                    const viewH = viewfinderStage.clientHeight || window.innerHeight;
+                    const g = computeRenderGeometry(viewW, viewH);
+
+                    // Auto-pan to keep Moon centered
+                    const targetPanX = (0.5 - cx) * viewW * g.baseDigitalScale;
+                    const targetPanY = (0.5 - cy) * viewH * g.baseDigitalScale;
+                    state.panPxX += (targetPanX - state.panPxX) * 0.25;
+                    state.panPxY += (targetPanY - state.panPxY) * 0.25;
+
+                    // Auto-zoom if Moon is small in frame
+                    const desiredMoonSpan = 0.26;
+                    const idealMoonZoom = Math.max(12, Math.min(60, desiredMoonSpan / (radiusNorm * 2)));
+                    if (state.targetZoom < idealMoonZoom * 0.85) {
+                        setZoomValue(state.targetZoom + (idealMoonZoom - state.targetZoom) * 0.2);
+                    }
+
+                    // Auto-optimize exposure & crater contrast against highlight blowout
+                    if (state.moonEv > -1.6) {
+                        state.moonEv = -1.8;
+                        state.moonCrater = 80;
+                        syncMoonFineSliders();
+                    }
+                }
+            } else {
+                state.moonDetected = null;
+                badge.classList.add('hidden');
+            }
         }
 
         function updateMoonHud() {
@@ -2198,20 +2373,50 @@
 
             const totalErr = Math.hypot(diffAz, diffAlt);
             const titleEl = document.getElementById('moonAlignTitle');
-            if (totalErr < 8) {
+            if (totalErr < 8 || state.moonDetected) {
                 titleEl.textContent = '🎯 月を捕捉！';
                 titleEl.className = 'font-bold text-emerald-400';
-                arrow.className = 'fa-solid fa-check text-2xl text-emerald-400';
+                arrow.className = 'fa-solid fa-check text-xl text-emerald-400';
                 arrow.style.transform = 'none';
             } else {
                 titleEl.textContent = `月へ誘導中 (左右 ${diffAz > 0 ? '右' : '左'}${Math.abs(diffAz).toFixed(0)}°)`;
                 titleEl.className = 'font-bold text-[#FFD60A]';
-                arrow.className = 'fa-solid fa-arrow-up text-2xl text-[#FFD60A] transition-transform duration-100';
+                arrow.className = 'fa-solid fa-arrow-up text-xl text-[#FFD60A] transition-transform duration-100';
             }
 
             document.getElementById('moonTelemetry').textContent = `方位 ${pos.azimuth.toFixed(0)}° / 高度 ${pos.altitude.toFixed(1)}°`;
             const gaugePct = Math.max(0, Math.min(100, 50 + diffAlt * 1.5));
             document.getElementById('moonElevGauge').style.width = `${gaugePct}%`;
+        }
+
+        function applyMoonHardwareFocus(val) {
+            state.moonFocus = Math.max(0, Math.min(1, val));
+            if (state.videoTrack && state.capabilities && state.capabilities.focusDistance) {
+                const fd = state.capabilities.focusDistance;
+                const dist = fd.min + state.moonFocus * (fd.max - fd.min);
+                state.videoTrack.applyConstraints({
+                    advanced: [{ focusMode: 'manual', focusDistance: dist }]
+                }).catch(() => {});
+            }
+        }
+
+        function syncMoonZoomSlider() {
+            const sl = document.getElementById('moonZoomSlider');
+            const valEl = document.getElementById('moonZoomVal');
+            if (sl && valEl) {
+                sl.value = Math.min(100, Math.max(1, state.targetZoom));
+                valEl.textContent = `${state.targetZoom.toFixed(1)}x`;
+            }
+        }
+
+        function syncMoonFineSliders() {
+            syncMoonZoomSlider();
+            document.getElementById('moonEvSlider').value = state.moonEv;
+            document.getElementById('moonEvVal').textContent = state.moonEv.toFixed(1);
+            document.getElementById('moonFocusSlider').value = state.moonFocus;
+            document.getElementById('moonFocusVal').textContent = state.moonFocus >= 0.96 ? '∞' : state.moonFocus.toFixed(2);
+            document.getElementById('moonCraterSlider').value = state.moonCrater;
+            document.getElementById('moonCraterVal').textContent = `${state.moonCrater}%`;
         }
 
         function attachOrientationListener() {
@@ -2508,7 +2713,7 @@
             const img = state.editorSourceImg;
             if (!img) return;
             const rot90 = state.editorRotate % 180 !== 0;
-            const maxDim = 1600;
+            const maxDim = 2160;
             const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
             const w = Math.round((rot90 ? img.height : img.width) * scale);
             const h = Math.round((rot90 ? img.width : img.height) * scale);
@@ -2582,7 +2787,11 @@
             }
         }
 
-        function switchMode(newMode) {
+        async function switchMode(newMode) {
+            if (state.mode === newMode) return;
+            const prevStill = isStillMode(state.mode);
+            const nextStill = isStillMode(newMode);
+
             if (state.isRecording) stopVideoRecording();
             if (state.leActive) finishLongExposure();
             state.mode = newMode;
@@ -2606,11 +2815,18 @@
 
             if (newMode === 'moon') {
                 resetGimbalState();
+                syncMoonFineSliders();
+                applyMoonHardwareFocus(state.moonFocus);
                 updateMoonHud();
             }
 
             updateShutterStyle();
             updateTelemetryUI();
+
+            // Re-negotiate camera stream if switching between 4K still modes and FPS video modes
+            if (prevStill !== nextStill) {
+                await startCamera();
+            }
         }
 
         document.querySelectorAll('.mode-btn').forEach(btn => {
@@ -2665,7 +2881,7 @@
         // Settings Bar & Controls
         function syncSettingsButtonsUI() {
             document.querySelectorAll('.res-btn').forEach(b => {
-                const active = parseInt(b.dataset.res, 10) === state.desiredHeight;
+                const active = parseInt(b.dataset.res, 10) === state.videoDesiredHeight;
                 b.className = `res-btn px-2.5 py-1 rounded-full font-semibold ${active ? 'bg-[#FFD60A] text-black' : 'text-white/70'}`;
             });
             document.querySelectorAll('.fps-btn').forEach(b => {
@@ -2680,9 +2896,10 @@
 
         document.querySelectorAll('.res-btn').forEach(btn => {
             btn.addEventListener('click', () => {
-                state.desiredHeight = parseInt(btn.dataset.res, 10);
+                state.videoDesiredHeight = parseInt(btn.dataset.res, 10);
                 syncSettingsButtonsUI();
-                startCamera();
+                if (!isStillMode()) startCamera();
+                else showToast(`動画解像度を ${btn.textContent} に設定（静止画は自動4K）`);
             });
         });
 
@@ -2690,7 +2907,8 @@
             btn.addEventListener('click', () => {
                 state.desiredFps = parseInt(btn.dataset.fps, 10);
                 syncSettingsButtonsUI();
-                startCamera();
+                if (!isStillMode()) startCamera();
+                else showToast(`動画FPSを ${btn.textContent} に設定（静止画は自動4K）`);
             });
         });
 
@@ -2803,7 +3021,7 @@
             });
         });
 
-        // Moon HUD Controls
+        // Moon HUD & Fine-Tuning Controls
         document.getElementById('moonCompassPermBtn').addEventListener('click', async () => {
             if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
                 try {
@@ -2825,14 +3043,56 @@
             }
         });
 
-        document.getElementById('moonAutoAfAeBtn').addEventListener('click', () => {
-            const now = performance.now();
-            if (now - state.moonAfDebounce < 800) return;
-            state.moonAfDebounce = now;
-            state.moonGain = 0.72;
-            state.evCompensation = -0.8;
-            document.getElementById('evSlider').value = -0.8;
-            showToast('月面クレーター最適露出・AFを適用');
+        document.getElementById('moonAutoOptToggleBtn').addEventListener('click', (e) => {
+            state.moonAutoOpt = !state.moonAutoOpt;
+            const btn = e.currentTarget;
+            btn.innerHTML = `<i class="fa-solid fa-wand-magic-sparkles mr-1"></i>月自動認識・最適調整 ${state.moonAutoOpt ? 'ON' : 'OFF'}`;
+            btn.className = state.moonAutoOpt
+                ? 'px-2.5 py-1 rounded-full text-[10px] font-bold bg-[#FFD60A] text-black active:scale-95'
+                : 'px-2.5 py-1 rounded-full text-[10px] font-semibold glass-pill text-white/75 active:scale-95';
+        });
+
+        document.getElementById('moonZoomSlider').addEventListener('input', (e) => setZoomValue(parseFloat(e.target.value)));
+        document.getElementById('moonZoomMinus').addEventListener('click', () => setZoomValue(state.targetZoom - (state.targetZoom > 10 ? 2 : 0.5)));
+        document.getElementById('moonZoomPlus').addEventListener('click', () => setZoomValue(state.targetZoom + (state.targetZoom >= 10 ? 2 : 0.5)));
+
+        document.getElementById('moonEvSlider').addEventListener('input', (e) => {
+            state.moonEv = parseFloat(e.target.value);
+            syncMoonFineSliders();
+        });
+        document.getElementById('moonEvMinus').addEventListener('click', () => {
+            state.moonEv = Math.max(-4, Math.round((state.moonEv - 0.1) * 10) / 10);
+            syncMoonFineSliders();
+        });
+        document.getElementById('moonEvPlus').addEventListener('click', () => {
+            state.moonEv = Math.min(1, Math.round((state.moonEv + 0.1) * 10) / 10);
+            syncMoonFineSliders();
+        });
+
+        document.getElementById('moonFocusSlider').addEventListener('input', (e) => {
+            applyMoonHardwareFocus(parseFloat(e.target.value));
+            syncMoonFineSliders();
+        });
+        document.getElementById('moonFocusMinus').addEventListener('click', () => {
+            applyMoonHardwareFocus(state.moonFocus - 0.02);
+            syncMoonFineSliders();
+        });
+        document.getElementById('moonFocusPlus').addEventListener('click', () => {
+            applyMoonHardwareFocus(state.moonFocus + 0.02);
+            syncMoonFineSliders();
+        });
+
+        document.getElementById('moonCraterSlider').addEventListener('input', (e) => {
+            state.moonCrater = parseInt(e.target.value, 10);
+            syncMoonFineSliders();
+        });
+        document.getElementById('moonCraterMinus').addEventListener('click', () => {
+            state.moonCrater = Math.max(0, state.moonCrater - 5);
+            syncMoonFineSliders();
+        });
+        document.getElementById('moonCraterPlus').addEventListener('click', () => {
+            state.moonCrater = Math.min(100, state.moonCrater + 5);
+            syncMoonFineSliders();
         });
 
         // Gallery, Viewer & Editor Modal Buttons
