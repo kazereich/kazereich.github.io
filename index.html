@@ -230,21 +230,27 @@
                     <i class="fa-solid fa-volume-xmark mr-1"></i>動画音声 OFF
                 </button>
                 <button id="gimbalCycleBtn" class="px-2.5 py-1 rounded-full bg-[#FFD60A] text-black font-bold active:scale-95">
-                    <i class="fa-solid fa-hand-sparkles mr-1"></i>超強力
+                    <i class="fa-solid fa-hand-sparkles mr-1"></i>AR超強力
                 </button>
             </div>
 
             <!-- Second Row: Left 2D Gimbal Vector HUD & Pan Reset | Right Aspect-Accurate Wide PiP -->
             <div class="flex items-start justify-between gap-2">
                 <div class="flex flex-col gap-1.5 pointer-events-auto">
-                    <button id="gimbalHudIndicator" class="glass-pill rounded-full px-2.5 py-1 flex items-center gap-2 text-[10px] font-mono w-fit active:scale-95">
-                        <div class="relative w-5 h-5 rounded-full border border-emerald-400/60 bg-black/60 flex items-center justify-center">
-                            <div class="w-1 h-1 rounded-full bg-white/30"></div>
-                            <div id="gimbalVectorDot" class="absolute w-2 h-2 rounded-full bg-[#FFD60A] shadow-[0_0_6px_#FFD60A]"></div>
-                        </div>
-                        <span id="gimbalHudLabel" class="text-emerald-300 font-bold">GIMBAL 超強力</span>
-                        <span id="gimbalLockPct" class="text-[#FFD60A] font-bold">100%</span>
-                    </button>
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                        <button id="gimbalHudIndicator" class="glass-pill rounded-full px-2.5 py-1 flex items-center gap-2 text-[10px] font-mono w-fit active:scale-95">
+                            <div class="relative w-5 h-5 rounded-full border border-emerald-400/60 bg-black/60 flex items-center justify-center">
+                                <div class="w-1 h-1 rounded-full bg-white/30"></div>
+                                <div id="gimbalVectorDot" class="absolute w-2 h-2 rounded-full bg-[#FFD60A] shadow-[0_0_6px_#FFD60A]"></div>
+                            </div>
+                            <span id="gimbalHudLabel" class="text-emerald-300 font-bold">AR超強力</span>
+                            <span id="gimbalStateBadge" class="px-1.5 py-0.5 rounded-full bg-sky-500/25 text-sky-300 font-sans font-bold text-[9px]">静止ロック</span>
+                            <span id="gimbalLockPct" class="text-[#FFD60A] font-bold">100%</span>
+                        </button>
+                        <button id="arSensorPermBtn" class="glass-pill rounded-full px-2.5 py-1 text-[10px] font-bold text-sky-300 active:scale-95 transition">
+                            <i class="fa-solid fa-compass-drafting mr-1"></i>ARセンサー許可
+                        </button>
+                    </div>
                     <button id="panResetHud" class="hidden glass-pill rounded-full px-3 py-1 text-[10px] font-bold text-[#FFD60A] w-fit active:scale-95">
                         <i class="fa-solid fa-crosshairs mr-1"></i>中央リセット
                     </button>
@@ -723,470 +729,117 @@
             isTripodLocked: false,
             lastGyroTime: 0,
 
-            // Recording
-            isRecording: false,
-            mediaRecorder: null,
-            recordedChunks: [],
-            recStartTime: 0,
-            recTimerInterval: null,
+            // AR Motion-Gated IMU & One-Euro Filter State
+            arSensorGranted: false,
+            arMotionState: 'STATIC', // 'STATIC' | 'ACTIVE' | 'PAN'
+            gyroRateAlpha: 0, // deg/s (yaw)
+            gyroRateBeta: 0,  // deg/s (pitch)
+            gyroRateGamma: 0, // deg/s (roll)
+            gyroMagDegPerSec: 0,
+            accelMag: 0,
+            staticHoldFrames: 0,
+            panHoldFrames: 0,
+            frozenStabX: 0,
+            frozenStabY: 0,
+            frozenRollDeg: 0,
+// ... existing code ... -->
+        // ====================================================================
+        // 5. AR MOTION-GATED VIRTUAL GIMBAL PRO + ONE-EURO ADAPTIVE FILTER
+        // ====================================================================
+        class OneEuroFilter {
+            constructor(minCutoff = 0.25, beta = 0.04, dCutoff = 1.0) {
+                this.minCutoff = minCutoff;
+                this.beta = beta;
+                this.dCutoff = dCutoff;
+                this.xPrev = null;
+                this.dxPrev = 0;
+                this.tPrev = null;
+            }
+            alpha(cutoff, dt) {
+                const tau = 1.0 / (2 * Math.PI * cutoff);
+                return 1.0 / (1.0 + tau / Math.max(0.001, dt));
+            }
+            filter(x, tSec) {
+                if (this.xPrev === null || this.tPrev === null) {
+                    this.xPrev = x;
+                    this.dxPrev = 0;
+                    this.tPrev = tSec;
+                    return x;
+                }
+                const dt = Math.max(0.001, Math.min(0.1, tSec - this.tPrev));
+                this.tPrev = tSec;
 
-            // AI Auto-Tracking (Camera Frame vs Bounding Box Occupancy)
-            cocoModel: null,
-            aiLoopRunning: false,
-            detections: [],
-            lockedTarget: null,
-            autoCenter: true,
-            autoDistZoom: true,
-            desiredFramingOcc: 0.52,
-            prevFallbackLuma: null,
-            lastRenderedBoxes: [],
+                const dx = (x - this.xPrev) / dt;
+                const aD = this.alpha(this.dCutoff, dt);
+                const dxHat = aD * dx + (1 - aD) * this.dxPrev;
+                this.dxPrev = dxHat;
 
-            // Long Exposure
-            leMode: 'trails',
-            leDuration: 4,
-            leActive: false,
-            leStartTime: 0,
-            leFrameCount: 0,
-            leAccumBuffer: null,
-
-            // Moon Mode
-            userLat: 34.48,
-            userLon: 135.55,
-            deviceHeading: null,
-            devicePitch: 30,
-            deviceRoll: 0,
-            moonAzimuth: 180,
-            moonAltitude: 35,
-            moonAutoOpt: true,
-            moonEv: -1.2,
-            moonFocus: 1.0,
-            moonCrater: 65,
-            moonDetected: null,
-            lastMoonScanTime: 0,
-
-            // Library, Pinch-Zoom Viewer & iPhone Photo Editor
-            db: null,
-            mediaList: [],
-            selectMode: false,
-            selectedIds: new Set(),
-            currentViewerItem: null,
-            viewerObjectUrl: null,
-            viewerZoom: 1,
-            viewerPanX: 0,
-            viewerPanY: 0,
-            editorSourceImg: null,
-            editorProxyCanvas: null,
-            editorItem: null,
-            editorTab: 'adjust',
-            editorCompareOriginal: false,
-            editorRotate: 0,
-            editorFlipX: false,
-            editorFlipY: false,
-            editorCropAspect: 'free',
-            editorPreset: 'original',
-            editorActiveParam: 'auto',
-            editorParams: {}
-        };
-
-        function isStillMode(mode = state.mode) {
-            return mode === 'photo' || mode === 'longexp' || mode === 'moon';
+                const cutoff = this.minCutoff + this.beta * Math.abs(dxHat);
+                const aX = this.alpha(cutoff, dt);
+                const xHat = aX * x + (1 - aX) * this.xPrev;
+                this.xPrev = xHat;
+                return xHat;
+            }
+            reset(val = 0) {
+                this.xPrev = val;
+                this.dxPrev = 0;
+                this.tPrev = null;
+            }
         }
 
-        function isVideoReady() {
-            return state.isCameraReady && rawVideo.readyState >= 2 && rawVideo.videoWidth > 0 && rawVideo.videoHeight > 0;
-        }
+        const oneEuroX = new OneEuroFilter(0.25, 0.04, 1.0);
+        const oneEuroY = new OneEuroFilter(0.25, 0.04, 1.0);
+        const oneEuroRoll = new OneEuroFilter(0.2, 0.02, 1.0);
 
-        // ====================================================================
-        // 1. SINGLETON TOAST
-        // ====================================================================
-        let toastTimer = null;
-        function showToast(msg, duration = 1900) {
-            const el = document.getElementById('singletonToast');
-            if (!el) return;
-            el.textContent = msg;
-            el.style.opacity = '1';
-            clearTimeout(toastTimer);
-            toastTimer = setTimeout(() => { el.style.opacity = '0'; }, duration);
-        }
-
-        // ====================================================================
-        // 2. INDEXEDDB + LOCALSTORAGE PERSISTENCE
-        // ====================================================================
-        function initDB() {
-            return new Promise((resolve) => {
-                try {
-                    const req = indexedDB.open('SilentProCameraDB_v5', 1);
-                    req.onupgradeneeded = (e) => {
-                        const db = e.target.result;
-                        if (!db.objectStoreNames.contains('media')) {
-                            db.createObjectStore('media', { keyPath: 'id' });
-                        }
-                    };
-                    req.onsuccess = (e) => {
-                        state.db = e.target.result;
-                        loadMediaList().then(resolve);
-                    };
-                    req.onerror = () => { loadLocalStorageFallback(); resolve(); };
-                } catch {
-                    loadLocalStorageFallback();
-                    resolve();
+        function attachDeviceMotionListener() {
+            if (window._arMotionAttached) return;
+            window._arMotionAttached = true;
+            window.addEventListener('devicemotion', (e) => {
+                const rot = e.rotationRate;
+                const acc = e.acceleration;
+                const now = performance.now();
+                if (rot && (rot.alpha !== null || rot.beta !== null || rot.gamma !== null)) {
+                    state.arSensorGranted = true;
+                    state.gyroRateAlpha = rot.alpha || 0;
+                    state.gyroRateBeta = rot.beta || 0;
+                    state.gyroRateGamma = rot.gamma || 0;
+                    state.gyroMagDegPerSec = Math.hypot(state.gyroRateAlpha, state.gyroRateBeta, state.gyroRateGamma);
+                    state.lastGyroTime = now;
+                    const permBtn = document.getElementById('arSensorPermBtn');
+                    if (permBtn) permBtn.classList.add('hidden');
+                }
+                if (acc && (acc.x !== null || acc.y !== null || acc.z !== null)) {
+                    state.accelMag = Math.hypot(acc.x || 0, acc.y || 0, acc.z || 0);
                 }
             });
         }
 
-        function deduplicateMediaList(items) {
-            const map = new Map();
-            for (const item of items) {
-                if (item && item.id) map.set(item.id, item);
-            }
-            return Array.from(map.values()).sort((a, b) => b.timestamp - a.timestamp);
-        }
-
-        function dataUrlToArrayBuffer(dataUrl) {
-            const parts = dataUrl.split(',');
-            const bin = atob(parts[1] || '');
-            const buf = new ArrayBuffer(bin.length);
-            const view = new Uint8Array(buf);
-            for (let i = 0; i < bin.length; i++) view[i] = bin.charCodeAt(i);
-            return buf;
-        }
-
-        function dataUrlToBlob(dataUrl) {
-            const parts = dataUrl.split(',');
-            const mime = (parts[0].match(/:(.*?);/) || [])[1] || 'image/jpeg';
-            return new Blob([dataUrlToArrayBuffer(dataUrl)], { type: mime });
-        }
-
-        function getRecordBlob(record) {
-            if (!record) return null;
-            if (record.arrayBuffer instanceof ArrayBuffer) {
-                return new Blob([record.arrayBuffer], { type: record.mimeType || (record.type === 'video' ? 'video/webm' : 'image/jpeg') });
-            }
-            if (record.blob instanceof Blob) return record.blob;
-            if (record.dataUrl) return dataUrlToBlob(record.dataUrl);
-            return null;
-        }
-
-        function getRecordImageSrc(record) {
-            if (!record) return null;
-            if (record.dataUrl && record.type === 'photo') return { src: record.dataUrl, revoke: false };
-            if (record.thumbDataUrl) return { src: record.thumbDataUrl, revoke: false };
-            const blob = getRecordBlob(record);
-            if (blob && record.type === 'photo') return { src: URL.createObjectURL(blob), revoke: true };
-            return null;
-        }
-
-        function saveLocalStorageFallback() {
+        async function requestArSensorPermission() {
+            let granted = false;
             try {
-                const lightList = state.mediaList.slice(0, 8).map(m => ({
-                    id: m.id, type: m.type,
-                    dataUrl: m.type === 'photo' ? m.dataUrl : undefined,
-                    thumbDataUrl: m.thumbDataUrl, mimeType: m.mimeType,
-                    duration: m.duration, timestamp: m.timestamp,
-                    width: m.width, height: m.height, zoom: m.zoom, mode: m.mode, edited: m.edited
-                }));
-                localStorage.setItem('SilentProCameraFallback', JSON.stringify(lightList));
-            } catch {}
-        }
-
-        function loadLocalStorageFallback() {
-            try {
-                const raw = localStorage.getItem('SilentProCameraFallback');
-                if (raw) {
-                    const parsed = JSON.parse(raw);
-                    if (Array.isArray(parsed)) {
-                        state.mediaList = deduplicateMediaList(parsed);
-                        updateGalleryThumbButton();
-                    }
-                }
-            } catch {}
-        }
-
-        function loadMediaList() {
-            return new Promise((resolve) => {
-                if (!state.db) { loadLocalStorageFallback(); return resolve(state.mediaList); }
-                try {
-                    const tx = state.db.transaction('media', 'readonly');
-                    const req = tx.objectStore('media').getAll();
-                    req.onsuccess = () => {
-                        const rows = req.result || [];
-                        if (rows.length > 0) state.mediaList = deduplicateMediaList(rows);
-                        else loadLocalStorageFallback();
-                        updateGalleryThumbButton();
-                        resolve(state.mediaList);
-                    };
-                    req.onerror = () => { loadLocalStorageFallback(); resolve(state.mediaList); };
-                } catch { loadLocalStorageFallback(); resolve(state.mediaList); }
-            });
-        }
-
-        function saveMediaRecord(record) {
-            state.mediaList = deduplicateMediaList([record, ...state.mediaList]);
-            updateGalleryThumbButton();
-            saveLocalStorageFallback();
-            return new Promise((resolve) => {
-                if (!state.db) return resolve(record);
-                try {
-                    const tx = state.db.transaction('media', 'readwrite');
-                    tx.objectStore('media').put(record);
-                    tx.oncomplete = () => resolve(record);
-                    tx.onerror = () => resolve(record);
-                } catch { resolve(record); }
-            });
-        }
-
-        function deleteMediaRecords(ids) {
-            const idSet = new Set(ids);
-            state.mediaList = state.mediaList.filter(item => !idSet.has(item.id));
-            updateGalleryThumbButton();
-            saveLocalStorageFallback();
-            return new Promise((resolve) => {
-                if (!state.db || !ids.length) return resolve();
-                try {
-                    const tx = state.db.transaction('media', 'readwrite');
-                    const store = tx.objectStore('media');
-                    ids.forEach(id => store.delete(id));
-                    tx.oncomplete = () => resolve();
-                    tx.onerror = () => resolve();
-                } catch { resolve(); }
-            });
-        }
-
-        let thumbObjUrl = null;
-        function updateGalleryThumbButton() {
-            const img = document.getElementById('galleryThumbImg');
-            const icon = document.getElementById('galleryThumbIcon');
-            const badge = document.getElementById('galleryCountBadge');
-            if (thumbObjUrl) { URL.revokeObjectURL(thumbObjUrl); thumbObjUrl = null; }
-            if (state.mediaList.length > 0) {
-                const thumb = getRecordImageSrc(state.mediaList[0]);
-                if (thumb) {
-                    if (thumb.revoke) thumbObjUrl = thumb.src;
-                    img.src = thumb.src;
-                    img.classList.remove('hidden');
-                    icon.classList.add('hidden');
-                }
-                badge.textContent = state.mediaList.length;
-                badge.classList.remove('hidden');
-            } else {
-                img.classList.add('hidden');
-                icon.classList.remove('hidden');
-                badge.classList.add('hidden');
-            }
-        }
-
-        // ====================================================================
-        // 3. CAMERA STREAM INITIALIZATION (4K Stills / 60fps Video)
-        // ====================================================================
-        async function startCamera() {
-            if (state.stream) {
-                state.stream.getTracks().forEach(t => t.stop());
-                state.stream = null;
-            }
-            state.isCameraReady = false;
-            resetGimbalState();
-
-            const stillMode = isStillMode();
-            const needAudio = !stillMode && state.recordAudio;
-
-            const tryGetStream = async (width, height, fpsConstraint) => {
-                const videoConstraint = {
-                    facingMode: { ideal: state.facingMode },
-                    width: { ideal: width },
-                    height: { ideal: height }
-                };
-                if (fpsConstraint) videoConstraint.frameRate = fpsConstraint;
-                return navigator.mediaDevices.getUserMedia({ audio: needAudio, video: videoConstraint });
-            };
-
-            let stream = null;
-            try {
-                if (stillMode) {
-                    try { stream = await tryGetStream(3840, 2160, null); }
-                    catch { stream = await tryGetStream(1920, 1080, null); }
+                if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
+                    const res = await DeviceMotionEvent.requestPermission();
+                    if (res === 'granted') granted = true;
                 } else {
-                    try { stream = await tryGetStream(1920, 1080, { ideal: 60, min: 50 }); }
-                    catch {
-                        try { stream = await tryGetStream(1920, 1080, { ideal: 60 }); }
-                        catch { stream = await tryGetStream(1280, 720, { ideal: 60 }); }
-                    }
+                    granted = true;
+                }
+                if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+                    await DeviceOrientationEvent.requestPermission().catch(() => {});
                 }
             } catch {
-                try {
-                    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: state.facingMode }, audio: false });
-                } catch {
-                    showToast('カメラへのアクセスを許可してください', 3500);
-                    return;
-                }
+                showToast('ARセンサー許可が拒否されました');
+                return;
             }
-
-            state.stream = stream;
-            state.videoTrack = stream.getVideoTracks()[0];
-            rawVideo.srcObject = stream;
-
-            await new Promise(res => {
-                rawVideo.onloadedmetadata = () => { rawVideo.play().catch(() => {}); res(); };
-            });
-
-            const settings = state.videoTrack.getSettings ? state.videoTrack.getSettings() : {};
-            const caps = state.videoTrack.getCapabilities ? state.videoTrack.getCapabilities() : {};
-            state.capabilities = caps;
-            state.actualWidth = settings.width || rawVideo.videoWidth || 1920;
-            state.actualHeight = settings.height || rawVideo.videoHeight || 1080;
-            state.actualFps = Math.round(settings.frameRate || (stillMode ? 30 : 60));
-
-            if (caps.zoom && typeof caps.zoom.min === 'number' && typeof caps.zoom.max === 'number') {
-                state.hasHwZoom = true;
-                state.hwZoomMin = caps.zoom.min;
-                state.hwZoomMax = caps.zoom.max;
-                state.hasUltraWide = caps.zoom.min <= 0.6;
-                state.minZoom = state.hasUltraWide ? 0.5 : 1.0;
-                state.appliedHwZoom = settings.zoom || 1.0;
-            } else {
-                state.hasHwZoom = false;
-                state.hasUltraWide = false;
-                state.hwZoomMin = 1.0;
-                state.hwZoomMax = 1.0;
-                state.minZoom = 1.0;
-                state.appliedHwZoom = 1.0;
+            if (granted) {
+                attachDeviceMotionListener();
+                attachOrientationListener();
+                state.arSensorGranted = true;
+                const permBtn = document.getElementById('arSensorPermBtn');
+                if (permBtn) permBtn.classList.add('hidden');
+                showToast('ARモーションセンサー有効化');
             }
-
-            if (state.mode === 'moon') applyMoonHardwareFocus(state.moonFocus);
-
-            state.targetZoom = Math.max(state.minZoom, Math.min(state.maxZoom, state.targetZoom));
-            state.currentZoom = state.targetZoom;
-            state.isCameraReady = true;
-
-            buildZoomPills();
-            updateTelemetryUI();
-            document.getElementById('pipBaseBadge').textContent = state.hasUltraWide ? '0.5x' : '1.0x';
-            startRenderLoop();
         }
 
-        // ====================================================================
-        // 4. SHARED SINGLE-SOURCE GEOMETRY ENGINE (computeRenderGeometry)
-        // ====================================================================
-        function computeRenderGeometry(srcW, srcH, dstW, dstH, zoom, panX, panY, stabDx, stabDy) {
-            const safeSrcW = Math.max(1, srcW);
-            const safeSrcH = Math.max(1, srcH);
-            const safeDstW = Math.max(1, dstW);
-            const safeDstH = Math.max(1, dstH);
-
-            // Compute active viewport box inside dstW x dstH based on aspectMode
-            let vpW = safeDstW;
-            let vpH = safeDstH;
-            if (state.aspectMode !== 'full') {
-                let targetAr = safeDstW / safeDstH;
-                if (state.aspectMode === '4:3') targetAr = safeDstH >= safeDstW ? 3 / 4 : 4 / 3;
-                else if (state.aspectMode === '16:9') targetAr = safeDstH >= safeDstW ? 9 / 16 : 16 / 9;
-                else if (state.aspectMode === '1:1') targetAr = 1;
-
-                if (safeDstW / safeDstH > targetAr) {
-                    vpH = safeDstH;
-                    vpW = Math.round(safeDstH * targetAr);
-                } else {
-                    vpW = safeDstW;
-                    vpH = Math.round(safeDstW / targetAr);
-                }
-            }
-            const vpX = Math.round((safeDstW - vpW) / 2);
-            const vpY = Math.round((safeDstH - vpH) / 2);
-
-            const hwFactor = state.hasHwZoom ? Math.max(0.5, state.appliedHwZoom) : 1.0;
-            const digitalZoom = Math.max(1.0, zoom / hwFactor);
-            const overscan = getGimbalOverscan();
-            const effZoom = digitalZoom * overscan;
-
-            // Cover fit inside viewport
-            const srcAr = safeSrcW / safeSrcH;
-            const vpAr = vpW / vpH;
-            let baseCropW = safeSrcW;
-            let baseCropH = safeSrcH;
-            if (srcAr > vpAr) {
-                baseCropW = safeSrcH * vpAr;
-            } else {
-                baseCropH = safeSrcW / vpAr;
-            }
-
-            const cropW = Math.max(2, baseCropW / effZoom);
-            const cropH = Math.max(2, baseCropH / effZoom);
-
-            // Pan + Stabilization offset in source coordinates
-            const maxShiftX = Math.max(0, (safeSrcW - cropW) / 2);
-            const maxShiftY = Math.max(0, (safeSrcH - cropH) / 2);
-
-            let cx = safeSrcW / 2 + panX * safeSrcW + stabDx * safeSrcW;
-            let cy = safeSrcH / 2 + panY * safeSrcH + stabDy * safeSrcH;
-
-            cx = Math.max(cropW / 2, Math.min(safeSrcW - cropW / 2, cx));
-            cy = Math.max(cropH / 2, Math.min(safeSrcH - cropH / 2, cy));
-
-            return {
-                sx: cx - cropW / 2,
-                sy: cy - cropH / 2,
-                sw: cropW,
-                sh: cropH,
-                dx: vpX,
-                dy: vpY,
-                dw: vpW,
-                dh: vpH,
-                digitalZoom,
-                overscan,
-                effZoom,
-                maxShiftX,
-                maxShiftY
-            };
-        }
-
-        function drawFrameToContext(ctx, dstW, dstH, isFullResCapture = false) {
-            if (!isVideoReady() || dstW <= 0 || dstH <= 0) return;
-
-            const vw = rawVideo.videoWidth;
-            const vh = rawVideo.videoHeight;
-            const activeStab = isGimbalActive();
-            const stabDx = activeStab ? state.smoothGimbalNormX : 0;
-            const stabDy = activeStab ? state.smoothGimbalNormY : 0;
-            const rollDeg = activeStab ? (-state.smoothGimbalRollDeg) : 0;
-
-            const g = computeRenderGeometry(vw, vh, dstW, dstH, state.currentZoom, state.panX, state.panY, stabDx, stabDy);
-
-            ctx.save();
-            ctx.fillStyle = '#000000';
-            ctx.fillRect(0, 0, dstW, dstH);
-
-            // Clip to active aspect viewport
-            ctx.beginPath();
-            ctx.rect(g.dx, g.dy, g.dw, g.dh);
-            ctx.clip();
-
-            ctx.imageSmoothingEnabled = true;
-            ctx.imageSmoothingQuality = isFullResCapture ? 'high' : 'medium';
-
-            if (state.mode === 'moon') {
-                const moonBri = Math.max(15, Math.round(100 + state.moonEv * 22));
-                const moonCon = Math.round(108 + state.moonCrater * 0.72);
-                ctx.filter = `brightness(${moonBri}%) contrast(${moonCon}%) saturate(86%)`;
-            } else {
-                const evBri = 100 + state.evCompensation * 28;
-                if (isFullResCapture && state.currentZoom > 2.0) {
-                    const zoomBoost = Math.min(12, (state.currentZoom - 2.0) * 0.45);
-                    ctx.filter = `brightness(${evBri}%) contrast(${(104 + zoomBoost).toFixed(1)}%) saturate(104%)`;
-                } else {
-                    ctx.filter = state.evCompensation !== 0 ? `brightness(${evBri}%)` : 'none';
-                }
-            }
-
-            ctx.translate(g.dx + g.dw / 2, g.dy + g.dh / 2);
-            if (rollDeg !== 0) ctx.rotate((rollDeg * Math.PI) / 180);
-            if (state.facingMode === 'user') ctx.scale(-1, 1);
-
-            ctx.drawImage(rawVideo, g.sx, g.sy, g.sw, g.sh, -g.dw / 2, -g.dh / 2, g.dw, g.dh);
-            ctx.restore();
-        }
-
-        // ====================================================================
-        // 5. ZERO-ALLOCATION VIRTUAL GIMBAL PRO + 15x-100x TRIPOD LOCK
-        // ====================================================================
         function isGimbalActive() {
             return state.gimbalMode !== 'off' && state.mode !== 'moon';
         }
@@ -1203,17 +856,39 @@
             state.gimbalRollDeg = 0;
             state.smoothGimbalNormX = 0; state.smoothGimbalNormY = 0;
             state.smoothGimbalRollDeg = 0;
+            state.frozenStabX = 0; state.frozenStabY = 0; state.frozenRollDeg = 0;
             state.gimbalLockPct = 100;
             state.hasPrevProj = false;
             state.hasAnchorProj = false;
             state.anchorDriftX = 0; state.anchorDriftY = 0;
             state.isTripodLocked = false;
+            state.arMotionState = 'STATIC';
+            state.staticHoldFrames = 0;
+            state.panHoldFrames = 0;
+            oneEuroX.reset(0);
+            oneEuroY.reset(0);
+            oneEuroRoll.reset(0);
         }
 
         function resetTripodAnchor() {
             state.hasAnchorProj = false;
             state.anchorDriftX = 0;
             state.anchorDriftY = 0;
+        }
+
+        function updateGimbalStateBadgeUI() {
+            const badge = document.getElementById('gimbalStateBadge');
+            if (!badge) return;
+            if (state.arMotionState === 'STATIC') {
+                badge.textContent = '静止ロック';
+                badge.className = 'px-1.5 py-0.5 rounded-full bg-sky-500/25 text-sky-300 font-sans font-bold text-[9px]';
+            } else if (state.arMotionState === 'PAN') {
+                badge.textContent = 'パン追従';
+                badge.className = 'px-1.5 py-0.5 rounded-full bg-amber-500/25 text-amber-300 font-sans font-bold text-[9px]';
+            } else {
+                badge.textContent = '微小補正';
+                badge.className = 'px-1.5 py-0.5 rounded-full bg-emerald-500/25 text-emerald-300 font-sans font-bold text-[9px]';
+            }
         }
 
         function compute1DShiftZNCC(prevArr, currArr, maxLag) {
@@ -1247,13 +922,14 @@
                 if (corr > bestCorr) { bestCorr = corr; bestLag = lag; }
             }
 
+            // Sub-pixel parabolic peak interpolation: lag + 0.5*(sPrev - sNext)/(sPrev - 2*sCurr + sNext)
             let subShift = bestLag;
             const idx = bestLag + maxLag;
             if (idx > 0 && idx < maxLag * 2) {
-                const cL = znccCorrs[idx - 1], cC = znccCorrs[idx], cR = znccCorrs[idx + 1];
-                const denom = 2 * (cL - 2 * cC + cR);
+                const sPrev = znccCorrs[idx - 1], sCurr = znccCorrs[idx], sNext = znccCorrs[idx + 1];
+                const denom = sPrev - 2 * sCurr + sNext;
                 if (Math.abs(denom) > 1e-5) {
-                    subShift += Math.max(-0.5, Math.min(0.5, (cL - cR) / denom));
+                    subShift += Math.max(-0.5, Math.min(0.5, 0.5 * (sPrev - sNext) / denom));
                 }
             }
             return { shift: subShift, corr: bestCorr };
@@ -1277,6 +953,9 @@
             hud.classList.remove('hidden');
 
             try {
+                const nowMs = performance.now();
+                const nowSec = nowMs * 0.001;
+
                 flowCtx.drawImage(rawVideo, 0, 0, rawVideo.videoWidth, rawVideo.videoHeight, 0, 0, FLOW_W, FLOW_H);
                 const rgba = flowCtx.getImageData(0, 0, FLOW_W, FLOW_H).data;
 
@@ -1300,10 +979,91 @@
                     projYRight[y] = sumR;
                 }
 
+                // Step 1: Measure frame-to-frame visual shift for Motion Gate
+                let frameShiftPx = 0;
+                let frameCorr = 1.0;
+                let frameDxPx = 0;
+                let frameDyPx = 0;
+                let frameRollDeg = 0;
+
+                if (state.hasPrevProj) {
+                    const fXT = compute1DShiftZNCC(prevProjXTop, projXTop, 14);
+                    const fXB = compute1DShiftZNCC(prevProjXBot, projXBot, 14);
+                    const fYL = compute1DShiftZNCC(prevProjYLeft, projYLeft, 10);
+                    const fYR = compute1DShiftZNCC(prevProjYRight, projYRight, 10);
+                    frameCorr = Math.max(0, (fXT.corr + fXB.corr + fYL.corr + fYR.corr) * 0.25);
+                    if (frameCorr > 0.35) {
+                        frameDxPx = (fXT.shift + fXB.shift) * 0.5;
+                        frameDyPx = (fYL.shift + fYR.shift) * 0.5;
+                        frameShiftPx = Math.hypot(frameDxPx, frameDyPx);
+                        frameRollDeg = Math.max(-2.5, Math.min(2.5, Math.atan2(fYR.shift - fYL.shift, FLOW_W * 0.5) * (180 / Math.PI)));
+                    }
+                }
+
+                // Step 2: AR IMU + Visual Motion Gate Classification (STATIC / ACTIVE / PAN)
+                const hasLiveGyro = state.arSensorGranted && (nowMs - state.lastGyroTime < 500);
+                const gyroSpeed = hasLiveGyro ? state.gyroMagDegPerSec : 0;
+
+                // Hysteresis deadband thresholds (tighter exit than entry to prevent buzzing)
+                const isStaticNow = state.arMotionState === 'STATIC'
+                    ? ((!hasLiveGyro || gyroSpeed < 0.85) && frameShiftPx < 0.34)
+                    : ((!hasLiveGyro || gyroSpeed < 0.60) && frameShiftPx < 0.22);
+
+                const isPanNow = (hasLiveGyro && gyroSpeed > 14.0) || frameShiftPx > 2.4;
+
+                if (isPanNow) {
+                    state.panHoldFrames = 6;
+                    state.staticHoldFrames = 0;
+                    state.arMotionState = 'PAN';
+                } else if (isStaticNow) {
+                    state.staticHoldFrames++;
+                    state.panHoldFrames = Math.max(0, state.panHoldFrames - 1);
+                    if (state.staticHoldFrames >= 3) {
+                        if (state.arMotionState !== 'STATIC') {
+                            // Capture exact frozen offset upon entering STATIC lock
+                            state.frozenStabX = state.smoothGimbalNormX;
+                            state.frozenStabY = state.smoothGimbalNormY;
+                            state.frozenRollDeg = state.smoothGimbalRollDeg;
+                        }
+                        state.arMotionState = 'STATIC';
+                    }
+                } else {
+                    state.staticHoldFrames = 0;
+                    if (state.panHoldFrames > 0) {
+                        state.panHoldFrames--;
+                        state.arMotionState = 'PAN';
+                    } else {
+                        state.arMotionState = 'ACTIVE';
+                    }
+                }
+
                 const tripodActive = state.currentZoom >= 15.0;
                 state.isTripodLocked = tripodActive;
 
+                // Tune One-Euro filter dynamically for super-telephoto vs wide
                 if (tripodActive) {
+                    oneEuroX.minCutoff = 0.22; oneEuroX.beta = 0.035;
+                    oneEuroY.minCutoff = 0.22; oneEuroY.beta = 0.035;
+                } else {
+                    oneEuroX.minCutoff = 0.35; oneEuroX.beta = 0.05;
+                    oneEuroY.minCutoff = 0.35; oneEuroY.beta = 0.05;
+                }
+
+                // Step 3: STATIC LOCK -> Freeze offsets completely (ZERO micro-jitter at 15x-100x)
+                if (state.arMotionState === 'STATIC') {
+                    state.smoothGimbalNormX = state.frozenStabX;
+                    state.smoothGimbalNormY = state.frozenStabY;
+                    state.smoothGimbalRollDeg = state.frozenRollDeg;
+                    state.gimbalLockPct = Math.round(Math.max(85, Math.min(100, frameCorr * 100)));
+                    if (tripodActive) {
+                        tripodBadge.textContent = `🔒 三脚ロック ${Math.round(state.currentZoom)}x`;
+                        tripodBadge.classList.remove('hidden');
+                        document.getElementById('gimbalHudLabel').textContent = 'TRIPOD LOCK';
+                    } else {
+                        tripodBadge.classList.add('hidden');
+                        document.getElementById('gimbalHudLabel').textContent = state.gimbalMode === 'ultra' ? 'AR超強力' : 'AR標準';
+                    }
+                } else if (tripodActive) {
                     tripodBadge.textContent = `🔒 三脚ロック ${Math.round(state.currentZoom)}x`;
                     tripodBadge.classList.remove('hidden');
                     document.getElementById('gimbalHudLabel').textContent = 'TRIPOD LOCK';
@@ -1322,15 +1082,23 @@
                     const avgCorr = Math.max(0, (rXT.corr + rXB.corr + rYL.corr + rYR.corr) * 0.25);
                     state.gimbalLockPct = Math.round(Math.max(0, Math.min(100, avgCorr * 100)));
 
-                    if (avgCorr < 0.35) {
-                        anchorProjXTop.set(projXTop); anchorProjXBot.set(projXBot);
-                        anchorProjYLeft.set(projYLeft); anchorProjYRight.set(projYRight);
-                        state.anchorDriftX = 0; state.anchorDriftY = 0;
-                        state.smoothGimbalNormX *= 0.85; state.smoothGimbalNormY *= 0.85;
+                    if (avgCorr < 0.35 || state.arMotionState === 'PAN') {
+                        // Smoothly decay anchor during intentional pan so framing never fights user
+                        if (avgCorr < 0.35) {
+                            anchorProjXTop.set(projXTop); anchorProjXBot.set(projXBot);
+                            anchorProjYLeft.set(projYLeft); anchorProjYRight.set(projYRight);
+                            state.anchorDriftX = 0; state.anchorDriftY = 0;
+                        }
+                        state.smoothGimbalNormX = oneEuroX.filter(state.smoothGimbalNormX * 0.82, nowSec);
+                        state.smoothGimbalNormY = oneEuroY.filter(state.smoothGimbalNormY * 0.82, nowSec);
+                        state.smoothGimbalRollDeg = oneEuroRoll.filter(state.smoothGimbalRollDeg * 0.82, nowSec);
                     } else {
                         const dxNorm = ((rXT.shift + rXB.shift) * 0.5) / FLOW_W;
                         const dyNorm = ((rYL.shift + rYR.shift) * 0.5) / FLOW_H;
-                        const dRollDeg = Math.max(-3.0, Math.min(3.0, Math.atan2(rYR.shift - rYL.shift, FLOW_W * 0.5) * (180 / Math.PI)));
+
+                        // Subtle inverse gyro feed-forward when IMU is active
+                        const gyroCompX = hasLiveGyro ? (-state.gyroRateAlpha * 0.00018) : 0;
+                        const gyroCompY = hasLiveGyro ? (state.gyroRateBeta * 0.00018) : 0;
 
                         const zoomRatio = Math.min(1, (state.currentZoom - 15) / 85);
                         const driftAlpha = 0.025 - zoomRatio * 0.015;
@@ -1338,50 +1106,47 @@
                         state.anchorDriftY += (dyNorm - state.anchorDriftY) * driftAlpha;
 
                         const maxSensorShift = state.gimbalMode === 'ultra' ? 0.22 : 0.14;
-                        const targetX = maxSensorShift * Math.tanh((dxNorm - state.anchorDriftX) / maxSensorShift);
-                        const targetY = maxSensorShift * Math.tanh((dyNorm - state.anchorDriftY) / maxSensorShift);
+                        const rawTargetX = (dxNorm - state.anchorDriftX) + gyroCompX;
+                        const rawTargetY = (dyNorm - state.anchorDriftY) + gyroCompY;
+                        const targetX = maxSensorShift * Math.tanh(rawTargetX / maxSensorShift);
+                        const targetY = maxSensorShift * Math.tanh(rawTargetY / maxSensorShift);
 
-                        state.smoothGimbalNormX += (targetX - state.smoothGimbalNormX) * 0.88;
-                        state.smoothGimbalNormY += (targetY - state.smoothGimbalNormY) * 0.88;
-                        state.smoothGimbalRollDeg += (dRollDeg - state.smoothGimbalRollDeg) * 0.72;
+                        state.smoothGimbalNormX = oneEuroX.filter(targetX, nowSec);
+                        state.smoothGimbalNormY = oneEuroY.filter(targetY, nowSec);
+
+                        // Only apply roll compensation when gyro confirms actual roll motion
+                        if (!hasLiveGyro || Math.abs(state.gyroRateGamma) > 1.2) {
+                            const dRollDeg = Math.max(-2.5, Math.min(2.5, Math.atan2(rYR.shift - rYL.shift, FLOW_W * 0.5) * (180 / Math.PI)));
+                            state.smoothGimbalRollDeg = oneEuroRoll.filter(dRollDeg, nowSec);
+                        }
                     }
                 } else {
                     tripodBadge.classList.add('hidden');
-                    document.getElementById('gimbalHudLabel').textContent = state.gimbalMode === 'ultra' ? 'GIMBAL 超強力' : 'GIMBAL 標準';
+                    document.getElementById('gimbalHudLabel').textContent = state.gimbalMode === 'ultra' ? 'AR超強力' : 'AR標準';
                     state.hasAnchorProj = false;
+                    state.gimbalLockPct = Math.round(Math.max(0, Math.min(100, frameCorr * 100)));
 
-                    if (state.hasPrevProj) {
-                        const rXT = compute1DShiftZNCC(prevProjXTop, projXTop, 14);
-                        const rXB = compute1DShiftZNCC(prevProjXBot, projXBot, 14);
-                        const rYL = compute1DShiftZNCC(prevProjYLeft, projYLeft, 10);
-                        const rYR = compute1DShiftZNCC(prevProjYRight, projYRight, 10);
-                        const avgCorr = Math.max(0, (rXT.corr + rXB.corr + rYL.corr + rYR.corr) * 0.25);
-                        state.gimbalLockPct = Math.round(Math.max(0, Math.min(100, avgCorr * 100)));
+                    if (state.hasPrevProj && frameCorr > 0.35) {
+                        const normDx = Math.abs(frameDxPx) < 0.18 ? 0 : (frameDxPx / FLOW_W);
+                        const normDy = Math.abs(frameDyPx) < 0.18 ? 0 : (frameDyPx / FLOW_H);
 
-                        if (avgCorr > 0.35) {
-                            const dxPx = (rXT.shift + rXB.shift) * 0.5;
-                            const dyPx = (rYL.shift + rYR.shift) * 0.5;
-                            const dRollDeg = Math.max(-2.5, Math.min(2.5, Math.atan2(rYR.shift - rYL.shift, FLOW_W * 0.5) * (180 / Math.PI)));
+                        state.gimbalCamX += normDx;
+                        state.gimbalCamY += normDy;
 
-                            const normDx = Math.abs(dxPx) < 0.12 ? 0 : (dxPx / FLOW_W);
-                            const normDy = Math.abs(dyPx) < 0.12 ? 0 : (dyPx / FLOW_H);
+                        const followAlpha = state.arMotionState === 'PAN' ? 0.24 : 0.045;
+                        state.gimbalSmoothX += (state.gimbalCamX - state.gimbalSmoothX) * followAlpha;
+                        state.gimbalSmoothY += (state.gimbalCamY - state.gimbalSmoothY) * followAlpha;
 
-                            state.gimbalCamX += normDx;
-                            state.gimbalCamY += normDy;
-                            state.gimbalRollDeg = (state.gimbalRollDeg + dRollDeg) * 0.9;
+                        const maxMargin = state.gimbalMode === 'ultra' ? 0.088 : 0.058;
+                        const clampedX = maxMargin * Math.tanh((state.gimbalCamX - state.gimbalSmoothX) / maxMargin);
+                        const clampedY = maxMargin * Math.tanh((state.gimbalCamY - state.gimbalSmoothY) / maxMargin);
 
-                            const moveMag = Math.hypot(normDx, normDy);
-                            const followAlpha = moveMag > 0.018 ? 0.16 : 0.04;
-                            state.gimbalSmoothX += (state.gimbalCamX - state.gimbalSmoothX) * followAlpha;
-                            state.gimbalSmoothY += (state.gimbalCamY - state.gimbalSmoothY) * followAlpha;
+                        state.smoothGimbalNormX = oneEuroX.filter(clampedX, nowSec);
+                        state.smoothGimbalNormY = oneEuroY.filter(clampedY, nowSec);
 
-                            const maxMargin = state.gimbalMode === 'ultra' ? 0.088 : 0.058;
-                            const clampedX = maxMargin * Math.tanh((state.gimbalCamX - state.gimbalSmoothX) / maxMargin);
-                            const clampedY = maxMargin * Math.tanh((state.gimbalCamY - state.gimbalSmoothY) / maxMargin);
-
-                            state.smoothGimbalNormX += (clampedX - state.smoothGimbalNormX) * 0.75;
-                            state.smoothGimbalNormY += (clampedY - state.smoothGimbalNormY) * 0.75;
-                            state.smoothGimbalRollDeg += (Math.max(-3.0, Math.min(3.0, state.gimbalRollDeg)) - state.smoothGimbalRollDeg) * 0.55;
+                        if (!hasLiveGyro || Math.abs(state.gyroRateGamma) > 1.2) {
+                            state.gimbalRollDeg = (state.gimbalRollDeg + frameRollDeg) * 0.88;
+                            state.smoothGimbalRollDeg = oneEuroRoll.filter(Math.max(-3.0, Math.min(3.0, state.gimbalRollDeg)), nowSec);
                         }
                     }
                 }
@@ -1390,6 +1155,7 @@
                 prevProjYLeft.set(projYLeft); prevProjYRight.set(projYRight);
                 state.hasPrevProj = true;
 
+                updateGimbalStateBadgeUI();
                 const dot = document.getElementById('gimbalVectorDot');
                 const pct = document.getElementById('gimbalLockPct');
                 const maxM = tripodActive ? 0.22 : (state.gimbalMode === 'ultra' ? 0.088 : 0.058);
@@ -3462,14 +3228,14 @@
             const hudLbl = document.getElementById('gimbalHudLabel');
             if (state.gimbalMode === 'ultra') {
                 btn.className = 'px-2.5 py-1 rounded-full bg-[#FFD60A] text-black font-bold active:scale-95';
-                btn.innerHTML = '<i class="fa-solid fa-hand-sparkles mr-1"></i>超強力';
-                hudLbl.textContent = 'GIMBAL 超強力';
-                showToast('Virtual Gimbal PRO: 超強力');
+                btn.innerHTML = '<i class="fa-solid fa-hand-sparkles mr-1"></i>AR超強力';
+                hudLbl.textContent = 'AR超強力';
+                showToast('AR Virtual Gimbal PRO: 超強力');
             } else if (state.gimbalMode === 'standard') {
                 btn.className = 'px-2.5 py-1 rounded-full bg-emerald-400 text-black font-bold active:scale-95';
-                btn.innerHTML = '<i class="fa-solid fa-hand-sparkles mr-1"></i>標準';
-                hudLbl.textContent = 'GIMBAL 標準';
-                showToast('Virtual Gimbal PRO: 標準');
+                btn.innerHTML = '<i class="fa-solid fa-hand-sparkles mr-1"></i>AR標準';
+                hudLbl.textContent = 'AR標準';
+                showToast('AR Virtual Gimbal PRO: 標準');
             } else {
                 btn.className = 'px-2.5 py-1 rounded-full bg-white/10 text-white/75 font-semibold active:scale-95';
                 btn.innerHTML = '<i class="fa-solid fa-hand-sparkles mr-1"></i>OFF';
@@ -3480,7 +3246,7 @@
         }
         document.getElementById('gimbalCycleBtn').addEventListener('click', cycleGimbalMode);
         document.getElementById('gimbalHudIndicator').addEventListener('click', cycleGimbalMode);
-
+        document.getElementById('arSensorPermBtn').addEventListener('click', requestArSensorPermission);
         document.getElementById('torchBtn').addEventListener('click', async () => {
             if (!state.videoTrack || !state.capabilities || !state.capabilities.torch) {
                 showToast('このカメラはライト非対応です');
@@ -3795,6 +3561,7 @@
         window.addEventListener('load', async () => {
             await initDB();
             attachOrientationListener();
+            attachDeviceMotionListener();
             await startCamera();
         });
     })();
