@@ -50,7 +50,6 @@
     justify-content: space-between;
     z-index: 1;
   }
-
   #cameraApp.suspended {
     display: none !important;
     visibility: hidden !important;
@@ -80,6 +79,7 @@
     height: 100%;
     display: block;
     background: #000000;
+    transition: opacity 0.08s ease;
   }
 
   /* Grid & Horizon Level Overlay */
@@ -156,7 +156,7 @@
     color: var(--ios-yellow);
   }
 
-  /* AI Tracking Overlay */
+  /* AI Tracking Overlays */
   #aiMultiOverlay {
     position: absolute;
     inset: 0;
@@ -169,7 +169,7 @@
 
   .ai-cand-box {
     position: absolute;
-    border: 1.5px solid rgba(100, 210, 255, 0.85);
+    border: 1.5px solid rgba(100, 210, 255, 0.88);
     border-radius: 10px;
     background: rgba(100, 210, 255, 0.06);
     box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45);
@@ -188,6 +188,13 @@
     opacity: 0.72;
     animation: none;
   }
+  .ai-cand-box.multi-selected {
+    border: 2px solid var(--ios-cyan);
+    background: rgba(10, 132, 255, 0.14);
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.55), inset 0 0 8px rgba(100, 210, 255, 0.25);
+    animation: none;
+    opacity: 1;
+  }
   .ai-cand-box .corner {
     position: absolute;
     width: 10px;
@@ -195,6 +202,7 @@
     border-color: #ffffff;
     border-style: solid;
   }
+  .ai-cand-box.multi-selected .corner { border-color: var(--ios-cyan); }
   .ai-cand-box .tl { top: -2px; left: -2px; border-width: 2.5px 0 0 2.5px; border-radius: 5px 0 0 0; }
   .ai-cand-box .tr { top: -2px; right: -2px; border-width: 2.5px 2.5px 0 0; border-radius: 0 5px 0 0; }
   .ai-cand-box .bl { bottom: -2px; left: -2px; border-width: 0 0 2.5px 2.5px; border-radius: 0 0 0 5px; }
@@ -203,7 +211,7 @@
     position: absolute;
     top: -22px;
     left: 0;
-    background: rgba(10, 14, 22, 0.84);
+    background: rgba(10, 14, 22, 0.86);
     color: #e6f6ff;
     font-size: 10px;
     font-weight: 700;
@@ -212,6 +220,11 @@
     white-space: nowrap;
     border: 1px solid rgba(100, 210, 255, 0.55);
   }
+  .ai-cand-box.multi-selected .ai-cand-label {
+    background: rgba(10, 132, 255, 0.92);
+    color: #ffffff;
+    border-color: #ffffff;
+  }
   .ai-cand-box.dimmed .ai-cand-label {
     color: rgba(255, 255, 255, 0.82);
     border-color: rgba(255, 255, 255, 0.3);
@@ -219,68 +232,92 @@
 
   #aiTrackingBox {
     position: absolute;
-    border: 2px solid var(--ios-yellow);
-    border-radius: 10px;
-    box-shadow: 0 0 0 1px rgba(0,0,0,0.45), inset 0 0 12px rgba(255, 214, 10, 0.18);
+    border: 2.5px solid var(--ios-yellow);
+    border-radius: 12px;
+    box-shadow: 0 0 0 1px rgba(0,0,0,0.5), inset 0 0 14px rgba(255, 214, 10, 0.16);
     pointer-events: none;
-    z-index: 8;
+    z-index: 9;
     display: none;
     transition: border-color 0.12s ease;
   }
   #aiTrackingBox.active { display: block; }
   #aiTrackingBox.state-centered {
     border-color: var(--ios-green);
-    box-shadow: 0 0 0 1px rgba(0,0,0,0.45), inset 0 0 12px rgba(48, 209, 88, 0.2);
+    box-shadow: 0 0 0 1px rgba(0,0,0,0.5), inset 0 0 14px rgba(48, 209, 88, 0.18);
   }
   #aiTrackingBox.state-edge {
     border-color: var(--ios-orange);
-    box-shadow: 0 0 0 1px rgba(0,0,0,0.45), inset 0 0 12px rgba(255, 159, 10, 0.22);
+    box-shadow: 0 0 0 1px rgba(0,0,0,0.5), inset 0 0 14px rgba(255, 159, 10, 0.22);
   }
   #aiTrackingBox .corner {
     position: absolute;
-    width: 12px;
-    height: 12px;
+    width: 14px;
+    height: 14px;
     border-color: #ffffff;
     border-style: solid;
   }
-  #aiTrackingBox .tl { top: -2px; left: -2px; border-width: 3px 0 0 3px; border-radius: 6px 0 0 0; }
-  #aiTrackingBox .tr { top: -2px; right: -2px; border-width: 3px 3px 0 0; border-radius: 0 6px 0 0; }
-  #aiTrackingBox .bl { bottom: -2px; left: -2px; border-width: 0 0 3px 3px; border-radius: 0 0 0 6px; }
-  #aiTrackingBox .br { bottom: -2px; right: -2px; border-width: 0 3px 3px 0; border-radius: 0 0 6px 0; }
+  #aiTrackingBox .tl { top: -2px; left: -2px; border-width: 3px 0 0 3px; border-radius: 7px 0 0 0; }
+  #aiTrackingBox .tr { top: -2px; right: -2px; border-width: 3px 3px 0 0; border-radius: 0 7px 0 0; }
+  #aiTrackingBox .bl { bottom: -2px; left: -2px; border-width: 0 0 3px 3px; border-radius: 0 0 0 7px; }
+  #aiTrackingBox .br { bottom: -2px; right: -2px; border-width: 0 3px 3px 0; border-radius: 0 0 7px 0; }
+
+  /* Explicit Center Crosshair Dot for Single / Union / Group Box */
   #aiBoxCenterDot {
     position: absolute;
     left: 50%;
     top: 50%;
-    width: 8px;
-    height: 8px;
-    margin: -4px 0 0 -4px;
+    width: 12px;
+    height: 12px;
+    margin: -6px 0 0 -6px;
     border-radius: 50%;
     background: var(--ios-yellow);
-    box-shadow: 0 0 6px #000;
+    border: 2px solid #000000;
+    box-shadow: 0 0 8px rgba(0, 0, 0, 0.85);
+  }
+  #aiBoxCenterDot::before, #aiBoxCenterDot::after {
+    content: "";
+    position: absolute;
+    background: #ffffff;
+  }
+  #aiBoxCenterDot::before {
+    width: 22px;
+    height: 1.5px;
+    left: -7px;
+    top: 3.25px;
+    opacity: 0.85;
+  }
+  #aiBoxCenterDot::after {
+    width: 1.5px;
+    height: 22px;
+    left: 3.25px;
+    top: -7px;
+    opacity: 0.85;
   }
   #aiTrackingBox.state-centered #aiBoxCenterDot { background: var(--ios-green); }
   #aiTrackingBox.state-edge #aiBoxCenterDot { background: var(--ios-orange); }
+
   #aiBoxLabel {
     position: absolute;
-    top: -24px;
+    top: -26px;
     left: 0;
-    background: rgba(0, 0, 0, 0.84);
+    background: rgba(0, 0, 0, 0.86);
     color: var(--ios-yellow);
-    font-size: 10px;
+    font-size: 10.5px;
     font-weight: 700;
-    padding: 2px 7px;
+    padding: 3px 8px;
     border-radius: 6px;
     white-space: nowrap;
-    border: 1px solid rgba(255, 214, 10, 0.45);
+    border: 1px solid rgba(255, 214, 10, 0.55);
   }
   #aiTrackingBox.state-centered #aiBoxLabel {
     color: var(--ios-green);
-    border-color: rgba(48, 209, 88, 0.55);
+    border-color: rgba(48, 209, 88, 0.6);
   }
   #aiTrackingBox.state-edge #aiBoxLabel {
     color: var(--ios-orange);
-    border-color: rgba(255, 159, 10, 0.55);
+    border-color: rgba(255, 159, 10, 0.6);
   }
+
   #aiGuideSvg {
     position: absolute;
     inset: 0;
@@ -307,7 +344,7 @@
     color: #e6f6ff;
     font-size: 10.5px;
     font-weight: 700;
-    padding: 4px 9px;
+    padding: 4px 10px;
     border-radius: 999px;
     white-space: nowrap;
     cursor: pointer;
@@ -317,6 +354,11 @@
     background: var(--ios-yellow);
     border-color: var(--ios-yellow);
     color: #000000;
+  }
+  .ai-obj-chip.multi-on {
+    background: var(--ios-blue);
+    border-color: var(--ios-cyan);
+    color: #ffffff;
   }
 
   /* Moon AR Arrow & Target Overlay */
@@ -365,7 +407,7 @@
     position: relative;
     z-index: 20;
     padding: calc(var(--safe-top) + 6px) 12px 8px;
-    background: linear-gradient(to bottom, rgba(0,0,0,0.75) 0%, rgba(0,0,0,0.28) 75%, transparent 100%);
+    background: linear-gradient(to bottom, rgba(0,0,0,0.78) 0%, rgba(0,0,0,0.28) 75%, transparent 100%);
     display: flex;
     flex-direction: column;
     gap: 7px;
@@ -564,7 +606,7 @@
     left: 12px;
     right: 12px;
     bottom: 196px;
-    background: rgba(18, 18, 22, 0.86);
+    background: rgba(18, 18, 22, 0.88);
     border: 1px solid rgba(255, 255, 255, 0.15);
     backdrop-filter: blur(16px);
     -webkit-backdrop-filter: blur(16px);
@@ -596,7 +638,7 @@
   .seg-btn {
     border: none;
     background: transparent;
-    color: rgba(255, 255, 255, 0.8);
+    color: rgba(255, 255, 255, 0.82);
     font-size: 11px;
     font-weight: 600;
     padding: 4px 8px;
@@ -672,7 +714,7 @@
     position: relative;
     z-index: 20;
     padding: 8px 16px calc(var(--safe-bottom) + 10px);
-    background: linear-gradient(to top, rgba(0,0,0,0.9) 0%, rgba(0,0,0,0.58) 75%, transparent 100%);
+    background: linear-gradient(to top, rgba(0,0,0,0.92) 0%, rgba(0,0,0,0.58) 75%, transparent 100%);
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -1060,7 +1102,7 @@
   }
   #galleryBatchBar.active { display: flex; }
 
-  /* ================= SINGLE ITEM VIEWER (PINCH ZOOM & PAN) ================= */
+  /* ================= SINGLE ITEM VIEWER ================= */
   #viewerMediaWrap {
     flex: 1;
     position: relative;
@@ -1334,12 +1376,12 @@
     <!-- Tap Focus Reticle -->
     <div id="focusReticle"></div>
 
-    <!-- AI Tracking Bounding Box & Center Vector -->
+    <!-- AI Tracking Bounding Boxes & Center Vector -->
     <svg id="aiGuideSvg">
-      <line id="aiCenterVectorLine" x1="50%" y1="50%" x2="50%" y2="50%" stroke="#ffd60a" stroke-width="1.6" stroke-dasharray="5,5" />
-      <circle cx="50%" cy="50%" r="5" fill="none" stroke="rgba(255,255,255,0.7)" stroke-width="1.5" />
-      <line x1="calc(50% - 8px)" y1="50%" x2="calc(50% + 8px)" y2="50%" stroke="rgba(255,255,255,0.5)" stroke-width="1" />
-      <line x1="50%" y1="calc(50% - 8px)" x2="50%" y2="calc(50% + 8px)" stroke="rgba(255,255,255,0.5)" stroke-width="1" />
+      <line id="aiCenterVectorLine" x1="50%" y1="50%" x2="50%" y2="50%" stroke="#ffd60a" stroke-width="1.8" stroke-dasharray="5,5" />
+      <circle cx="50%" cy="50%" r="5" fill="none" stroke="rgba(255,255,255,0.75)" stroke-width="1.5" />
+      <line x1="calc(50% - 8px)" y1="50%" x2="calc(50% + 8px)" y2="50%" stroke="rgba(255,255,255,0.55)" stroke-width="1" />
+      <line x1="50%" y1="calc(50% - 8px)" x2="50%" y2="calc(50% + 8px)" stroke="rgba(255,255,255,0.55)" stroke-width="1" />
     </svg>
     <div id="aiMultiOverlay"></div>
     <div id="aiTrackingBox">
@@ -1385,6 +1427,7 @@
           <span class="ar-state-badge" id="arStateBadge">静止ロック</span>
         </div>
         <button class="hud-pill cyan" id="arPermBtn">🧭 ARセンサー許可</button>
+        <button class="hud-pill active" id="aiModeQuickPill" style="display:none;" title="タップでAI追尾モード切替">🎯 1人選択</button>
       </div>
       <div style="display:flex; gap:6px;">
         <button class="hud-pill" id="pipReopenPill" style="display:none;">🗺️ 画角マップ</button>
@@ -1427,15 +1470,22 @@
     </div>
   </div>
 
-  <!-- AI TRACKING SUBPANEL -->
+  <!-- AI TRACKING SUBPANEL (3-MODE TAP SWITCHER) -->
   <div class="mode-subpanel" id="aiSubpanel">
     <div class="subpanel-row">
-      <span id="aiEnginePill" class="hud-pill cyan" style="padding:3px 8px; font-size:10px;">AI認識: ローカル分離エンジン</span>
-      <span id="aiDetectCountPill" style="font-size:10.5px; color:rgba(255,255,255,0.75); font-weight:700;">検出: 0件</span>
-      <button class="seg-btn active" id="aiUnlockBtn" style="display:none;">解除</button>
+      <div class="seg-group" id="aiTrackModeSeg">
+        <button class="seg-btn active" data-aimode="single">1人選択</button>
+        <button class="seg-btn" data-aimode="multi">複数選択</button>
+        <button class="seg-btn" data-aimode="group">全体まとめ</button>
+      </div>
+      <div style="display:flex; align-items:center; gap:6px;">
+        <span id="aiDetectCountPill" style="font-size:10.5px; color:rgba(255,255,255,0.75); font-weight:700;">検出: 0件</span>
+        <button class="seg-btn active" id="aiUnlockBtn" style="display:none;">全解除</button>
+      </div>
     </div>
     <div class="subpanel-row">
-      <span id="aiStatusText" style="color:var(--ios-yellow); font-weight:700; font-size:11px;">枠または下のチップをタップして個別追尾ロック</span>
+      <span id="aiEnginePill" class="hud-pill cyan" style="padding:2px 7px; font-size:9.5px;">AI認識: ローカル分離</span>
+      <span id="aiStatusText" style="color:var(--ios-yellow); font-weight:700; font-size:11px; flex:1; text-align:right;">枠かチップをタップして1人ロック</span>
     </div>
     <div id="aiChipBar"></div>
     <div class="subpanel-row">
@@ -1655,7 +1705,6 @@
       <button class="filter-chip" data-filter="noir">ノワール</button>
       <button class="filter-chip" data-filter="sheer_black">シアー黒透け</button>
       <button class="filter-chip" data-filter="sheer_white">シアー白透け</button>
-      <button class="filter-chip" data-filter="sheer_boost">シアー強調</button>
       <button class="filter-chip" data-filter="xray_tone">X線トーン</button>
     </div>
 
@@ -1696,10 +1745,15 @@
     hwZoomMin: 1.0,
     hwZoomMax: 1.0,
     appliedHwZoom: 1.0,
-    hasUltraWide: false,
-    panX: 0, // normalized sensor offset
+    panX: 0,
     panY: 0,
     pipDismissed: false,
+
+    // Recording
+    isRecording: false,
+    recStartTime: 0,
+    mediaRecorder: null,
+    recordedChunks: [],
 
     // AR Motion-Gated Virtual Gimbal PRO
     gimbalMode: 'super', // 'super' | 'standard' | 'off'
@@ -1718,12 +1772,15 @@
     frozenDx: 0,
     frozenDy: 0,
     frozenRoll: 0,
-    // AI Tracking (Multi-Object Individual Bounding-Box Detection & Tap-to-Select)
+    stabLockPct: 98,
+
+    // AI Tracking 3-Mode System ('single' | 'multi' | 'group')
+    aiTrackMode: 'single',
     aiLocked: false,
     aiAutoPan: true,
     aiAutoZoom: true,
     aiTargetOcc: 0.52,
-    aiBox: { x: 0.5, y: 0.5, w: 0.14, h: 0.22 },
+    aiBox: { x: 0.5, y: 0.5, w: 0.16, h: 0.24 }, // active tracking box (single, union, or group)
     aiLockedClass: 'object',
     aiLockedLabel: '被写体',
     aiLockedId: null,
@@ -1733,6 +1790,8 @@
     aiLastSeenTime: 0,
     aiReacquiring: false,
     aiCandidates: [], // [{ id, cls, label, score, x, y, w, h, colorSig }]
+    aiMultiTargets: [], // [{ uid, candId, cls, label, box:{x,y,w,h}, colorSig, lastSeenTime, reacquiring }]
+    aiGroupManualSig: null, // optional tapped color cluster in 'group' mode
     aiEngine: 'local', // 'coco' | 'local'
     aiCocoModel: null,
     aiCocoBusy: false,
@@ -1780,13 +1839,13 @@
   const gimbalLabel = document.getElementById('gimbalLabel');
   const arStateBadge = document.getElementById('arStateBadge');
   const arPermBtn = document.getElementById('arPermBtn');
+  const aiModeQuickPill = document.getElementById('aiModeQuickPill');
   const recTimerPill = document.getElementById('recTimerPill');
   const recTimerText = document.getElementById('recTimerText');
 
   const widePipContainer = document.getElementById('widePipContainer');
   const widePipCanvas = document.getElementById('widePipCanvas');
   const widePipCtx = widePipCanvas.getContext('2d', { alpha: false });
-  const widePipBadge = document.getElementById('widePipBadge');
   const widePipClose = document.getElementById('widePipClose');
   const pipReopenPill = document.getElementById('pipReopenPill');
 
@@ -1893,6 +1952,82 @@
   const euroY = new OneEuroFilter(0.24, 0.04, 1.0);
   const euroRoll = new OneEuroFilter(0.2, 0.02, 1.0);
 
+  /* ==================== CAMERA ENGINE (FORCED 4K PHOTO / 60FPS VIDEO) ==================== */
+  async function startCamera() {
+    try {
+      if (activeStream) {
+        activeStream.getTracks().forEach(t => t.stop());
+        activeStream = null;
+        activeVideoTrack = null;
+      }
+
+      const isPhotoLike = (state.mode === 'photo' || state.mode === 'longexp' || state.mode === 'moon');
+      const idealW = isPhotoLike ? 3840 : 1920;
+      const idealH = isPhotoLike ? 2160 : 1080;
+      const idealFps = isPhotoLike ? 30 : state.targetFps;
+
+      const constraints = {
+        audio: false,
+        video: {
+          facingMode: { ideal: state.facingMode },
+          width: { ideal: idealW },
+          height: { ideal: idealH },
+          frameRate: { ideal: idealFps }
+        }
+      };
+
+      activeStream = await navigator.mediaDevices.getUserMedia(constraints);
+      rawVideo.srcObject = activeStream;
+      await rawVideo.play().catch(() => {});
+
+      activeVideoTrack = activeStream.getVideoTracks()[0] || null;
+      state.hwZoomMin = 1.0;
+      state.hwZoomMax = 1.0;
+      state.appliedHwZoom = 1.0;
+
+      if (activeVideoTrack && activeVideoTrack.getCapabilities) {
+        const caps = activeVideoTrack.getCapabilities();
+        if (caps && caps.zoom) {
+          state.hwZoomMin = caps.zoom.min || 1.0;
+          state.hwZoomMax = caps.zoom.max || 1.0;
+        }
+      }
+
+      hasStabPrev = false;
+      hasTripodAnchor = false;
+      applyHardwareZoom(state.zoom);
+    } catch (err) {
+      showToast('カメラ起動エラー: 権限を確認してください', 3000);
+    }
+  }
+
+  let lastHwZoomApply = 0;
+  function applyHardwareZoom(desiredZoom) {
+    if (!activeVideoTrack || !activeVideoTrack.applyConstraints) return;
+    if (state.hwZoomMax <= 1.05) {
+      state.appliedHwZoom = 1.0;
+      return;
+    }
+    // Keep optical zoom at 1.0x during AI tracking (full wide sensor always readable) and lock during active recording
+    if (state.mode === 'ai') {
+      if (state.appliedHwZoom !== 1.0) {
+        state.appliedHwZoom = 1.0;
+        activeVideoTrack.applyConstraints({ advanced: [{ zoom: clamp(1.0, state.hwZoomMin, state.hwZoomMax) }] }).catch(() => {});
+      }
+      return;
+    }
+    if (state.isRecording) return;
+
+    const now = performance.now();
+    if (now - lastHwZoomApply < 90) return;
+    const hwTarget = clamp(desiredZoom, state.hwZoomMin, Math.min(state.hwZoomMax, 5.0));
+    if (Math.abs(hwTarget - state.appliedHwZoom) > 0.08) {
+      lastHwZoomApply = now;
+      state.appliedHwZoom = hwTarget;
+      activeVideoTrack.applyConstraints({ advanced: [{ zoom: hwTarget }] }).catch(() => {});
+    }
+  }
+
   /* ==================== EXACT CAPTURABLE SENSOR BOUNDS & UNIFIED GEOMETRY ==================== */
   function getCapturablePanBounds(srcW, srcH, dstW, dstH, zoomVal) {
     if (!srcW || !srcH || !dstW || !dstH) {
@@ -1904,44 +2039,226 @@
     else if (state.aspectRatio === '16:9') targetRatio = isPortrait ? 9 / 16 : 16 / 9;
     else if (state.aspectRatio === '1:1') targetRatio = 1;
 
-    const effectiveDigitalZoom = Math.max(1.0, zoomVal / Math.max(1.0, state.appliedHwZoom));
+    const srcRatio = srcW / srcH;
+    let baseSw = srcW;
+    let baseSh = srcH;
+    if (srcRatio > targetRatio) {
+      baseSw = srcH * targetRatio;
+    } else {
+      baseSh = srcW / targetRatio;
+    }
 
-  /* ==================== MULTI-OBJECT INDIVIDUAL AI TRACKING (COCO-SSD + CCL FALLBACK) ==================== */
+    const effectiveDigitalZoom = Math.max(1.0, zoomVal / Math.max(1.0, state.appliedHwZoom));
+    const overscan = state.gimbalMode === 'off' ? 1.0 : (state.gimbalMode === 'super' ? 1.08 : 1.04);
+    const totalCropFactor = effectiveDigitalZoom * overscan;
+
+    const sw = clamp(baseSw / totalCropFactor, 8, srcW);
+    const sh = clamp(baseSh / totalCropFactor, 8, srcH);
+
+    const maxPanX = Math.max(0, (srcW - sw) * 0.5 / srcW);
+    const maxPanY = Math.max(0, (srcH - sh) * 0.5 / srcH);
+    return { maxPanX, maxPanY, sw, sh, baseSw, baseSh, targetRatio };
+  }
+
+  function computeRenderGeometry(srcW, srcH, dstW, dstH, zoomVal, panX, panY, stabDx, stabDy) {
+    const b = getCapturablePanBounds(srcW, srcH, dstW, dstH, zoomVal);
+    const dstRatio = dstW / Math.max(1, dstH);
+    let dw = dstW;
+    let dh = dstH;
+    let dx = 0;
+    let dy = 0;
+    if (dstRatio > b.targetRatio) {
+      dw = dstH * b.targetRatio;
+      dx = (dstW - dw) * 0.5;
+    } else {
+      dh = dstW / b.targetRatio;
+      dy = (dstH - dh) * 0.5;
+    }
+
+    const cx = clamp(0.5 + panX, b.sw * 0.5 / srcW, 1 - b.sw * 0.5 / srcW) * srcW + stabDx * srcW;
+    const cy = clamp(0.5 + panY, b.sh * 0.5 / srcH, 1 - b.sh * 0.5 / srcH) * srcH + stabDy * srcH;
+    const sx = clamp(cx - b.sw * 0.5, 0, Math.max(0, srcW - b.sw));
+    const sy = clamp(cy - b.sh * 0.5, 0, Math.max(0, srcH - b.sh));
+
+    return { sx, sy, sw: b.sw, sh: b.sh, dx, dy, dw, dh };
+  }
+
+  /* ==================== AR MOTION-GATED VIRTUAL GIMBAL PRO ==================== */
+  function find1DShiftSubpixel(prev, curr, len, maxShift) {
+    let bestShift = 0;
+    let bestScore = -1e9;
+    const margin = maxShift + 2;
+    const span = len - margin * 2;
+    if (span <= 8) return 0;
+
+    let bufIdx = 0;
+    for (let s = -maxShift; s <= maxShift; s++) {
+      let sumA = 0, sumB = 0, sumAB = 0, sumA2 = 0, sumB2 = 0;
+      for (let i = margin; i < len - margin; i++) {
+        const a = prev[i];
+        const b = curr[i + s];
+        sumA += a; sumB += b;
+        sumAB += a * b;
+        sumA2 += a * a;
+        sumB2 += b * b;
+      }
+      const meanA = sumA / span;
+      const meanB = sumB / span;
+      const num = sumAB - span * meanA * meanB;
+      const den = Math.sqrt(Math.max(1e-6, (sumA2 - span * meanA * meanA) * (sumB2 - span * meanB * meanB)));
+      const score = num / den;
+      znccBuf[bufIdx++] = score;
+      if (score > bestScore) {
+        bestScore = score;
+        bestShift = s;
+      }
+    }
+
+    const idx = bestShift + maxShift;
+    if (idx > 0 && idx < bufIdx - 1) {
+      const y0 = znccBuf[idx - 1];
+      const y1 = znccBuf[idx];
+      const y2 = znccBuf[idx + 1];
+      const denom = (y0 - 2 * y1 + y2);
+      if (Math.abs(denom) > 1e-6) {
+        const delta = clamp(0.5 * (y0 - y2) / denom, -0.5, 0.5);
+        return bestShift + delta;
+      }
+    }
+    return bestShift;
+  }
+
+  function updateVirtualGimbal(now) {
+    if (state.gimbalMode === 'off' || !isVideoReady()) {
+      state.stabDx = 0;
+      state.stabDy = 0;
+      state.stabRoll = 0;
+      state.stabLockPct = 0;
+      gimbalDot.style.transform = 'translate3d(0,0,0)';
+      return;
+    }
+
+    const w = 128, h = 72;
+    stabCtx.drawImage(rawVideo, 0, 0, w, h);
+    const data = stabCtx.getImageData(0, 0, w, h).data;
+
+    currProjX.fill(0);
+    currProjY.fill(0);
+    for (let y = 0; y < h; y++) {
+      let rowSum = 0;
+      const rowOff = y * w * 4;
+      for (let x = 0; x < w; x++) {
+        const i = rowOff + (x << 2);
+        const l = data[i] * 0.299 + data[i + 1] * 0.587 + data[i + 2] * 0.114;
+        currProjX[x] += l;
+        rowSum += l;
+      }
+      currProjY[y] = rowSum / w;
+    }
+    for (let x = 0; x < w; x++) currProjX[x] /= h;
+
+    if (!hasStabPrev) {
+      prevProjX.set(currProjX);
+      prevProjY.set(currProjY);
+      anchorProjX.set(currProjX);
+      anchorProjY.set(currProjY);
+      hasStabPrev = true;
+      hasTripodAnchor = true;
+      return;
+    }
+
+    const isSuperTele = state.zoom >= 15.0;
+    const maxShift = isSuperTele ? 16 : 12;
+    const refX = (isSuperTele && hasTripodAnchor) ? anchorProjX : prevProjX;
+    const refY = (isSuperTele && hasTripodAnchor) ? anchorProjY : prevProjY;
+
+    const shiftX = find1DShiftSubpixel(refX, currProjX, w, maxShift);
+    const shiftY = find1DShiftSubpixel(refY, currProjY, h, maxShift);
+
+    prevProjX.set(currProjX);
+    prevProjY.set(currProjY);
+
+    const visualShiftMag = Math.hypot(shiftX, shiftY);
+    const gyroFresh = (now - state.lastGyroTime) < 500;
+    const gyroSpeed = gyroFresh ? state.gyroMag : visualShiftMag * 3.0;
+
+    // 3-State AR Motion Gate
+    if (gyroSpeed < 0.6 && visualShiftMag < 0.22) {
+      state.staticHoldFrames++;
+      state.panHoldFrames = 0;
+      if (state.staticHoldFrames >= 3) state.arMotionState = 'STATIC';
+    } else if (gyroSpeed > 18.0 || visualShiftMag > 4.2) {
+      state.panHoldFrames++;
+      state.staticHoldFrames = 0;
+      if (state.panHoldFrames >= 2) {
+        state.arMotionState = 'PAN';
+        if (isSuperTele) {
+          anchorProjX.set(currProjX);
+          anchorProjY.set(currProjY);
+        }
+      }
+    } else {
+      state.staticHoldFrames = 0;
+      state.panHoldFrames = 0;
+      state.arMotionState = 'ACTIVE';
+    }
+
+    arStateBadge.classList.remove('active-eis', 'pan-follow');
+    if (state.arMotionState === 'STATIC') {
+      arStateBadge.textContent = '静止ロック';
+      state.stabDx = state.frozenDx;
+      state.stabDy = state.frozenDy;
+      state.stabRoll = state.frozenRoll;
+      state.stabLockPct = 99;
+      return;
+    } else if (state.arMotionState === 'PAN') {
+      arStateBadge.textContent = 'パン追従';
+      arStateBadge.classList.add('pan-follow');
+    } else {
+      arStateBadge.textContent = '微小補正';
+      arStateBadge.classList.add('active-eis');
+    }
+
+    const tSec = now * 0.001;
+    const gain = state.gimbalMode === 'super' ? 0.92 : 0.65;
+    if (isSuperTele) {
+      rawCumX = clamp(shiftX / w, -0.045, 0.045);
+      rawCumY = clamp(shiftY / h, -0.045, 0.045);
+    } else {
+      rawCumX = clamp(rawCumX * 0.88 + (shiftX / w) * gain, -0.04, 0.04);
+      rawCumY = clamp(rawCumY * 0.88 + (shiftY / h) * gain, -0.04, 0.04);
+    }
+
+    smoothX = euroX.filter(rawCumX, tSec);
+    smoothY = euroY.filter(rawCumY, tSec);
+
+    const maxComp = state.gimbalMode === 'super' ? 0.038 : 0.022;
+    state.stabDx = clamp(-smoothX, -maxComp, maxComp);
+    state.stabDy = clamp(-smoothY, -maxComp, maxComp);
+
+    const rawRollRad = gyroFresh ? clamp(-state.gyroRateGamma * 0.0012, -0.035, 0.035) : 0;
+    state.stabRoll = euroRoll.filter(rawRollRad, tSec);
+
+    state.frozenDx = state.stabDx;
+    state.frozenDy = state.stabDy;
+    state.frozenRoll = state.stabRoll;
+
+    state.stabLockPct = Math.round(clamp(98 - visualShiftMag * 6, 72, 99));
+    const dotX = clamp(state.stabDx * 160, -5, 5);
+    const dotY = clamp(state.stabDy * 160, -5, 5);
+    gimbalDot.style.transform = `translate3d(${dotX.toFixed(1)}px, ${dotY.toFixed(1)}px, 0)`;
+  }
+
+  /* ==================== AI TRACKING 3-MODE SYSTEM (SINGLE / MULTI-UNION / GROUP) ==================== */
   const COCO_JA_MAP = {
-    person: '人',
-    cat: '猫',
-    dog: '犬',
-    bird: '鳥',
-    horse: '馬',
-    car: '車',
-    motorcycle: 'バイク',
-    bicycle: '自転車',
-    bus: 'バス',
-    truck: 'トラック',
-    bottle: 'ボトル',
-    cup: 'カップ',
-    'wine glass': 'グラス',
-    bowl: 'ボウル',
-    'cell phone': 'スマホ',
-    laptop: 'PC',
-    tv: 'モニター',
-    keyboard: 'キーボード',
-    mouse: 'マウス',
-    remote: 'リモコン',
-    backpack: 'バッグ',
-    handbag: 'バッグ',
-    suitcase: 'スーツケース',
-    chair: '椅子',
-    couch: 'ソファ',
-    bed: 'ベッド',
-    'dining table': 'テーブル',
-    'potted plant': '植物',
-    book: '本',
-    clock: '時計',
-    vase: '花瓶',
-    umbrella: '傘',
-    'sports ball': 'ボール',
-    'teddy bear': 'ぬいぐるみ'
+    person: '人', cat: '猫', dog: '犬', bird: '鳥', horse: '馬',
+    car: '車', motorcycle: 'バイク', bicycle: '自転車', bus: 'バス', truck: 'トラック',
+    bottle: 'ボトル', cup: 'カップ', 'wine glass': 'グラス', bowl: 'ボウル',
+    'cell phone': 'スマホ', laptop: 'PC', tv: 'モニター', keyboard: 'キーボード',
+    mouse: 'マウス', remote: 'リモコン', backpack: 'バッグ', handbag: 'バッグ',
+    suitcase: 'スーツケース', chair: '椅子', couch: 'ソファ', bed: 'ベッド',
+    'dining table': 'テーブル', 'potted plant': '植物', book: '本', clock: '時計',
+    vase: '花瓶', umbrella: '傘', 'sports ball': 'ボール', 'teddy bear': 'ぬいぐるみ'
   };
 
   function mapCocoLabel(cls) {
@@ -1975,12 +2292,12 @@
         state.aiCocoModel = model;
         state.aiEngine = 'coco';
         const pill = document.getElementById('aiEnginePill');
-        if (pill) pill.textContent = 'AI認識: 精密マルチ検出 (COCO-SSD)';
+        if (pill) pill.textContent = 'AI認識: 精密マルチ (COCO-SSD)';
       }
     } catch (e) {
       state.aiEngine = 'local';
       const pill = document.getElementById('aiEnginePill');
-      if (pill) pill.textContent = 'AI認識: ローカル分離エンジン';
+      if (pill) pill.textContent = 'AI認識: ローカル分離';
     }
   }
 
@@ -2024,14 +2341,52 @@
       const rowOff = y * vw * 4;
       for (let x = x0; x <= x1; x += stepX) {
         const idx = rowOff + (x << 2);
-        sr += data[idx];
-        sg += data[idx + 1];
-        sb += data[idx + 2];
+        sr += data[idx]; sg += data[idx + 1]; sb += data[idx + 2];
         cnt++;
       }
     }
     if (!cnt) return { r: 128, g: 128, b: 128 };
     return { r: sr / cnt, g: sg / cnt, b: sb / cnt };
+  }
+
+  function computeTargetMatchScore(boxA, clsA, sigA, cand) {
+    const iou = computeIoU(boxA, cand);
+    const dist = Math.hypot(cand.x - boxA.x, cand.y - boxA.y);
+    const distScore = Math.max(0, 1 - dist / 0.36);
+    const sizeRatio = Math.min(cand.w * cand.h, boxA.w * boxA.h) /
+                      Math.max(1e-5, Math.max(cand.w * cand.h, boxA.w * boxA.h));
+    let colorScore = 0.5;
+    if (sigA && cand.colorSig) {
+      const cDist = Math.hypot(
+        cand.colorSig.r - sigA.r,
+        cand.colorSig.g - sigA.g,
+        cand.colorSig.b - sigA.b
+      );
+      colorScore = Math.max(0, 1 - cDist / 180);
+    }
+    const classBonus = (cand.cls === clsA) ? 0.16 : 0;
+    return iou * 0.38 + distScore * 0.32 + sizeRatio * 0.14 + colorScore * 0.16 + classBonus;
+  }
+
+  // Compute exact outer Union Bounding Box & Exact Center from an array of boxes
+  function computeUnionBoundingBox(boxes) {
+    if (!boxes || !boxes.length) return null;
+    let minX = 1, maxX = 0, minY = 1, maxY = 0;
+    for (const b of boxes) {
+      const bx1 = clamp(b.x - b.w * 0.5, 0.01, 0.99);
+      const bx2 = clamp(b.x + b.w * 0.5, 0.01, 0.99);
+      const by1 = clamp(b.y - b.h * 0.5, 0.01, 0.99);
+      const by2 = clamp(b.y + b.h * 0.5, 0.01, 0.99);
+      if (bx1 < minX) minX = bx1;
+      if (bx2 > maxX) maxX = bx2;
+      if (by1 < minY) minY = by1;
+      if (by2 > maxY) maxY = by2;
+    }
+    const unionW = clamp(maxX - minX, 0.03, 0.96);
+    const unionH = clamp(maxY - minY, 0.04, 0.96);
+    const unionCenterX = (minX + maxX) * 0.5;
+    const unionCenterY = (minY + maxY) * 0.5;
+    return { x: unionCenterX, y: unionCenterY, w: unionW, h: unionH };
   }
 
   // Built-in Offline / Instant Fallback: Connected-Component Labeling (CCL) Salient Region Separator
@@ -2040,7 +2395,6 @@
     cclCtx.drawImage(rawVideo, 0, 0, w, h);
     const data = cclCtx.getImageData(0, 0, w, h).data;
 
-    // 1. Estimate background border color
     let bgR = 0, bgG = 0, bgB = 0, bgCnt = 0;
     for (let x = 0; x < w; x += 2) {
       for (const y of [1, h - 2]) {
@@ -2050,38 +2404,29 @@
     }
     bgR /= Math.max(1, bgCnt); bgG /= Math.max(1, bgCnt); bgB /= Math.max(1, bgCnt);
 
-    // 2. Foreground saliency mask (color contrast + edge magnitude + skin tone boost)
     const mask = new Uint8Array(w * h);
     for (let y = 2; y < h - 2; y++) {
       for (let x = 2; x < w - 2; x++) {
         const idx = (y * w + x) * 4;
         const r = data[idx], g = data[idx + 1], b = data[idx + 2];
         const bgDiff = Math.abs(r - bgR) + Math.abs(g - bgG) + Math.abs(b - bgB);
-
         const idxR = idx + 4;
         const idxD = idx + w * 4;
         const edge = Math.abs(r - data[idxR]) + Math.abs(g - data[idxR + 1]) +
                      Math.abs(r - data[idxD]) + Math.abs(g - data[idxD + 1]);
-
         const isSkin = (r > 85 && g > 40 && b > 20 && r > g && r > b && (r - g) > 12);
-        if (bgDiff > 78 || edge > 68 || isSkin) {
-          mask[y * w + x] = 1;
-        }
+        if (bgDiff > 78 || edge > 68 || isSkin) mask[y * w + x] = 1;
       }
     }
 
-    // 3. 1-pass erosion to break thin bridges between nearby people/objects
     const eroded = new Uint8Array(w * h);
     for (let y = 2; y < h - 2; y++) {
       for (let x = 2; x < w - 2; x++) {
         const p = y * w + x;
-        if (mask[p] && mask[p - 1] && mask[p + 1] && mask[p - w] && mask[p + w]) {
-          eroded[p] = 1;
-        }
+        if (mask[p] && mask[p - 1] && mask[p + 1] && mask[p - w] && mask[p + w]) eroded[p] = 1;
       }
     }
 
-    // 4. Connected-Component Labeling (BFS flood-fill)
     const visited = new Uint8Array(w * h);
     const queue = new Int32Array(w * h);
     const rawBoxes = [];
@@ -2122,7 +2467,6 @@
 
         const bw = (maxX - minX + 3) / w;
         const bh = (maxY - minY + 3) / h;
-        // Filter out tiny noise and giant full-frame background blobs
         if (area >= 18 && bw >= 0.04 && bh >= 0.05 && (bw * bh) <= 0.65) {
           const isPersonLike = (skinCnt / area) > 0.14 || (bh > bw * 1.15 && bh > 0.18);
           rawBoxes.push({
@@ -2140,12 +2484,66 @@
     return applyNMS(rawBoxes, 0.42).slice(0, 8);
   }
 
+  function setAITrackMode(newTrackMode) {
+    state.aiTrackMode = newTrackMode;
+    document.querySelectorAll('#aiTrackModeSeg .seg-btn').forEach(b => {
+      b.classList.toggle('active', b.dataset.aimode === newTrackMode);
+    });
+
+    const quickLabels = {
+      single: '🎯 1人選択',
+      multi: '👥 複数選択',
+      group: '🌐 全体まとめ'
+    };
+    aiModeQuickPill.textContent = quickLabels[newTrackMode] || '🎯 1人選択';
+
+    // Reset selection cleanly when switching mode
+    state.aiLocked = false;
+    state.aiReacquiring = false;
+    state.aiLockedId = null;
+    state.aiColorSig = null;
+    state.aiMultiTargets = [];
+    state.aiGroupManualSig = null;
+    document.getElementById('aiUnlockBtn').style.display = 'none';
+
+    const statusEl = document.getElementById('aiStatusText');
+    if (newTrackMode === 'single') {
+      statusEl.textContent = '枠かチップをタップして1人ロック';
+    } else if (newTrackMode === 'multi') {
+      statusEl.textContent = '枠かチップを複数タップ→全体枠の中央を追尾';
+    } else {
+      statusEl.textContent = '全員・全体を自動で1つの枠にまとめて追尾';
+    }
+    lastChipRenderKey = '';
+    renderAIChipBar();
+    showToast(`AI追尾モード: ${quickLabels[newTrackMode]}`);
+  }
+
+  function updateAutoZoomFromActiveBox() {
+    const srcW = rawVideo.videoWidth || 1920;
+    const srcH = rawVideo.videoHeight || 1080;
+    const dstW = viewportContainer.clientWidth || window.innerWidth;
+    const dstH = viewportContainer.clientHeight || window.innerHeight;
+    const bounds = getCapturablePanBounds(srcW, srcH, dstW, dstH, state.zoom);
+    const visW = bounds.sw / srcW;
+    const visH = bounds.sh / srcH;
+    const currentOcc = Math.max(state.aiBox.w / Math.max(0.005, visW), state.aiBox.h / Math.max(0.005, visH));
+    state.aiOccReadout = Math.round(clamp(currentOcc * 100, 1, 99));
+
+    if (state.aiAutoZoom) {
+      const baseVisW = bounds.baseSw / srcW;
+      const baseVisH = bounds.baseSh / srcH;
+      const baseOcc = Math.max(state.aiBox.w / Math.max(0.01, baseVisW), state.aiBox.h / Math.max(0.01, baseVisH));
+      const idealZoom = clamp(state.aiTargetOcc / Math.max(0.008, baseOcc), 1.0, 100.0);
+      state.targetZoom = state.targetZoom * 0.74 + idealZoom * 0.26;
+    }
+  }
+
   function assignCandidateLabelsAndAssociate(rawDetections, now) {
     const vw = 160, vh = 90;
     visionCtx.drawImage(rawVideo, 0, 0, vw, vh);
     const vData = visionCtx.getImageData(0, 0, vw, vh).data;
 
-    // Sort left-to-right so numbering (#1, #2...) stays intuitive and stable
     const sorted = [...rawDetections].sort((a, b) => a.x - b.x);
     const classCounters = {};
     const candidates = sorted.map((d, idx) => {
@@ -2168,81 +2566,37 @@
     const countEl = document.getElementById('aiDetectCountPill');
     if (countEl) countEl.textContent = `検出: ${candidates.length}件`;
 
-    // Strict Individual Target Association (NEVER merge separate boxes)
-    if (state.aiLocked) {
-      let bestCand = null;
-      let bestScore = 0.28; // minimum association threshold
-
-      for (const c of candidates) {
-        const iou = computeIoU(state.aiBox, c);
-        const dist = Math.hypot(c.x - state.aiBox.x, c.y - state.aiBox.y);
-        const distScore = Math.max(0, 1 - dist / 0.35);
-
-        const sizeRatio = Math.min(c.w * c.h, state.aiBox.w * state.aiBox.h) /
-                          Math.max(1e-5, Math.max(c.w * c.h, state.aiBox.w * state.aiBox.h));
-
-        let colorScore = 0.5;
-        if (state.aiColorSig && c.colorSig) {
-          const cDist = Math.hypot(
-            c.colorSig.r - state.aiColorSig.r,
-            c.colorSig.g - state.aiColorSig.g,
-            c.colorSig.b - state.aiColorSig.b
-          );
-          colorScore = Math.max(0, 1 - cDist / 180);
+    // ---- MODE 1: SINGLE SELECT ----
+    if (state.aiTrackMode === 'single') {
+      if (state.aiLocked) {
+        let bestCand = null;
+        let bestScore = 0.28;
+        for (const c of candidates) {
+          const total = computeTargetMatchScore(state.aiBox, state.aiLockedClass, state.aiColorSig, c);
+          if (total > bestScore) {
+            bestScore = total;
+            bestCand = c;
+          }
         }
-
-        const classBonus = (c.cls === state.aiLockedClass) ? 0.16 : 0;
-        const total = iou * 0.38 + distScore * 0.32 + sizeRatio * 0.14 + colorScore * 0.16 + classBonus;
-
-        if (total > bestScore) {
-          bestScore = total;
-          bestCand = c;
-        }
-      }
-
-      if (bestCand) {
-        state.aiLastSeenTime = now;
-        state.aiReacquiring = false;
-        state.aiLockedId = bestCand.id;
-        state.aiLockedLabel = bestCand.label;
-        state.aiLockedClass = bestCand.cls;
-
-        // Smoothly update ONLY the single matched individual box
-        state.aiBox.x = state.aiBox.x * 0.42 + bestCand.x * 0.58;
-        state.aiBox.y = state.aiBox.y * 0.42 + bestCand.y * 0.58;
-        state.aiBox.w = state.aiBox.w * 0.55 + bestCand.w * 0.45;
-        state.aiBox.h = state.aiBox.h * 0.55 + bestCand.h * 0.45;
-        if (bestCand.colorSig) {
-          state.aiColorSig = state.aiColorSig
-            ? {
-                r: state.aiColorSig.r * 0.8 + bestCand.colorSig.r * 0.2,
-                g: state.aiColorSig.g * 0.8 + bestCand.colorSig.g * 0.2,
-                b: state.aiColorSig.b * 0.8 + bestCand.colorSig.b * 0.2
-              }
-            : bestCand.colorSig;
-        }
-
-        // Viewport Frame-Occupancy Ratio Auto-Zoom
-        const srcW = rawVideo.videoWidth || 1920;
-        const srcH = rawVideo.videoHeight || 1080;
-        const dstW = viewportContainer.clientWidth || window.innerWidth;
-        const dstH = viewportContainer.clientHeight || window.innerHeight;
-        const bounds = getCapturablePanBounds(srcW, srcH, dstW, dstH, state.zoom);
-        const visW = bounds.sw / srcW;
-        const visH = bounds.sh / srcH;
-        const currentOcc = Math.max(state.aiBox.w / Math.max(0.005, visW), state.aiBox.h / Math.max(0.005, visH));
-        state.aiOccReadout = Math.round(clamp(currentOcc * 100, 1, 99));
-
-        if (state.aiAutoZoom) {
-          const baseVisW = bounds.baseSw / srcW;
-          const baseVisH = bounds.baseSh / srcH;
-          const baseOcc = Math.max(state.aiBox.w / Math.max(0.01, baseVisW), state.aiBox.h / Math.max(0.01, baseVisH));
-          const idealZoom = clamp(state.aiTargetOcc / Math.max(0.008, baseOcc), 1.0, 100.0);
-          state.targetZoom = state.targetZoom * 0.74 + idealZoom * 0.26;
-        }
-      } else {
-        // Hold last predicted position for up to 1.2s during brief occlusion
-        if (now - state.aiLastSeenTime < 1200) {
+        if (bestCand) {
+          state.aiLastSeenTime = now;
+          state.aiReacquiring = false;
+          state.aiLockedId = bestCand.id;
+          state.aiLockedLabel = bestCand.label;
+          state.aiLockedClass = bestCand.cls;
+          state.aiBox.x = state.aiBox.x * 0.42 + bestCand.x * 0.58;
+          state.aiBox.y = state.aiBox.y * 0.42 + bestCand.y * 0.58;
+          state.aiBox.w = state.aiBox.w * 0.55 + bestCand.w * 0.45;
+          state.aiBox.h = state.aiBox.h * 0.55 + bestCand.h * 0.45;
+          if (bestCand.colorSig && state.aiColorSig) {
+            state.aiColorSig = {
+              r: state.aiColorSig.r * 0.8 + bestCand.colorSig.r * 0.2,
+              g: state.aiColorSig.g * 0.8 + bestCand.colorSig.g * 0.2,
+              b: state.aiColorSig.b * 0.8 + bestCand.colorSig.b * 0.2
+            };
+          }
+          updateAutoZoomFromActiveBox();
+        } else if (now - state.aiLastSeenTime < 1200) {
           state.aiReacquiring = true;
           state.aiLockedId = null;
         } else {
@@ -2250,15 +2604,117 @@
           state.aiReacquiring = false;
           state.aiLockedId = null;
           document.getElementById('aiUnlockBtn').style.display = 'none';
-          document.getElementById('aiStatusText').textContent = '被写体を見失いました — 枠をタップして再ロック';
+          document.getElementById('aiStatusText').textContent = '見失いました — 枠をタップして再ロック';
         }
+      }
+    }
+
+    // ---- MODE 2: MULTI-SELECT -> EXACT OUTER UNION BOX & CENTER ----
+    else if (state.aiTrackMode === 'multi') {
+      if (state.aiMultiTargets.length > 0) {
+        const usedCandIds = new Set();
+        const surviving = [];
+
+        for (const t of state.aiMultiTargets) {
+          let bestCand = null;
+          let bestScore = 0.26;
+          for (const c of candidates) {
+            if (usedCandIds.has(c.id)) continue;
+            const sc = computeTargetMatchScore(t.box, t.cls, t.colorSig, c);
+            if (sc > bestScore) {
+              bestScore = sc;
+              bestCand = c;
+            }
+          }
+
+          if (bestCand) {
+            usedCandIds.add(bestCand.id);
+            t.candId = bestCand.id;
+            t.label = bestCand.label;
+            t.cls = bestCand.cls;
+            t.lastSeenTime = now;
+            t.reacquiring = false;
+            t.box.x = t.box.x * 0.42 + bestCand.x * 0.58;
+            t.box.y = t.box.y * 0.42 + bestCand.y * 0.58;
+            t.box.w = t.box.w * 0.55 + bestCand.w * 0.45;
+            t.box.h = t.box.h * 0.55 + bestCand.h * 0.45;
+            if (bestCand.colorSig && t.colorSig) {
+              t.colorSig = {
+                r: t.colorSig.r * 0.8 + bestCand.colorSig.r * 0.2,
+                g: t.colorSig.g * 0.8 + bestCand.colorSig.g * 0.2,
+                b: t.colorSig.b * 0.8 + bestCand.colorSig.b * 0.2
+              };
+            }
+            surviving.push(t);
+          } else if (now - t.lastSeenTime < 1400) {
+            t.candId = null;
+            t.reacquiring = true;
+            surviving.push(t);
+          }
+        }
+
+        state.aiMultiTargets = surviving;
+        if (state.aiMultiTargets.length > 0) {
+          const union = computeUnionBoundingBox(state.aiMultiTargets.map(t => t.box));
+          if (union) {
+            if (!state.aiLocked) {
+              state.aiBox = { ...union };
+            } else {
+              state.aiBox.x = state.aiBox.x * 0.35 + union.x * 0.65;
+              state.aiBox.y = state.aiBox.y * 0.35 + union.y * 0.65;
+              state.aiBox.w = state.aiBox.w * 0.45 + union.w * 0.55;
+              state.aiBox.h = state.aiBox.h * 0.45 + union.h * 0.55;
+            }
+            state.aiLocked = true;
+            state.aiReacquiring = state.aiMultiTargets.every(t => t.reacquiring);
+            state.aiLockedLabel = `複数(${state.aiMultiTargets.length}件)`;
+            document.getElementById('aiUnlockBtn').style.display = 'inline-block';
+            updateAutoZoomFromActiveBox();
+          }
+        } else {
+          state.aiLocked = false;
+          state.aiReacquiring = false;
+          document.getElementById('aiUnlockBtn').style.display = 'none';
+          document.getElementById('aiStatusText').textContent = '枠かチップを複数タップ→全体枠の中央を追尾';
+        }
+      } else {
+        state.aiLocked = false;
+      }
+    }
+
+    // ---- MODE 3: ALL-IN-ONE GROUP TRACKING ----
+    else if (state.aiTrackMode === 'group') {
+      if (candidates.length > 0) {
+        const union = computeUnionBoundingBox(candidates);
+        if (union) {
+          if (!state.aiLocked) {
+            state.aiBox = { ...union };
+          } else {
+            state.aiBox.x = state.aiBox.x * 0.40 + union.x * 0.60;
+            state.aiBox.y = state.aiBox.y * 0.40 + union.y * 0.60;
+            state.aiBox.w = state.aiBox.w * 0.50 + union.w * 0.50;
+            state.aiBox.h = state.aiBox.h * 0.50 + union.h * 0.50;
+          }
+          state.aiLocked = true;
+          state.aiReacquiring = false;
+          state.aiLastSeenTime = now;
+          state.aiLockedLabel = `全体まとめ(${candidates.length}件)`;
+          document.getElementById('aiUnlockBtn').style.display = 'none';
+          updateAutoZoomFromActiveBox();
+        }
+      } else if (state.aiLocked && now - state.aiLastSeenTime < 1200) {
+        state.aiReacquiring = true;
+      } else {
+        state.aiLocked = false;
+        state.aiReacquiring = false;
+        document.getElementById('aiStatusText').textContent = '全体まとめ: 被写体を自動探索中...';
       }
     }
 
     renderAIChipBar();
   }
 
-  function lockOnCandidate(cand) {
+  function lockOnCandidateSingle(cand) {
     if (!cand) return;
     state.aiLocked = true;
     state.aiReacquiring = false;
@@ -2269,15 +2725,61 @@
     state.aiBox = { x: cand.x, y: cand.y, w: cand.w, h: cand.h };
     state.aiColorSig = cand.colorSig ? { ...cand.colorSig } : null;
     document.getElementById('aiUnlockBtn').style.display = 'inline-block';
+    lastChipRenderKey = '';
     renderAIChipBar();
     showToast(`${cand.label} をロックしました`);
+  }
+
+  function toggleMultiCandidate(cand) {
+    if (!cand) return;
+    const existIdx = state.aiMultiTargets.findIndex(t => t.candId === cand.id || computeIoU(t.box, cand) > 0.55);
+    if (existIdx >= 0) {
+      const removed = state.aiMultiTargets.splice(existIdx, 1)[0];
+      showToast(`${removed.label} を選択解除`);
+    } else {
+      state.aiMultiTargets.push({
+        uid: `mt_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+        candId: cand.id,
+        cls: cand.cls,
+        label: cand.label,
+        box: { x: cand.x, y: cand.y, w: cand.w, h: cand.h },
+        colorSig: cand.colorSig ? { ...cand.colorSig } : null,
+        lastSeenTime: performance.now(),
+        reacquiring: false
+      });
+      showToast(`${cand.label} を追加 (${state.aiMultiTargets.length}件選択中)`);
+    }
+
+    if (state.aiMultiTargets.length > 0) {
+      const union = computeUnionBoundingBox(state.aiMultiTargets.map(t => t.box));
+      if (union) state.aiBox = { ...union };
+      state.aiLocked = true;
+      state.aiLockedLabel = `複数(${state.aiMultiTargets.length}件)`;
+      document.getElementById('aiUnlockBtn').style.display = 'inline-block';
+    } else {
+      state.aiLocked = false;
+      document.getElementById('aiUnlockBtn').style.display = 'none';
+      document.getElementById('aiStatusText').textContent = '枠かチップを複数タップ→全体枠の中央を追尾';
+    }
+    lastChipRenderKey = '';
+    renderAIChipBar();
   }
 
   let lastChipRenderKey = '';
   function renderAIChipBar() {
     const bar = document.getElementById('aiChipBar');
     if (!bar) return;
-    const key = state.aiCandidates.map(c => `${c.id}:${c.label}`).join('|') + '||' + (state.aiLocked ? state.aiLockedId : '');
+
+    if (state.aiTrackMode === 'group') {
+      const key = `group_${state.aiCandidates.length}`;
+      if (key === lastChipRenderKey) return;
+      lastChipRenderKey = key;
+      bar.innerHTML = `<span style="font-size:10.5px; color:rgba(255,255,255,0.65);">🌐 全体まとめモード: 検出された${state.aiCandidates.length}件を自動で1枠に統合中</span>`;
+      return;
+    }
+
+    const multiIds = state.aiMultiTargets.map(t => t.candId).join(',');
+    const key = `${state.aiTrackMode}|${state.aiCandidates.map(c => `${c.id}:${c.label}`).join('|')}|${state.aiLocked ? state.aiLockedId : ''}|${multiIds}`;
     if (key === lastChipRenderKey) return;
     lastChipRenderKey = key;
 
@@ -2289,10 +2791,17 @@
 
     for (const c of state.aiCandidates) {
       const btn = document.createElement('button');
-      const isLocked = state.aiLocked && state.aiLockedId === c.id;
-      btn.className = 'ai-obj-chip' + (isLocked ? ' locked' : '');
-      btn.textContent = isLocked ? `🎯 ${c.label}` : c.label;
-      btn.onclick = () => lockOnCandidate(c);
+      if (state.aiTrackMode === 'single') {
+        const isLocked = state.aiLocked && state.aiLockedId === c.id;
+        btn.className = 'ai-obj-chip' + (isLocked ? ' locked' : '');
+        btn.textContent = isLocked ? `🎯 ${c.label}` : c.label;
+        btn.onclick = () => lockOnCandidateSingle(c);
+      } else {
+        const isSelected = state.aiMultiTargets.some(t => t.candId === c.id);
+        btn.className = 'ai-obj-chip' + (isSelected ? ' multi-on' : '');
+        btn.textContent = isSelected ? `✓ ${c.label}` : `＋ ${c.label}`;
+        btn.onclick = () => toggleMultiCandidate(c);
+      }
       bar.appendChild(btn);
     }
   }
@@ -2376,13 +2885,13 @@
     const statusBadge = state.aiReacquiring
       ? '🔍 再探索中...'
       : state.aiPanStatus === 'centered'
-      ? '🎯 中央ロック'
+      ? (state.aiTrackMode === 'multi' ? `🎯 複数中央ロック (${state.aiMultiTargets.length}件)` : '🎯 中央ロック')
       : state.aiPanStatus === 'edge'
       ? '🧱 センサー端'
-      : '📐 画角移動中';
+      : (state.aiTrackMode === 'multi' ? '📐 全体中央へ移動中' : '📐 画角移動中');
 
     document.getElementById('aiStatusText').textContent =
-      `${state.aiLockedLabel} • ${statusBadge} • 占有 ${state.aiOccReadout}% (${state.zoom.toFixed(1)}x)`;
+      `${statusBadge} • 占有 ${state.aiOccReadout}% (${state.zoom.toFixed(1)}x)`;
   }
 
   function projectSensorBoxToViewport(box, geo, srcW, srcH, viewW, viewH) {
@@ -2393,8 +2902,8 @@
     let screenCx = geo.dx + ((bx - geo.sx) / geo.sw) * geo.dw;
     if (state.facingMode === 'user') screenCx = geo.dx + geo.dw - (screenCx - geo.dx);
     const screenCy = geo.dy + ((by - geo.sy) / geo.sh) * geo.dh;
-    const screenW = clamp((bw / geo.sw) * geo.dw, 34, viewW * 0.94);
-    const screenH = clamp((bh / geo.sh) * geo.dh, 38, viewH * 0.94);
+    const screenW = clamp((bw / geo.sw) * geo.dw, 34, viewW * 0.96);
+    const screenH = clamp((bh / geo.sh) * geo.dh, 38, viewH * 0.96);
     return { cx: screenCx, cy: screenCy, w: screenW, h: screenH, left: screenCx - screenW * 0.5, top: screenCy - screenH * 0.5 };
   }
 
@@ -2413,24 +2922,55 @@
     const srcW = rawVideo.videoWidth;
     const srcH = rawVideo.videoHeight;
 
-    // 1. Render all individual candidate boxes
-    multiEl.classList.add('active');
-    let html = '';
-    for (const c of state.aiCandidates) {
-      if (state.aiLocked && c.id === state.aiLockedId) continue;
-      const p = projectSensorBoxToViewport(c, geo, srcW, srcH, viewW, viewH);
-      // Skip boxes completely outside viewport
-      if (p.left + p.w < 0 || p.left > viewW || p.top + p.h < 0 || p.top > viewH) continue;
-      const dimCls = state.aiLocked ? ' dimmed' : '';
-      html += `<div class="ai-cand-box${dimCls}" style="left:${p.left.toFixed(1)}px;top:${p.top.toFixed(1)}px;width:${p.w.toFixed(1)}px;height:${p.h.toFixed(1)}px;">
-        <div class="corner tl"></div><div class="corner tr"></div>
-        <div class="corner bl"></div><div class="corner br"></div>
-        <div class="ai-cand-label">${c.label}</div>
-      </div>`;
-    }
-    multiEl.innerHTML = html;
+    // 1. Render individual candidate boxes (in 'single' and 'multi' modes)
+    if (state.aiTrackMode === 'group') {
+      multiEl.classList.remove('active');
+      multiEl.innerHTML = '';
+    } else {
+      multiEl.classList.add('active');
+      let html = '';
 
-    // 2. Render locked target box + center guide vector
+      if (state.aiTrackMode === 'single') {
+        for (const c of state.aiCandidates) {
+          if (state.aiLocked && c.id === state.aiLockedId) continue;
+          const p = projectSensorBoxToViewport(c, geo, srcW, srcH, viewW, viewH);
+          if (p.left + p.w < 0 || p.left > viewW || p.top + p.h < 0 || p.top > viewH) continue;
+          const dimCls = state.aiLocked ? ' dimmed' : '';
+          html += `<div class="ai-cand-box${dimCls}" style="left:${p.left.toFixed(1)}px;top:${p.top.toFixed(1)}px;width:${p.w.toFixed(1)}px;height:${p.h.toFixed(1)}px;">
+            <div class="corner tl"></div><div class="corner tr"></div>
+            <div class="corner bl"></div><div class="corner br"></div>
+            <div class="ai-cand-label">${c.label}</div>
+          </div>`;
+        }
+      } else if (state.aiTrackMode === 'multi') {
+        const selectedCandIds = new Set(state.aiMultiTargets.map(t => t.candId).filter(Boolean));
+        // (a) Unselected candidates as subtle dashed boxes
+        for (const c of state.aiCandidates) {
+          if (selectedCandIds.has(c.id)) continue;
+          const p = projectSensorBoxToViewport(c, geo, srcW, srcH, viewW, viewH);
+          if (p.left + p.w < 0 || p.left > viewW || p.top + p.h < 0 || p.top > viewH) continue;
+          const dimCls = state.aiMultiTargets.length > 0 ? ' dimmed' : '';
+          html += `<div class="ai-cand-box${dimCls}" style="left:${p.left.toFixed(1)}px;top:${p.top.toFixed(1)}px;width:${p.w.toFixed(1)}px;height:${p.h.toFixed(1)}px;">
+            <div class="corner tl"></div><div class="corner tr"></div>
+            <div class="corner bl"></div><div class="corner br"></div>
+            <div class="ai-cand-label">＋ ${c.label}</div>
+          </div>`;
+        }
+        // (b) Selected individuals as clean cyan/blue sub-boxes
+        for (const t of state.aiMultiTargets) {
+          const p = projectSensorBoxToViewport(t.box, geo, srcW, srcH, viewW, viewH);
+          if (p.left + p.w < 0 || p.left > viewW || p.top + p.h < 0 || p.top > viewH) continue;
+          html += `<div class="ai-cand-box multi-selected" style="left:${p.left.toFixed(1)}px;top:${p.top.toFixed(1)}px;width:${p.w.toFixed(1)}px;height:${p.h.toFixed(1)}px;">
+            <div class="corner tl"></div><div class="corner tr"></div>
+            <div class="corner bl"></div><div class="corner br"></div>
+            <div class="ai-cand-label">✓ ${t.label}</div>
+          </div>`;
+        }
+      }
+      multiEl.innerHTML = html;
+    }
+
+    // 2. Render active tracking box (Single locked, Multi Union Outer Box, or Group Box) + center dot + vector guide
     if (!state.aiLocked) {
       boxEl.classList.remove('active');
       svgEl.classList.remove('active');
@@ -2445,19 +2985,26 @@
 
     boxEl.classList.remove('state-centered', 'state-edge');
     let lineColor = '#ffd60a';
-    let labelPrefix = state.aiReacquiring ? '🔍 再探索' : '📐 移動中';
+    let labelPrefix = state.aiReacquiring
+      ? '🔍 再探索'
+      : (state.aiTrackMode === 'multi' ? '📐 全体中央へ移動中' : '📐 移動中');
+
     if (!state.aiReacquiring && state.aiPanStatus === 'centered') {
       boxEl.classList.add('state-centered');
       lineColor = '#30d158';
-      labelPrefix = '🎯 中央';
+      labelPrefix = state.aiTrackMode === 'multi'
+        ? `🎯 複数中央ロック (${state.aiMultiTargets.length}件)`
+        : '🎯 中央';
     } else if (!state.aiReacquiring && state.aiPanStatus === 'edge') {
       boxEl.classList.add('state-edge');
       lineColor = '#ff9f0a';
-      labelPrefix = '🧱 端';
+      labelPrefix = '🧱 センサー端';
     }
 
     document.getElementById('aiBoxLabel').textContent =
-      `${state.aiLockedLabel} • ${labelPrefix} • ${state.aiOccReadout}%`;
+      state.aiTrackMode === 'multi'
+        ? `${labelPrefix} • ${state.aiOccReadout}%`
+        : `${state.aiLockedLabel} • ${labelPrefix} • ${state.aiOccReadout}%`;
     boxEl.classList.add('active');
 
     const lineEl = document.getElementById('aiCenterVectorLine');
@@ -2518,9 +3065,7 @@
         const idx = (y * vw + x) * 4;
         const luma = data[idx] * 0.3 + data[idx + 1] * 0.59 + data[idx + 2] * 0.11;
         if (luma > 218) {
-          brightSumX += x;
-          brightSumY += y;
-          brightCount++;
+          brightSumX += x; brightSumY += y; brightCount++;
         }
       }
     }
@@ -2575,10 +3120,10 @@
         : `現在地平線下 (高度 ${state.moonAltitude.toFixed(0)}°)`;
   }
 
-  /* ==================== WIDE REFERENCE PIP (WITH AI SUBJECT MARKER) ==================== */
+  /* ==================== WIDE REFERENCE PIP (WITH AI TARGETS & UNION BOX) ==================== */
   let lastPipDraw = 0;
   function updateWidePip(now) {
-    const pipThreshold = state.mode === 'ai' ? 1.5 : 2.0;
+    const pipThreshold = 2.0;
     const shouldShow = state.zoom >= pipThreshold && !state.pipDismissed && !state.suspended;
     if (!shouldShow) {
       widePipContainer.classList.remove('visible');
@@ -2626,21 +3171,19 @@
     widePipCtx.lineWidth = 3;
     widePipCtx.strokeRect(bx, by, boxW, boxH);
 
-    // Center crosshair inside yellow box
-    const midX = bx + boxW * 0.5;
-    const midY = by + boxH * 0.5;
-    widePipCtx.beginPath();
-    widePipCtx.moveTo(midX - 5, midY);
-    widePipCtx.lineTo(midX + 5, midY);
-    widePipCtx.moveTo(midX, midY - 5);
-    widePipCtx.lineTo(midX, midY + 5);
-    widePipCtx.stroke();
-
-    // Draw cyan/green tracked subject dot in Wide PiP when AI tracking is locked
+    // Draw tracked target(s) in Wide PiP when in AI mode
     if (state.mode === 'ai' && state.aiLocked) {
+      if (state.aiTrackMode === 'multi') {
+        widePipCtx.fillStyle = '#64d2ff';
+        for (const t of state.aiMultiTargets) {
+          widePipCtx.beginPath();
+          widePipCtx.arc(clamp(t.box.x * cw, 4, cw - 4), clamp(t.box.y * ch, 4, ch - 4), 4, 0, Math.PI * 2);
+          widePipCtx.fill();
+        }
+      }
       const subX = clamp(state.aiBox.x * cw, 4, cw - 4);
       const subY = clamp(state.aiBox.y * ch, 4, ch - 4);
-      widePipCtx.fillStyle = state.aiPanStatus === 'centered' ? '#30d158' : '#64d2ff';
+      widePipCtx.fillStyle = state.aiPanStatus === 'centered' ? '#30d158' : '#ffd60a';
       widePipCtx.beginPath();
       widePipCtx.arc(subX, subY, 5, 0, Math.PI * 2);
       widePipCtx.fill();
@@ -2650,7 +3193,7 @@
     }
   }
 
-  /* ==================== MAIN 60FPS / 120FPS RENDER LOOP ==================== */
+  /* ==================== MAIN 60FPS RENDER LOOP ==================== */
   let lastFrameTime = performance.now();
   let fpsFrameCount = 0;
   let fpsWindowStart = performance.now();
@@ -2662,7 +3205,6 @@
     const dt = Math.min(0.05, Math.max(0.001, (now - lastFrameTime) / 1000));
     lastFrameTime = now;
 
-    // Actual FPS telemetry
     fpsFrameCount++;
     if (now - fpsWindowStart >= 600) {
       state.actualFps = Math.round((fpsFrameCount * 1000) / (now - fpsWindowStart));
@@ -2685,7 +3227,6 @@
           : `AR${state.gimbalMode === 'super' ? '超強力' : '標準'} ${state.stabLockPct}%`;
     }
 
-    // Smooth logarithmic delta-time zoom interpolation
     if (Math.abs(state.targetZoom - state.zoom) > 0.002) {
       const logCur = Math.log(state.zoom);
       const logTgt = Math.log(state.targetZoom);
@@ -2756,7 +3297,7 @@
     updateWidePip(now);
   }
 
-  /* ==================== CAPTURE PIPELINES (NATIVE 4K PHOTO / LONG EXP / VIDEO) ==================== */
+  /* ==================== CAPTURE PIPELINES ==================== */
   function captureNative4KPhoto() {
     if (!isVideoReady()) return;
     const srcW = rawVideo.videoWidth;
@@ -2906,12 +3447,7 @@
       } catch (e) {}
     }
 
-    const mimeCandidates = [
-      'video/mp4;codecs=avc1',
-      'video/mp4',
-      'video/webm;codecs=vp9',
-      'video/webm'
-    ];
+    const mimeCandidates = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'];
     let selectedMime = '';
     for (const m of mimeCandidates) {
       if (window.MediaRecorder && MediaRecorder.isTypeSupported(m)) {
@@ -2965,7 +3501,7 @@
   }
 
   /* ==================== INDEXEDDB + MEMORY MEDIA STORAGE ==================== */
-  const DB_NAME = 'SilentProCameraDB_v3';
+  const DB_NAME = 'SilentProCameraDB_v4';
   const STORE_NAME = 'media';
 
   function openMediaDB() {
@@ -2990,9 +3526,7 @@
       req.onsuccess = () => {
         const items = (req.result || []).sort((a, b) => b.createdAt - a.createdAt);
         items.forEach(it => {
-          if (it.type === 'video' && it.blob) {
-            it.blobUrl = URL.createObjectURL(it.blob);
-          }
+          if (it.type === 'video' && it.blob) it.blobUrl = URL.createObjectURL(it.blob);
         });
         state.mediaItems = items;
         updateGalleryThumbnail();
@@ -3053,11 +3587,8 @@
   function setCameraSuspended(suspend) {
     state.suspended = suspend;
     cameraApp.classList.toggle('suspended', suspend);
-    if (suspend) {
-      rawVideo.pause();
-    } else {
-      rawVideo.play().catch(() => {});
-    }
+    if (suspend) rawVideo.pause();
+    else rawVideo.play().catch(() => {});
   }
 
   function openGalleryModal() {
@@ -3095,10 +3626,7 @@
         height: img.naturalHeight || img.height,
         cleanup: () => URL.revokeObjectURL(url)
       });
-      img.onerror = () => {
-        URL.revokeObjectURL(url);
-        reject(new Error('decode failed'));
-      };
+      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('decode failed')); };
       img.src = url;
     });
   }
@@ -3187,14 +3715,12 @@
         eb.textContent = '修正済み';
         cell.appendChild(eb);
       }
-
       if (item.mode === 'import') {
         const ib = document.createElement('span');
         ib.className = 'import-badge';
         ib.textContent = '読込';
         cell.appendChild(ib);
       }
-
       if (item.type === 'video') {
         const db = document.createElement('span');
         db.className = 'dur-badge';
@@ -3218,7 +3744,6 @@
           openSingleViewer(item);
         }
       };
-
       grid.appendChild(cell);
     }
   }
@@ -3243,9 +3768,7 @@
   }
 
   function resetViewerZoom() {
-    viewerZoom.scale = 1;
-    viewerZoom.panX = 0;
-    viewerZoom.panY = 0;
+    viewerZoom.scale = 1; viewerZoom.panX = 0; viewerZoom.panY = 0;
     applyViewerTransform();
   }
 
@@ -3275,7 +3798,6 @@
     document.getElementById('viewerTitle').textContent = `${modeMap[item.mode] || 'メディア'}${item.edited ? ' (修正済み)' : ''}`;
     document.getElementById('viewerMetaInfo').textContent =
       `${item.width || 3840}×${item.height || 2160} • ${(item.zoom || 1).toFixed(1)}x • ${new Date(item.createdAt).toLocaleString('ja-JP')}`;
-
     document.getElementById('viewerModal').classList.add('open');
   }
 
@@ -3540,9 +4062,6 @@
       v.highlights = clamp(v.highlights - 85, -100, 100);
       v.contrast = clamp(v.contrast + 65, -100, 100);
       v.definition = clamp(v.definition + 65, -100, 100);
-    } else if (editorState.filter === 'sheer_boost') {
-      v.sheer = clamp(Math.max(v.sheer, 78), 0, 100);
-      v.definition = clamp(v.definition + 45, -100, 100);
     } else if (editorState.filter === 'xray_tone') {
       v.sheer = clamp(Math.max(v.sheer, 88), 0, 100);
       v.invert = 100;
@@ -3646,11 +4165,8 @@
           b += delta * 0.92;
         }
 
-        r += warmAmt;
-        b -= warmAmt;
-        g += tintAmt;
-        r -= tintAmt * 0.45;
-        b -= tintAmt * 0.45;
+        r += warmAmt; b -= warmAmt;
+        g += tintAmt; r -= tintAmt * 0.45; b -= tintAmt * 0.45;
 
         const gray = r * 0.299 + g * 0.587 + b * 0.114;
         const chroma = Math.max(r, g, b) - Math.min(r, g, b);
@@ -3792,6 +4308,7 @@
       document.getElementById('longExpSubpanel').classList.toggle('active', newMode === 'longexp');
       document.getElementById('moonSubpanel').classList.toggle('active', newMode === 'moon');
       document.getElementById('moonArOverlay').classList.toggle('active', newMode === 'moon');
+      aiModeQuickPill.style.display = newMode === 'ai' ? 'inline-flex' : 'none';
 
       if (newMode === 'ai') {
         applyHardwareZoom(1.0);
@@ -3804,6 +4321,16 @@
         await startCamera();
       }
     });
+  });
+
+  // AI 3-Mode Tap Switchers (Both Subpanel Segmented Control & Quick-Tap HUD Pill)
+  document.querySelectorAll('#aiTrackModeSeg .seg-btn').forEach(btn => {
+    btn.addEventListener('click', () => setAITrackMode(btn.dataset.aimode));
+  });
+  aiModeQuickPill.addEventListener('click', () => {
+    const order = ['single', 'multi', 'group'];
+    const next = order[(order.indexOf(state.aiTrackMode) + 1) % order.length];
+    setAITrackMode(next);
   });
 
   fpsTogglePill.addEventListener('click', async () => {
@@ -3936,8 +4463,13 @@
     state.aiReacquiring = false;
     state.aiLockedId = null;
     state.aiColorSig = null;
+    state.aiMultiTargets = [];
     document.getElementById('aiUnlockBtn').style.display = 'none';
-    document.getElementById('aiStatusText').textContent = '枠または下のチップをタップして個別追尾ロック';
+    document.getElementById('aiStatusText').textContent =
+      state.aiTrackMode === 'multi'
+        ? '枠かチップを複数タップ→全体枠の中央を追尾'
+        : '枠かチップをタップして1人ロック';
+    lastChipRenderKey = '';
     renderAIChipBar();
   });
 
@@ -4018,7 +4550,7 @@
     else captureNative4KPhoto();
   });
 
-  // Viewport Touch: 2-Finger Pinch Zoom, 1-Finger Pan (clamped to exact capturable bounds), Tap Focus / AI Lock
+  // Viewport Touch: 2-Finger Pinch Zoom, 1-Finger Pan, Tap Focus / AI Lock
   let touchState = { pinching: false, initDist: 0, initZoom: 1, dragging: false, lastX: 0, lastY: 0, moved: false };
 
   viewportContainer.addEventListener('touchstart', (e) => {
@@ -4080,8 +4612,6 @@
 
   function handleViewportTap(clientX, clientY) {
     const rect = viewportContainer.getBoundingClientRect();
-    const nx = clamp((clientX - rect.left) / rect.width, 0, 1);
-    const ny = clamp((clientY - rect.top) / rect.height, 0, 1);
 
     const ret = document.getElementById('focusReticle');
     ret.style.left = `${clientX - rect.left}px`;
@@ -4101,7 +4631,20 @@
       const srcW = rawVideo.videoWidth;
       const srcH = rawVideo.videoHeight;
 
-      // 1. Check if tap landed inside (or near) any individual detected candidate box
+      if (state.aiTrackMode === 'group') {
+        let adjX = tapX;
+        if (state.facingMode === 'user') adjX = geo.dx + geo.dw - (adjX - geo.dx);
+        const sensorX = clamp((geo.sx + ((adjX - geo.dx) / Math.max(1, geo.dw)) * geo.sw) / srcW, 0.05, 0.95);
+        const sensorY = clamp((geo.sy + ((tapY - geo.dy) / Math.max(1, geo.dh)) * geo.sh) / srcH, 0.05, 0.95);
+        state.aiBox.x = sensorX;
+        state.aiBox.y = sensorY;
+        state.aiLocked = true;
+        state.aiLastSeenTime = performance.now();
+        showToast('全体まとめの中央を再設定しました');
+        return;
+      }
+
+      // Check if tap landed inside (or near) any detected candidate box
       let bestHit = null;
       let bestDist = Infinity;
       const pad = 18;
@@ -4117,11 +4660,12 @@
       }
 
       if (bestHit) {
-        lockOnCandidate(bestHit);
+        if (state.aiTrackMode === 'single') lockOnCandidateSingle(bestHit);
+        else toggleMultiCandidate(bestHit);
         return;
       }
 
-      // 2. Fallback: if user tapped an undetected spot, create a tight individual box at that spot
+      // Fallback manual box at tapped point
       let adjX = tapX;
       if (state.facingMode === 'user') adjX = geo.dx + geo.dw - (adjX - geo.dx);
       const sensorX = clamp((geo.sx + ((adjX - geo.dx) / Math.max(1, geo.dw)) * geo.sw) / srcW, 0.03, 0.97);
@@ -4132,7 +4676,7 @@
       const py = Math.floor(sensorY * 90);
       const p = visionCtx.getImageData(px, py, 1, 1).data;
 
-      lockOnCandidate({
+      const manualCand = {
         id: `manual_${Date.now()}`,
         cls: 'object',
         label: '指定被写体',
@@ -4141,7 +4685,9 @@
         w: clamp(0.14 / Math.max(1, state.zoom * 0.35), 0.03, 0.32),
         h: clamp(0.20 / Math.max(1, state.zoom * 0.35), 0.04, 0.42),
         colorSig: { r: p[0], g: p[1], b: p[2] }
-      });
+      };
+      if (state.aiTrackMode === 'single') lockOnCandidateSingle(manualCand);
+      else toggleMultiCandidate(manualCand);
     }
   }
 
