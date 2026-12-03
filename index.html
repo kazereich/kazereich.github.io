@@ -157,13 +157,73 @@
   }
 
   /* AI Tracking Overlay */
+  #aiMultiOverlay {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 7;
+    display: none;
+    overflow: hidden;
+  }
+  #aiMultiOverlay.active { display: block; }
+
+  .ai-cand-box {
+    position: absolute;
+    border: 1.5px solid rgba(100, 210, 255, 0.85);
+    border-radius: 10px;
+    background: rgba(100, 210, 255, 0.06);
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45);
+    pointer-events: none;
+    transition: border-color 0.12s ease, opacity 0.12s ease;
+    animation: aiCandPulse 2.2s infinite ease-in-out;
+  }
+  @keyframes aiCandPulse {
+    0%, 100% { border-color: rgba(100, 210, 255, 0.85); }
+    50% { border-color: rgba(255, 255, 255, 0.95); }
+  }
+  .ai-cand-box.dimmed {
+    border-style: dashed;
+    border-color: rgba(255, 255, 255, 0.48);
+    background: rgba(255, 255, 255, 0.03);
+    opacity: 0.72;
+    animation: none;
+  }
+  .ai-cand-box .corner {
+    position: absolute;
+    width: 10px;
+    height: 10px;
+    border-color: #ffffff;
+    border-style: solid;
+  }
+  .ai-cand-box .tl { top: -2px; left: -2px; border-width: 2.5px 0 0 2.5px; border-radius: 5px 0 0 0; }
+  .ai-cand-box .tr { top: -2px; right: -2px; border-width: 2.5px 2.5px 0 0; border-radius: 0 5px 0 0; }
+  .ai-cand-box .bl { bottom: -2px; left: -2px; border-width: 0 0 2.5px 2.5px; border-radius: 0 0 0 5px; }
+  .ai-cand-box .br { bottom: -2px; right: -2px; border-width: 0 2.5px 2.5px 0; border-radius: 0 0 5px 0; }
+  .ai-cand-label {
+    position: absolute;
+    top: -22px;
+    left: 0;
+    background: rgba(10, 14, 22, 0.84);
+    color: #e6f6ff;
+    font-size: 10px;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 6px;
+    white-space: nowrap;
+    border: 1px solid rgba(100, 210, 255, 0.55);
+  }
+  .ai-cand-box.dimmed .ai-cand-label {
+    color: rgba(255, 255, 255, 0.82);
+    border-color: rgba(255, 255, 255, 0.3);
+  }
+
   #aiTrackingBox {
     position: absolute;
     border: 2px solid var(--ios-yellow);
     border-radius: 10px;
     box-shadow: 0 0 0 1px rgba(0,0,0,0.45), inset 0 0 12px rgba(255, 214, 10, 0.18);
     pointer-events: none;
-    z-index: 7;
+    z-index: 8;
     display: none;
     transition: border-color 0.12s ease;
   }
@@ -204,7 +264,7 @@
     position: absolute;
     top: -24px;
     left: 0;
-    background: rgba(0, 0, 0, 0.8);
+    background: rgba(0, 0, 0, 0.84);
     color: var(--ios-yellow);
     font-size: 10px;
     font-weight: 700;
@@ -231,6 +291,33 @@
     display: none;
   }
   #aiGuideSvg.active { display: block; }
+
+  #aiChipBar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding: 2px 0;
+  }
+  #aiChipBar::-webkit-scrollbar { display: none; }
+  .ai-obj-chip {
+    border: 1px solid rgba(100, 210, 255, 0.45);
+    background: rgba(100, 210, 255, 0.14);
+    color: #e6f6ff;
+    font-size: 10.5px;
+    font-weight: 700;
+    padding: 4px 9px;
+    border-radius: 999px;
+    white-space: nowrap;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .ai-obj-chip.locked {
+    background: var(--ios-yellow);
+    border-color: var(--ios-yellow);
+    color: #000000;
+  }
 
   /* Moon AR Arrow & Target Overlay */
   #moonArOverlay {
@@ -1254,6 +1341,7 @@
       <line x1="calc(50% - 8px)" y1="50%" x2="calc(50% + 8px)" y2="50%" stroke="rgba(255,255,255,0.5)" stroke-width="1" />
       <line x1="50%" y1="calc(50% - 8px)" x2="50%" y2="calc(50% + 8px)" stroke="rgba(255,255,255,0.5)" stroke-width="1" />
     </svg>
+    <div id="aiMultiOverlay"></div>
     <div id="aiTrackingBox">
       <div class="corner tl"></div>
       <div class="corner tr"></div>
@@ -1342,9 +1430,14 @@
   <!-- AI TRACKING SUBPANEL -->
   <div class="mode-subpanel" id="aiSubpanel">
     <div class="subpanel-row">
-      <span id="aiStatusText" style="color:var(--ios-yellow); font-weight:700;">画面タップで被写体ロック（自動画角移動＆倍率）</span>
+      <span id="aiEnginePill" class="hud-pill cyan" style="padding:3px 8px; font-size:10px;">AI認識: ローカル分離エンジン</span>
+      <span id="aiDetectCountPill" style="font-size:10.5px; color:rgba(255,255,255,0.75); font-weight:700;">検出: 0件</span>
       <button class="seg-btn active" id="aiUnlockBtn" style="display:none;">解除</button>
     </div>
+    <div class="subpanel-row">
+      <span id="aiStatusText" style="color:var(--ios-yellow); font-weight:700; font-size:11px;">枠または下のチップをタップして個別追尾ロック</span>
+    </div>
+    <div id="aiChipBar"></div>
     <div class="subpanel-row">
       <div style="display:flex; gap:6px; flex-wrap:wrap;">
         <button class="hud-pill active" id="aiAutoPanBtn">自動中央追従 ON</button>
@@ -1625,24 +1718,24 @@
     frozenDx: 0,
     frozenDy: 0,
     frozenRoll: 0,
-    stabLockPct: 100,
-
-    // Video Recording
-    isRecording: false,
-    recStartTime: 0,
-    mediaRecorder: null,
-    recordedChunks: [],
-
-    // AI Tracking (60fps Auto-Pan within exact capturable bounds + Frame Occupancy Auto-Zoom)
+    // AI Tracking (Multi-Object Individual Bounding-Box Detection & Tap-to-Select)
     aiLocked: false,
     aiAutoPan: true,
     aiAutoZoom: true,
     aiTargetOcc: 0.52,
     aiBox: { x: 0.5, y: 0.5, w: 0.14, h: 0.22 },
+    aiLockedClass: 'object',
+    aiLockedLabel: '被写体',
+    aiLockedId: null,
     aiColorSig: null,
     aiOccReadout: 0,
     aiPanStatus: 'centered', // 'centered' | 'panning' | 'edge'
-    aiLostFrames: 0,
+    aiLastSeenTime: 0,
+    aiReacquiring: false,
+    aiCandidates: [], // [{ id, cls, label, score, x, y, w, h, colorSig }]
+    aiEngine: 'local', // 'coco' | 'local'
+    aiCocoModel: null,
+    aiCocoBusy: false,
 
     // Long Exposure
     longExpStyle: 'trails',
@@ -1723,6 +1816,11 @@
   visionCanvas.width = 160;
   visionCanvas.height = 90;
   const visionCtx = visionCanvas.getContext('2d', { willReadFrequently: true });
+
+  const cclCanvas = document.createElement('canvas');
+  cclCanvas.width = 120;
+  cclCanvas.height = 68;
+  const cclCtx = cclCanvas.getContext('2d', { willReadFrequently: true });
 
   let activeStream = null;
   let activeVideoTrack = null;
@@ -1808,462 +1906,430 @@
 
     const effectiveDigitalZoom = Math.max(1.0, zoomVal / Math.max(1.0, state.appliedHwZoom));
 
-    let overscan = 1.0;
-    if (state.gimbalMode === 'super') overscan = 1.18;
-    else if (state.gimbalMode === 'standard') overscan = 1.10;
-    if (zoomVal >= 15.0 && state.gimbalMode !== 'off') overscan = Math.max(overscan, 1.22);
+  /* ==================== MULTI-OBJECT INDIVIDUAL AI TRACKING (COCO-SSD + CCL FALLBACK) ==================== */
+  const COCO_JA_MAP = {
+    person: '人',
+    cat: '猫',
+    dog: '犬',
+    bird: '鳥',
+    horse: '馬',
+    car: '車',
+    motorcycle: 'バイク',
+    bicycle: '自転車',
+    bus: 'バス',
+    truck: 'トラック',
+    bottle: 'ボトル',
+    cup: 'カップ',
+    'wine glass': 'グラス',
+    bowl: 'ボウル',
+    'cell phone': 'スマホ',
+    laptop: 'PC',
+    tv: 'モニター',
+    keyboard: 'キーボード',
+    mouse: 'マウス',
+    remote: 'リモコン',
+    backpack: 'バッグ',
+    handbag: 'バッグ',
+    suitcase: 'スーツケース',
+    chair: '椅子',
+    couch: 'ソファ',
+    bed: 'ベッド',
+    'dining table': 'テーブル',
+    'potted plant': '植物',
+    book: '本',
+    clock: '時計',
+    vase: '花瓶',
+    umbrella: '傘',
+    'sports ball': 'ボール',
+    'teddy bear': 'ぬいぐるみ'
+  };
 
-    const totalCropZoom = effectiveDigitalZoom * overscan;
-
-    const srcRatio = srcW / srcH;
-    let baseSw = srcW;
-    let baseSh = srcH;
-    if (srcRatio > targetRatio) {
-      baseSw = srcH * targetRatio;
-    } else {
-      baseSh = srcW / targetRatio;
-    }
-
-    const sw = Math.max(1, baseSw / totalCropZoom);
-    const sh = Math.max(1, baseSh / totalCropZoom);
-
-    const maxPanX = Math.max(0, (srcW - sw) / (2 * srcW));
-    const maxPanY = Math.max(0, (srcH - sh) / (2 * srcH));
-
-    return { maxPanX, maxPanY, sw, sh, baseSw, baseSh, targetRatio };
+  function mapCocoLabel(cls) {
+    return COCO_JA_MAP[cls] || cls || '物体';
   }
 
-  function computeRenderGeometry(srcW, srcH, dstW, dstH, zoomVal, panX, panY, stabDx, stabDy) {
-    if (!srcW || !srcH || !dstW || !dstH) {
-      return { sx: 0, sy: 0, sw: 1, sh: 1, dx: 0, dy: 0, dw: 1, dh: 1, maxPanX: 0, maxPanY: 0 };
-    }
-
-    const bounds = getCapturablePanBounds(srcW, srcH, dstW, dstH, zoomVal);
-    let dw = dstW;
-    let dh = dstH;
-    if (dstW / dstH > bounds.targetRatio) {
-      dw = dstH * bounds.targetRatio;
-    } else {
-      dh = dstW / bounds.targetRatio;
-    }
-    const dx = (dstW - dw) * 0.5;
-    const dy = (dstH - dh) * 0.5;
-
-    const clampedPanX = clamp(panX, -bounds.maxPanX, bounds.maxPanX);
-    const clampedPanY = clamp(panY, -bounds.maxPanY, bounds.maxPanY);
-
-    const centerX = srcW * (0.5 + clampedPanX) + stabDx * bounds.sw;
-    const centerY = srcH * (0.5 + clampedPanY) + stabDy * bounds.sh;
-
-    const sx = clamp(centerX - bounds.sw * 0.5, 0, Math.max(0, srcW - bounds.sw));
-    const sy = clamp(centerY - bounds.sh * 0.5, 0, Math.max(0, srcH - bounds.sh));
-
-    return {
-      sx, sy, sw: bounds.sw, sh: bounds.sh,
-      dx, dy, dw, dh,
-      maxPanX: bounds.maxPanX, maxPanY: bounds.maxPanY
-    };
+  function loadScriptAsync(src) {
+    return new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = src;
+      s.async = true;
+      s.crossOrigin = 'anonymous';
+      s.onload = resolve;
+      s.onerror = reject;
+      document.head.appendChild(s);
+    });
   }
 
-  /* ==================== CAMERA STREAM & 4K / 60FPS NEGOTIATION ==================== */
-  async function startCamera() {
-    if (activeStream) {
-      activeStream.getTracks().forEach(t => t.stop());
-      activeStream = null;
-      activeVideoTrack = null;
-    }
-
-    const isPhotoLike = (state.mode === 'photo' || state.mode === 'longexp' || state.mode === 'moon');
-    const wantFps = isPhotoLike ? 30 : state.targetFps;
-
-    const attempts = isPhotoLike
-      ? [
-          { width: { ideal: 3840 }, height: { ideal: 2160 }, frameRate: { ideal: 30 } },
-          { width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30 } },
-          {}
-        ]
-      : wantFps >= 60
-      ? [
-          { width: { ideal: 3840 }, height: { ideal: 2160 }, frameRate: { ideal: 60, min: 50 } },
-          { width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 60, min: 50 } },
-          { width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30 } },
-          {}
-        ]
-      : [
-          { width: { ideal: 3840 }, height: { ideal: 2160 }, frameRate: { ideal: 30 } },
-          { width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30 } },
-          {}
-        ];
-
-    for (const spec of attempts) {
-      try {
-        activeStream = await navigator.mediaDevices.getUserMedia({
-          audio: false,
-          video: { facingMode: { ideal: state.facingMode }, ...spec }
-        });
-        break;
-      } catch (e) {}
-    }
-
-    if (!activeStream) {
-      showToast('カメラへのアクセスを許可してください');
-      return;
-    }
-
-    rawVideo.srcObject = activeStream;
-    await rawVideo.play().catch(() => {});
-
-    activeVideoTrack = activeStream.getVideoTracks()[0];
-    if (activeVideoTrack && activeVideoTrack.getCapabilities) {
-      const caps = activeVideoTrack.getCapabilities();
-      if (caps.zoom) {
-        state.hwZoomMin = caps.zoom.min || 1.0;
-        state.hwZoomMax = caps.zoom.max || 1.0;
-        state.hasUltraWide = state.hwZoomMin <= 0.7;
-        widePipBadge.textContent = state.hasUltraWide ? '0.5x' : '1.0x';
-      } else {
-        state.hwZoomMin = 1.0;
-        state.hwZoomMax = 1.0;
-        state.hasUltraWide = false;
-        widePipBadge.textContent = '1.0x';
+  async function initCocoSsdAsync() {
+    if (state.aiCocoModel || initCocoSsdAsync._started) return;
+    initCocoSsdAsync._started = true;
+    try {
+      if (!window.tf) {
+        await loadScriptAsync('https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.20.0/dist/tf.min.js');
       }
+      if (!window.cocoSsd) {
+        await loadScriptAsync('https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js');
+      }
+      if (window.cocoSsd) {
+        const model = await window.cocoSsd.load({ base: 'lite_mobilenet_v2' });
+        state.aiCocoModel = model;
+        state.aiEngine = 'coco';
+        const pill = document.getElementById('aiEnginePill');
+        if (pill) pill.textContent = 'AI認識: 精密マルチ検出 (COCO-SSD)';
+      }
+    } catch (e) {
+      state.aiEngine = 'local';
+      const pill = document.getElementById('aiEnginePill');
+      if (pill) pill.textContent = 'AI認識: ローカル分離エンジン';
     }
-
-    hasStabPrev = false;
-    hasTripodAnchor = false;
-    applyHardwareZoom(state.zoom);
   }
 
-  function applyHardwareZoom(z) {
-    if (!activeVideoTrack || !activeVideoTrack.getCapabilities) {
-      state.appliedHwZoom = 1.0;
-      return;
-    }
-    // Keep hardware zoom locked at 1.0x in AI mode so full wide sensor is always readable for panning
-    if (state.mode === 'ai') {
-      if (Math.abs(state.appliedHwZoom - 1.0) > 0.04) {
-        const caps = activeVideoTrack.getCapabilities();
-        if (caps.zoom) {
-          const baseZ = clamp(1.0, state.hwZoomMin, state.hwZoomMax);
-          activeVideoTrack.applyConstraints({ advanced: [{ zoom: baseZ }] })
-            .then(() => { state.appliedHwZoom = baseZ; })
-            .catch(() => { state.appliedHwZoom = 1.0; });
-        } else {
-          state.appliedHwZoom = 1.0;
+  function computeIoU(a, b) {
+    const ax1 = a.x - a.w * 0.5, ay1 = a.y - a.h * 0.5, ax2 = a.x + a.w * 0.5, ay2 = a.y + a.h * 0.5;
+    const bx1 = b.x - b.w * 0.5, by1 = b.y - b.h * 0.5, bx2 = b.x + b.w * 0.5, by2 = b.y + b.h * 0.5;
+    const ix1 = Math.max(ax1, bx1), iy1 = Math.max(ay1, by1);
+    const ix2 = Math.min(ax2, bx2), iy2 = Math.min(ay2, by2);
+    const iw = Math.max(0, ix2 - ix1), ih = Math.max(0, iy2 - iy1);
+    const inter = iw * ih;
+    const union = a.w * a.h + b.w * b.h - inter;
+    return union > 1e-6 ? inter / union : 0;
+  }
+
+  function applyNMS(boxes, iouThresh = 0.45) {
+    const sorted = [...boxes].sort((a, b) => (b.score || 0) - (a.score || 0));
+    const kept = [];
+    for (const cand of sorted) {
+      let suppress = false;
+      for (const k of kept) {
+        if (cand.cls === k.cls && computeIoU(cand, k) > iouThresh) {
+          suppress = true;
+          break;
         }
       }
-      return;
+      if (!suppress) kept.push(cand);
+      if (kept.length >= 10) break;
     }
-
-    if (state.isRecording) return;
-
-    const caps = activeVideoTrack.getCapabilities();
-    if (!caps.zoom) {
-      state.appliedHwZoom = 1.0;
-      return;
-    }
-    const desiredHw = clamp(z, state.hwZoomMin, state.hwZoomMax);
-    if (Math.abs(desiredHw - state.appliedHwZoom) > 0.05) {
-      activeVideoTrack.applyConstraints({ advanced: [{ zoom: desiredHw }] })
-        .then(() => { state.appliedHwZoom = desiredHw; })
-        .catch(() => { state.appliedHwZoom = 1.0; });
-    }
+    return kept;
   }
 
-  /* ==================== AR MOTION-GATED VIRTUAL GIMBAL PRO ==================== */
-  function znccShiftSubpixel(refArr, curArr, start, end, maxLag) {
-    let bestLag = 0;
-    let bestScore = -2;
-    for (let lag = -maxLag; lag <= maxLag; lag++) {
-      let sumR = 0, sumC = 0, count = 0;
-      for (let i = start; i < end; i++) {
-        const j = i + lag;
-        if (j >= start && j < end) {
-          sumR += refArr[i];
-          sumC += curArr[j];
-          count++;
-        }
-      }
-      if (count < 10) {
-        znccBuf[lag + maxLag] = 0;
-        continue;
-      }
-      const meanR = sumR / count;
-      const meanC = sumC / count;
-      let num = 0, denR = 0, denC = 0;
-      for (let i = start; i < end; i++) {
-        const j = i + lag;
-        if (j >= start && j < end) {
-          const dr = refArr[i] - meanR;
-          const dc = curArr[j] - meanC;
-          num += dr * dc;
-          denR += dr * dr;
-          denC += dc * dc;
-        }
-      }
-      const denom = Math.sqrt(denR * denC);
-      const score = denom > 1e-4 ? num / denom : 0;
-      znccBuf[lag + maxLag] = score;
-      if (score > bestScore) {
-        bestScore = score;
-        bestLag = lag;
+  function sampleBoxColorSig(data, vw, vh, box) {
+    const x0 = clamp(Math.floor((box.x - box.w * 0.3) * vw), 0, vw - 1);
+    const x1 = clamp(Math.ceil((box.x + box.w * 0.3) * vw), 0, vw - 1);
+    const y0 = clamp(Math.floor((box.y - box.h * 0.3) * vh), 0, vh - 1);
+    const y1 = clamp(Math.ceil((box.y + box.h * 0.3) * vh), 0, vh - 1);
+    let sr = 0, sg = 0, sb = 0, cnt = 0;
+    const stepX = Math.max(1, Math.floor((x1 - x0) / 6));
+    const stepY = Math.max(1, Math.floor((y1 - y0) / 6));
+    for (let y = y0; y <= y1; y += stepY) {
+      const rowOff = y * vw * 4;
+      for (let x = x0; x <= x1; x += stepX) {
+        const idx = rowOff + (x << 2);
+        sr += data[idx];
+        sg += data[idx + 1];
+        sb += data[idx + 2];
+        cnt++;
       }
     }
-
-    if (bestScore < 0.45) return { shift: 0, corr: Math.max(0, bestScore) };
-
-    let sub = bestLag;
-    const idx = bestLag + maxLag;
-    if (idx > 0 && idx < maxLag * 2) {
-      const sPrev = znccBuf[idx - 1];
-      const sCurr = znccBuf[idx];
-      const sNext = znccBuf[idx + 1];
-      const denom = sPrev - 2 * sCurr + sNext;
-      if (Math.abs(denom) > 1e-5) {
-        sub += clamp(0.5 * (sPrev - sNext) / denom, -0.5, 0.5);
-      }
-    }
-    return { shift: sub, corr: bestScore };
+    if (!cnt) return { r: 128, g: 128, b: 128 };
+    return { r: sr / cnt, g: sg / cnt, b: sb / cnt };
   }
 
-  function updateVirtualGimbal(nowMs) {
-    if (state.gimbalMode === 'off' || !isVideoReady()) {
-      state.stabDx *= 0.85;
-      state.stabDy *= 0.85;
-      state.stabRoll *= 0.85;
-      gimbalDot.style.transform = 'translate(0px, 0px)';
-      arStateBadge.textContent = 'OFF';
-      arStateBadge.className = 'ar-state-badge';
-      return;
-    }
+  // Built-in Offline / Instant Fallback: Connected-Component Labeling (CCL) Salient Region Separator
+  function detectLocalCCLObjects() {
+    const w = 120, h = 68;
+    cclCtx.drawImage(rawVideo, 0, 0, w, h);
+    const data = cclCtx.getImageData(0, 0, w, h).data;
 
-    const nowSec = nowMs * 0.001;
-    stabCtx.drawImage(rawVideo, 0, 0, 128, 72);
-    const imgData = stabCtx.getImageData(0, 0, 128, 72).data;
-
-    currProjX.fill(0);
-    currProjY.fill(0);
-    let leftBandSum = 0, rightBandSum = 0;
-
-    for (let y = 8; y < 64; y++) {
-      let rowSum = 0;
-      const rowOffset = y * 128 * 4;
-      for (let x = 12; x < 116; x++) {
-        const idx = rowOffset + x * 4;
-        const luma = imgData[idx] * 0.299 + imgData[idx + 1] * 0.587 + imgData[idx + 2] * 0.114;
-        currProjX[x] += luma;
-        rowSum += luma;
-        if (x < 48) leftBandSum += luma * (y - 36);
-        else if (x > 80) rightBandSum += luma * (y - 36);
+    // 1. Estimate background border color
+    let bgR = 0, bgG = 0, bgB = 0, bgCnt = 0;
+    for (let x = 0; x < w; x += 2) {
+      for (const y of [1, h - 2]) {
+        const idx = (y * w + x) * 4;
+        bgR += data[idx]; bgG += data[idx + 1]; bgB += data[idx + 2]; bgCnt++;
       }
-      currProjY[y] = rowSum;
     }
+    bgR /= Math.max(1, bgCnt); bgG /= Math.max(1, bgCnt); bgB /= Math.max(1, bgCnt);
 
-    if (!hasStabPrev) {
-      prevProjX.set(currProjX);
-      prevProjY.set(currProjY);
-      anchorProjX.set(currProjX);
-      anchorProjY.set(currProjY);
-      hasStabPrev = true;
-      hasTripodAnchor = true;
-      return;
-    }
+    // 2. Foreground saliency mask (color contrast + edge magnitude + skin tone boost)
+    const mask = new Uint8Array(w * h);
+    for (let y = 2; y < h - 2; y++) {
+      for (let x = 2; x < w - 2; x++) {
+        const idx = (y * w + x) * 4;
+        const r = data[idx], g = data[idx + 1], b = data[idx + 2];
+        const bgDiff = Math.abs(r - bgR) + Math.abs(g - bgG) + Math.abs(b - bgB);
 
-    // Frame-to-frame visual shift for AR Motion Gate
-    const fX = znccShiftSubpixel(prevProjX, currProjX, 16, 112, 12);
-    const fY = znccShiftSubpixel(prevProjY, currProjY, 10, 62, 10);
-    const frameShiftPx = Math.hypot(fX.shift, fY.shift);
-    const frameCorr = (fX.corr + fY.corr) * 0.5;
+        const idxR = idx + 4;
+        const idxD = idx + w * 4;
+        const edge = Math.abs(r - data[idxR]) + Math.abs(g - data[idxR + 1]) +
+                     Math.abs(r - data[idxD]) + Math.abs(g - data[idxD + 1]);
 
-    const hasLiveGyro = state.arSensorGranted && (nowMs - state.lastGyroTime < 500);
-    const gyroSpeed = hasLiveGyro ? state.gyroMag : 0;
-
-    // Hysteresis deadband to eliminate buzzing/chatter
-    const isStaticNow = state.arMotionState === 'STATIC'
-      ? ((!hasLiveGyro || gyroSpeed < 0.85) && frameShiftPx < 0.34)
-      : ((!hasLiveGyro || gyroSpeed < 0.60) && frameShiftPx < 0.22);
-
-    const isPanNow = (hasLiveGyro && gyroSpeed > 14.0) || frameShiftPx > 2.4;
-
-    if (isPanNow) {
-      state.panHoldFrames = 6;
-      state.staticHoldFrames = 0;
-      state.arMotionState = 'PAN';
-    } else if (isStaticNow) {
-      state.staticHoldFrames++;
-      state.panHoldFrames = Math.max(0, state.panHoldFrames - 1);
-      if (state.staticHoldFrames >= 3) {
-        if (state.arMotionState !== 'STATIC') {
-          state.frozenDx = state.stabDx;
-          state.frozenDy = state.stabDy;
-          state.frozenRoll = state.stabRoll;
+        const isSkin = (r > 85 && g > 40 && b > 20 && r > g && r > b && (r - g) > 12);
+        if (bgDiff > 78 || edge > 68 || isSkin) {
+          mask[y * w + x] = 1;
         }
-        state.arMotionState = 'STATIC';
-      }
-    } else {
-      state.staticHoldFrames = 0;
-      if (state.panHoldFrames > 0) {
-        state.panHoldFrames--;
-        state.arMotionState = 'PAN';
-      } else {
-        state.arMotionState = 'ACTIVE';
       }
     }
 
-    const isTripodLock = state.zoom >= 15.0;
-    if (isTripodLock) {
-      euroX.minCutoff = 0.22; euroX.beta = 0.035;
-      euroY.minCutoff = 0.22; euroY.beta = 0.035;
-    } else {
-      euroX.minCutoff = 0.35; euroX.beta = 0.05;
-      euroY.minCutoff = 0.35; euroY.beta = 0.05;
-    }
-
-    if (state.arMotionState === 'STATIC') {
-      // Freeze offset completely -> ZERO micro-jitter at 15x-100x
-      state.stabDx = state.frozenDx;
-      state.stabDy = state.frozenDy;
-      state.stabRoll = state.frozenRoll;
-      state.stabLockPct = Math.round(clamp(frameCorr * 100, 88, 100));
-    } else if (isTripodLock) {
-      const aX = znccShiftSubpixel(anchorProjX, currProjX, 16, 112, 16);
-      const aY = znccShiftSubpixel(anchorProjY, currProjY, 10, 62, 12);
-      const avgCorr = (aX.corr + aY.corr) * 0.5;
-      state.stabLockPct = Math.round(clamp(avgCorr * 100, 50, 99));
-
-      if (avgCorr < 0.42 || state.arMotionState === 'PAN') {
-        for (let i = 0; i < 128; i++) anchorProjX[i] = anchorProjX[i] * 0.72 + currProjX[i] * 0.28;
-        for (let i = 0; i < 72; i++) anchorProjY[i] = anchorProjY[i] * 0.72 + currProjY[i] * 0.28;
-        state.stabDx = euroX.filter(state.stabDx * 0.85, nowSec);
-        state.stabDy = euroY.filter(state.stabDy * 0.85, nowSec);
-      } else {
-        const gyroCompX = hasLiveGyro ? (-state.gyroRateAlpha * 0.00018) : 0;
-        const gyroCompY = hasLiveGyro ? (state.gyroRateBeta * 0.00018) : 0;
-        const maxShift = state.gimbalMode === 'super' ? 0.095 : 0.065;
-        const tDx = maxShift * Math.tanh((-aX.shift / 128 + gyroCompX) / maxShift);
-        const tDy = maxShift * Math.tanh((-aY.shift / 72 + gyroCompY) / maxShift);
-        state.stabDx = euroX.filter(tDx, nowSec);
-        state.stabDy = euroY.filter(tDy, nowSec);
+    // 3. 1-pass erosion to break thin bridges between nearby people/objects
+    const eroded = new Uint8Array(w * h);
+    for (let y = 2; y < h - 2; y++) {
+      for (let x = 2; x < w - 2; x++) {
+        const p = y * w + x;
+        if (mask[p] && mask[p - 1] && mask[p + 1] && mask[p - w] && mask[p + w]) {
+          eroded[p] = 1;
+        }
       }
-    } else {
-      const dxNorm = Math.abs(fX.shift) < 0.16 ? 0 : (fX.shift / 128);
-      const dyNorm = Math.abs(fY.shift) < 0.16 ? 0 : (fY.shift / 72);
-      rawCumX += dxNorm;
-      rawCumY += dyNorm;
-      const alpha = state.arMotionState === 'PAN' ? 0.24 : (state.gimbalMode === 'super' ? 0.05 : 0.11);
-      smoothX = smoothX * (1 - alpha) + rawCumX * alpha;
-      smoothY = smoothY * (1 - alpha) + rawCumY * alpha;
-
-      const maxComp = state.gimbalMode === 'super' ? 0.075 : 0.048;
-      const cDx = Math.tanh((rawCumX - smoothX) / maxComp) * maxComp;
-      const cDy = Math.tanh((rawCumY - smoothY) / maxComp) * maxComp;
-      state.stabDx = euroX.filter(cDx, nowSec);
-      state.stabDy = euroY.filter(cDy, nowSec);
-      state.stabLockPct = Math.round(clamp(frameCorr * 100, 60, 99));
     }
 
-    if (state.arMotionState !== 'STATIC' && (!hasLiveGyro || Math.abs(state.gyroRateGamma) > 1.2)) {
-      const rollEst = clamp((rightBandSum - leftBandSum) * 1e-8, -0.025, 0.025);
-      state.stabRoll = euroRoll.filter(rollEst, nowSec);
+    // 4. Connected-Component Labeling (BFS flood-fill)
+    const visited = new Uint8Array(w * h);
+    const queue = new Int32Array(w * h);
+    const rawBoxes = [];
+
+    for (let y = 2; y < h - 2; y++) {
+      for (let x = 2; x < w - 2; x++) {
+        const start = y * w + x;
+        if (!eroded[start] || visited[start]) continue;
+
+        let head = 0, tail = 0;
+        queue[tail++] = start;
+        visited[start] = 1;
+        let minX = x, maxX = x, minY = y, maxY = y, area = 0, skinCnt = 0;
+
+        while (head < tail) {
+          const cur = queue[head++];
+          const cx = cur % w;
+          const cy = (cur / w) | 0;
+          area++;
+          if (cx < minX) minX = cx;
+          if (cx > maxX) maxX = cx;
+          if (cy < minY) minY = cy;
+          if (cy > maxY) maxY = cy;
+
+          const pIdx = cur * 4;
+          const pr = data[pIdx], pg = data[pIdx + 1], pb = data[pIdx + 2];
+          if (pr > 85 && pg > 40 && pb > 20 && pr > pg && pr > pb && (pr - pg) > 12) skinCnt++;
+
+          const nbs = [cur - 1, cur + 1, cur - w, cur + w];
+          for (let i = 0; i < 4; i++) {
+            const nb = nbs[i];
+            if (nb >= 0 && nb < w * h && eroded[nb] && !visited[nb]) {
+              visited[nb] = 1;
+              queue[tail++] = nb;
+            }
+          }
+        }
+
+        const bw = (maxX - minX + 3) / w;
+        const bh = (maxY - minY + 3) / h;
+        // Filter out tiny noise and giant full-frame background blobs
+        if (area >= 18 && bw >= 0.04 && bh >= 0.05 && (bw * bh) <= 0.65) {
+          const isPersonLike = (skinCnt / area) > 0.14 || (bh > bw * 1.15 && bh > 0.18);
+          rawBoxes.push({
+            cls: isPersonLike ? 'person' : 'object',
+            score: clamp(0.45 + (area / (w * h)) * 1.8, 0.45, 0.92),
+            x: ((minX + maxX) * 0.5) / w,
+            y: ((minY + maxY) * 0.5) / h,
+            w: bw,
+            h: bh
+          });
+        }
+      }
     }
 
-    prevProjX.set(currProjX);
-    prevProjY.set(currProjY);
-
-    // Update AR Gate Badge & Scope Dot
-    if (state.arMotionState === 'STATIC') {
-      arStateBadge.textContent = '静止ロック';
-      arStateBadge.className = 'ar-state-badge';
-    } else if (state.arMotionState === 'PAN') {
-      arStateBadge.textContent = 'パン追従';
-      arStateBadge.className = 'ar-state-badge pan-follow';
-    } else {
-      arStateBadge.textContent = '微小補正';
-      arStateBadge.className = 'ar-state-badge active-eis';
-    }
-
-    const hudPxX = clamp(state.stabDx * 80, -5, 5);
-    const hudPxY = clamp(state.stabDy * 80, -5, 5);
-    gimbalDot.style.transform = `translate(${hudPxX.toFixed(1)}px, ${hudPxY.toFixed(1)}px)`;
+    return applyNMS(rawBoxes, 0.42).slice(0, 8);
   }
 
-  /* ==================== AI TRACKING (VISION + 60FPS AUTO-PAN + OCCUPANCY ZOOM) ==================== */
-  let lastAiVisionTime = 0;
-  function runAIVisionTracker(now) {
-    if (state.mode !== 'ai' || !state.aiLocked || !isVideoReady()) return;
-    if (now - lastAiVisionTime < 75) return; // ~13Hz full-sensor vision update
-    lastAiVisionTime = now;
-
+  function assignCandidateLabelsAndAssociate(rawDetections, now) {
     const vw = 160, vh = 90;
     visionCtx.drawImage(rawVideo, 0, 0, vw, vh);
-    const data = visionCtx.getImageData(0, 0, vw, vh).data;
+    const vData = visionCtx.getImageData(0, 0, vw, vh).data;
 
-    if (!state.aiColorSig) return;
-    const { r: tr, g: tg, b: tb, l: tl } = state.aiColorSig;
+    // Sort left-to-right so numbering (#1, #2...) stays intuitive and stable
+    const sorted = [...rawDetections].sort((a, b) => a.x - b.x);
+    const classCounters = {};
+    const candidates = sorted.map((d, idx) => {
+      const ja = mapCocoLabel(d.cls);
+      classCounters[ja] = (classCounters[ja] || 0) + 1;
+      return {
+        id: `obj_${idx}_${d.cls}`,
+        cls: d.cls,
+        label: `${ja} #${classCounters[ja]}`,
+        score: d.score || 0.7,
+        x: clamp(d.x, 0.02, 0.98),
+        y: clamp(d.y, 0.02, 0.98),
+        w: clamp(d.w, 0.03, 0.92),
+        h: clamp(d.h, 0.04, 0.92),
+        colorSig: sampleBoxColorSig(vData, vw, vh, d)
+      };
+    });
 
-    // Adaptive search window: expands up to full-sensor re-acquisition if subject moves fast
-    const expand = 1 + Math.min(state.aiLostFrames, 6) * 0.45;
-    const searchRadiusX = Math.min(0.5, Math.max(0.18, state.aiBox.w * 2.2) * expand);
-    const searchRadiusY = Math.min(0.5, Math.max(0.18, state.aiBox.h * 2.2) * expand);
+    state.aiCandidates = candidates;
+    const countEl = document.getElementById('aiDetectCountPill');
+    if (countEl) countEl.textContent = `検出: ${candidates.length}件`;
 
-    const minX = state.aiLostFrames >= 5 ? 0 : Math.max(0, Math.floor((state.aiBox.x - searchRadiusX) * vw));
-    const maxX = state.aiLostFrames >= 5 ? vw - 1 : Math.min(vw - 1, Math.ceil((state.aiBox.x + searchRadiusX) * vw));
-    const minY = state.aiLostFrames >= 5 ? 0 : Math.max(0, Math.floor((state.aiBox.y - searchRadiusY) * vh));
-    const maxY = state.aiLostFrames >= 5 ? vh - 1 : Math.min(vh - 1, Math.ceil((state.aiBox.y + searchRadiusY) * vh));
+    // Strict Individual Target Association (NEVER merge separate boxes)
+    if (state.aiLocked) {
+      let bestCand = null;
+      let bestScore = 0.28; // minimum association threshold
 
-    let sumX = 0, sumY = 0, sumW = 0;
-    let mMinX = vw, mMaxX = 0, mMinY = vh, mMaxY = 0;
-    const prevPxX = state.aiBox.x * vw;
-    const prevPxY = state.aiBox.y * vh;
+      for (const c of candidates) {
+        const iou = computeIoU(state.aiBox, c);
+        const dist = Math.hypot(c.x - state.aiBox.x, c.y - state.aiBox.y);
+        const distScore = Math.max(0, 1 - dist / 0.35);
 
-    for (let y = minY; y <= maxY; y++) {
-      const rowOff = y * vw * 4;
-      for (let x = minX; x <= maxX; x++) {
-        const idx = rowOff + (x << 2);
-        const r = data[idx], g = data[idx + 1], b = data[idx + 2];
-        const l = r * 0.299 + g * 0.587 + b * 0.114;
-        const colorDist = Math.sqrt((r - tr) * (r - tr) + (g - tg) * (g - tg) + (b - tb) * (b - tb));
-        const lumaDist = Math.abs(l - tl);
-        const combined = colorDist * 0.8 + lumaDist * 0.4;
+        const sizeRatio = Math.min(c.w * c.h, state.aiBox.w * state.aiBox.h) /
+                          Math.max(1e-5, Math.max(c.w * c.h, state.aiBox.w * state.aiBox.h));
 
-        if (combined < 54) {
-          const spatialDist = Math.hypot(x - prevPxX, y - prevPxY);
-          const spatialWeight = 1 / (1 + spatialDist * 0.03);
-          const w = ((54 - combined) / 54) * spatialWeight;
-          sumX += x * w;
-          sumY += y * w;
-          sumW += w;
-          if (x < mMinX) mMinX = x;
-          if (x > mMaxX) mMaxX = x;
-          if (y < mMinY) mMinY = y;
-          if (y > mMaxY) mMaxY = y;
+        let colorScore = 0.5;
+        if (state.aiColorSig && c.colorSig) {
+          const cDist = Math.hypot(
+            c.colorSig.r - state.aiColorSig.r,
+            c.colorSig.g - state.aiColorSig.g,
+            c.colorSig.b - state.aiColorSig.b
+          );
+          colorScore = Math.max(0, 1 - cDist / 180);
+        }
+
+        const classBonus = (c.cls === state.aiLockedClass) ? 0.16 : 0;
+        const total = iou * 0.38 + distScore * 0.32 + sizeRatio * 0.14 + colorScore * 0.16 + classBonus;
+
+        if (total > bestScore) {
+          bestScore = total;
+          bestCand = c;
+        }
+      }
+
+      if (bestCand) {
+        state.aiLastSeenTime = now;
+        state.aiReacquiring = false;
+        state.aiLockedId = bestCand.id;
+        state.aiLockedLabel = bestCand.label;
+        state.aiLockedClass = bestCand.cls;
+
+        // Smoothly update ONLY the single matched individual box
+        state.aiBox.x = state.aiBox.x * 0.42 + bestCand.x * 0.58;
+        state.aiBox.y = state.aiBox.y * 0.42 + bestCand.y * 0.58;
+        state.aiBox.w = state.aiBox.w * 0.55 + bestCand.w * 0.45;
+        state.aiBox.h = state.aiBox.h * 0.55 + bestCand.h * 0.45;
+        if (bestCand.colorSig) {
+          state.aiColorSig = state.aiColorSig
+            ? {
+                r: state.aiColorSig.r * 0.8 + bestCand.colorSig.r * 0.2,
+                g: state.aiColorSig.g * 0.8 + bestCand.colorSig.g * 0.2,
+                b: state.aiColorSig.b * 0.8 + bestCand.colorSig.b * 0.2
+              }
+            : bestCand.colorSig;
+        }
+
+        // Viewport Frame-Occupancy Ratio Auto-Zoom
+        const srcW = rawVideo.videoWidth || 1920;
+        const srcH = rawVideo.videoHeight || 1080;
+        const dstW = viewportContainer.clientWidth || window.innerWidth;
+        const dstH = viewportContainer.clientHeight || window.innerHeight;
+        const bounds = getCapturablePanBounds(srcW, srcH, dstW, dstH, state.zoom);
+        const visW = bounds.sw / srcW;
+        const visH = bounds.sh / srcH;
+        const currentOcc = Math.max(state.aiBox.w / Math.max(0.005, visW), state.aiBox.h / Math.max(0.005, visH));
+        state.aiOccReadout = Math.round(clamp(currentOcc * 100, 1, 99));
+
+        if (state.aiAutoZoom) {
+          const baseVisW = bounds.baseSw / srcW;
+          const baseVisH = bounds.baseSh / srcH;
+          const baseOcc = Math.max(state.aiBox.w / Math.max(0.01, baseVisW), state.aiBox.h / Math.max(0.01, baseVisH));
+          const idealZoom = clamp(state.aiTargetOcc / Math.max(0.008, baseOcc), 1.0, 100.0);
+          state.targetZoom = state.targetZoom * 0.74 + idealZoom * 0.26;
+        }
+      } else {
+        // Hold last predicted position for up to 1.2s during brief occlusion
+        if (now - state.aiLastSeenTime < 1200) {
+          state.aiReacquiring = true;
+          state.aiLockedId = null;
+        } else {
+          state.aiLocked = false;
+          state.aiReacquiring = false;
+          state.aiLockedId = null;
+          document.getElementById('aiUnlockBtn').style.display = 'none';
+          document.getElementById('aiStatusText').textContent = '被写体を見失いました — 枠をタップして再ロック';
         }
       }
     }
 
-    if (sumW > 1.2) {
-      state.aiLostFrames = 0;
-      const newCx = (sumX / sumW) / vw;
-      const newCy = (sumY / sumW) / vh;
-      const rawW = Math.max(0.014, (mMaxX - mMinX + 2) / vw);
-      const rawH = Math.max(0.018, (mMaxY - mMinY + 2) / vh);
+    renderAIChipBar();
+  }
 
-      state.aiBox.x = state.aiBox.x * 0.45 + newCx * 0.55;
-      state.aiBox.y = state.aiBox.y * 0.45 + newCy * 0.55;
-      state.aiBox.w = state.aiBox.w * 0.72 + rawW * 0.28;
-      state.aiBox.h = state.aiBox.h * 0.72 + rawH * 0.28;
+  function lockOnCandidate(cand) {
+    if (!cand) return;
+    state.aiLocked = true;
+    state.aiReacquiring = false;
+    state.aiLastSeenTime = performance.now();
+    state.aiLockedId = cand.id;
+    state.aiLockedClass = cand.cls;
+    state.aiLockedLabel = cand.label;
+    state.aiBox = { x: cand.x, y: cand.y, w: cand.w, h: cand.h };
+    state.aiColorSig = cand.colorSig ? { ...cand.colorSig } : null;
+    document.getElementById('aiUnlockBtn').style.display = 'inline-block';
+    renderAIChipBar();
+    showToast(`${cand.label} をロックしました`);
+  }
 
-      // Bounding-box-to-Viewport Frame Occupancy Ratio Auto-Zoom
-      const effectiveBoxFraction = Math.max(state.aiBox.w, state.aiBox.h * 0.85);
-      const currentOcc = effectiveBoxFraction * state.zoom;
-      state.aiOccReadout = Math.round(clamp(currentOcc * 100, 1, 99));
+  let lastChipRenderKey = '';
+  function renderAIChipBar() {
+    const bar = document.getElementById('aiChipBar');
+    if (!bar) return;
+    const key = state.aiCandidates.map(c => `${c.id}:${c.label}`).join('|') + '||' + (state.aiLocked ? state.aiLockedId : '');
+    if (key === lastChipRenderKey) return;
+    lastChipRenderKey = key;
 
-      if (state.aiAutoZoom) {
-        const idealZoom = clamp(state.aiTargetOcc / Math.max(0.008, effectiveBoxFraction), 1.0, 100.0);
-        state.targetZoom = state.targetZoom * 0.72 + idealZoom * 0.28;
-      }
+    bar.innerHTML = '';
+    if (!state.aiCandidates.length) {
+      bar.innerHTML = '<span style="font-size:10.5px; color:rgba(255,255,255,0.45);">被写体を自動検出中...</span>';
+      return;
+    }
+
+    for (const c of state.aiCandidates) {
+      const btn = document.createElement('button');
+      const isLocked = state.aiLocked && state.aiLockedId === c.id;
+      btn.className = 'ai-obj-chip' + (isLocked ? ' locked' : '');
+      btn.textContent = isLocked ? `🎯 ${c.label}` : c.label;
+      btn.onclick = () => lockOnCandidate(c);
+      bar.appendChild(btn);
+    }
+  }
+
+  let lastAiVisionTime = 0;
+  function runAIVisionTracker(now) {
+    if (state.mode !== 'ai' || !isVideoReady()) return;
+
+    if (state.aiCocoModel) {
+      if (state.aiCocoBusy || now - lastAiVisionTime < 110) return;
+      lastAiVisionTime = now;
+      state.aiCocoBusy = true;
+      const vw = rawVideo.videoWidth;
+      const vh = rawVideo.videoHeight;
+
+      state.aiCocoModel.detect(rawVideo, 12, 0.36).then(preds => {
+        const mapped = (preds || []).map(p => ({
+          cls: p.class,
+          score: p.score,
+          x: (p.bbox[0] + p.bbox[2] * 0.5) / vw,
+          y: (p.bbox[1] + p.bbox[3] * 0.5) / vh,
+          w: p.bbox[2] / vw,
+          h: p.bbox[3] / vh
+        }));
+        const nms = applyNMS(mapped, 0.45);
+        assignCandidateLabelsAndAssociate(nms, performance.now());
+      }).catch(() => {
+        const local = detectLocalCCLObjects();
+        assignCandidateLabelsAndAssociate(local, performance.now());
+      }).finally(() => {
+        state.aiCocoBusy = false;
+      });
     } else {
-      state.aiLostFrames = Math.min(10, state.aiLostFrames + 1);
+      if (now - lastAiVisionTime < 95) return;
+      lastAiVisionTime = now;
+      const local = detectLocalCCLObjects();
+      assignCandidateLabelsAndAssociate(local, now);
     }
   }
 
@@ -2299,7 +2365,6 @@
       state.panY = clamp(state.panY, -bounds.maxPanY, bounds.maxPanY);
     }
 
-    // Live status classification
     if (screenErrMag <= 0.05) {
       state.aiPanStatus = 'centered';
     } else if (hitEdgeX || hitEdgeY) {
@@ -2308,19 +2373,38 @@
       state.aiPanStatus = 'panning';
     }
 
-    const statusBadge =
-      state.aiPanStatus === 'centered' ? '🎯 中央ロック'
-      : state.aiPanStatus === 'edge' ? '🧱 センサー端 (最大範囲)'
+    const statusBadge = state.aiReacquiring
+      ? '🔍 再探索中...'
+      : state.aiPanStatus === 'centered'
+      ? '🎯 中央ロック'
+      : state.aiPanStatus === 'edge'
+      ? '🧱 センサー端'
       : '📐 画角移動中';
 
     document.getElementById('aiStatusText').textContent =
-      `${statusBadge} • 占有 ${state.aiOccReadout}% (${state.zoom.toFixed(1)}x)`;
+      `${state.aiLockedLabel} • ${statusBadge} • 占有 ${state.aiOccReadout}% (${state.zoom.toFixed(1)}x)`;
+  }
+
+  function projectSensorBoxToViewport(box, geo, srcW, srcH, viewW, viewH) {
+    const bx = box.x * srcW;
+    const by = box.y * srcH;
+    const bw = box.w * srcW;
+    const bh = box.h * srcH;
+    let screenCx = geo.dx + ((bx - geo.sx) / geo.sw) * geo.dw;
+    if (state.facingMode === 'user') screenCx = geo.dx + geo.dw - (screenCx - geo.dx);
+    const screenCy = geo.dy + ((by - geo.sy) / geo.sh) * geo.dh;
+    const screenW = clamp((bw / geo.sw) * geo.dw, 34, viewW * 0.94);
+    const screenH = clamp((bh / geo.sh) * geo.dh, 38, viewH * 0.94);
+    return { cx: screenCx, cy: screenCy, w: screenW, h: screenH, left: screenCx - screenW * 0.5, top: screenCy - screenH * 0.5 };
   }
 
   function updateAITrackingOverlay(geo, viewW, viewH) {
+    const multiEl = document.getElementById('aiMultiOverlay');
     const boxEl = document.getElementById('aiTrackingBox');
     const svgEl = document.getElementById('aiGuideSvg');
-    if (state.mode !== 'ai' || !state.aiLocked || !isVideoReady()) {
+
+    if (state.mode !== 'ai' || !isVideoReady()) {
+      multiEl.classList.remove('active');
       boxEl.classList.remove('active');
       svgEl.classList.remove('active');
       return;
@@ -2329,45 +2413,59 @@
     const srcW = rawVideo.videoWidth;
     const srcH = rawVideo.videoHeight;
 
-    const bx = state.aiBox.x * srcW;
-    const by = state.aiBox.y * srcH;
-    const bw = state.aiBox.w * srcW;
-    const bh = state.aiBox.h * srcH;
+    // 1. Render all individual candidate boxes
+    multiEl.classList.add('active');
+    let html = '';
+    for (const c of state.aiCandidates) {
+      if (state.aiLocked && c.id === state.aiLockedId) continue;
+      const p = projectSensorBoxToViewport(c, geo, srcW, srcH, viewW, viewH);
+      // Skip boxes completely outside viewport
+      if (p.left + p.w < 0 || p.left > viewW || p.top + p.h < 0 || p.top > viewH) continue;
+      const dimCls = state.aiLocked ? ' dimmed' : '';
+      html += `<div class="ai-cand-box${dimCls}" style="left:${p.left.toFixed(1)}px;top:${p.top.toFixed(1)}px;width:${p.w.toFixed(1)}px;height:${p.h.toFixed(1)}px;">
+        <div class="corner tl"></div><div class="corner tr"></div>
+        <div class="corner bl"></div><div class="corner br"></div>
+        <div class="ai-cand-label">${c.label}</div>
+      </div>`;
+    }
+    multiEl.innerHTML = html;
 
-    let screenCx = geo.dx + ((bx - geo.sx) / geo.sw) * geo.dw;
-    if (state.facingMode === 'user') screenCx = geo.dx + geo.dw - (screenCx - geo.dx);
-    const screenCy = geo.dy + ((by - geo.sy) / geo.sh) * geo.dh;
-    const screenW = clamp((bw / geo.sw) * geo.dw, 38, viewW * 0.92);
-    const screenH = clamp((bh / geo.sh) * geo.dh, 44, viewH * 0.92);
+    // 2. Render locked target box + center guide vector
+    if (!state.aiLocked) {
+      boxEl.classList.remove('active');
+      svgEl.classList.remove('active');
+      return;
+    }
 
-    boxEl.style.left = `${screenCx - screenW * 0.5}px`;
-    boxEl.style.top = `${screenCy - screenH * 0.5}px`;
-    boxEl.style.width = `${screenW}px`;
-    boxEl.style.height = `${screenH}px`;
+    const lp = projectSensorBoxToViewport(state.aiBox, geo, srcW, srcH, viewW, viewH);
+    boxEl.style.left = `${lp.left}px`;
+    boxEl.style.top = `${lp.top}px`;
+    boxEl.style.width = `${lp.w}px`;
+    boxEl.style.height = `${lp.h}px`;
 
     boxEl.classList.remove('state-centered', 'state-edge');
     let lineColor = '#ffd60a';
-    let labelPrefix = '📐 移動中';
-    if (state.aiPanStatus === 'centered') {
+    let labelPrefix = state.aiReacquiring ? '🔍 再探索' : '📐 移動中';
+    if (!state.aiReacquiring && state.aiPanStatus === 'centered') {
       boxEl.classList.add('state-centered');
       lineColor = '#30d158';
       labelPrefix = '🎯 中央';
-    } else if (state.aiPanStatus === 'edge') {
+    } else if (!state.aiReacquiring && state.aiPanStatus === 'edge') {
       boxEl.classList.add('state-edge');
       lineColor = '#ff9f0a';
       labelPrefix = '🧱 端';
     }
 
     document.getElementById('aiBoxLabel').textContent =
-      `${labelPrefix} • 占有 ${state.aiOccReadout}% • ${state.zoom.toFixed(1)}x`;
+      `${state.aiLockedLabel} • ${labelPrefix} • ${state.aiOccReadout}%`;
     boxEl.classList.add('active');
 
     const lineEl = document.getElementById('aiCenterVectorLine');
     lineEl.setAttribute('stroke', lineColor);
     lineEl.setAttribute('x1', `${viewW * 0.5}`);
     lineEl.setAttribute('y1', `${viewH * 0.5}`);
-    lineEl.setAttribute('x2', `${screenCx}`);
-    lineEl.setAttribute('y2', `${screenCy}`);
+    lineEl.setAttribute('x2', `${lp.cx}`);
+    lineEl.setAttribute('y2', `${lp.cy}`);
     svgEl.classList.add('active');
   }
 
@@ -3697,6 +3795,7 @@
 
       if (newMode === 'ai') {
         applyHardwareZoom(1.0);
+        initCocoSsdAsync();
       } else if (newMode === 'moon' && state.zoom < 10) {
         state.targetZoom = state.moonZoom;
       }
@@ -3834,9 +3933,12 @@
 
   document.getElementById('aiUnlockBtn').addEventListener('click', () => {
     state.aiLocked = false;
+    state.aiReacquiring = false;
+    state.aiLockedId = null;
     state.aiColorSig = null;
     document.getElementById('aiUnlockBtn').style.display = 'none';
-    document.getElementById('aiStatusText').textContent = '画面タップで被写体ロック（自動画角移動＆倍率）';
+    document.getElementById('aiStatusText').textContent = '枠または下のチップをタップして個別追尾ロック';
+    renderAIChipBar();
   });
 
   // Long Exposure Controls
@@ -3994,30 +4096,52 @@
         rect.width, rect.height,
         state.zoom, state.panX, state.panY, state.stabDx, state.stabDy
       );
-      let adjX = clientX - rect.left;
-      if (state.facingMode === 'user') adjX = geo.dx + geo.dw - (adjX - geo.dx);
-      const adjY = clientY - rect.top;
+      const tapX = clientX - rect.left;
+      const tapY = clientY - rect.top;
+      const srcW = rawVideo.videoWidth;
+      const srcH = rawVideo.videoHeight;
 
-      const sensorX = clamp((geo.sx + ((adjX - geo.dx) / Math.max(1, geo.dw)) * geo.sw) / rawVideo.videoWidth, 0.03, 0.97);
-      const sensorY = clamp((geo.sy + ((adjY - geo.dy) / Math.max(1, geo.dh)) * geo.sh) / rawVideo.videoHeight, 0.03, 0.97);
+      // 1. Check if tap landed inside (or near) any individual detected candidate box
+      let bestHit = null;
+      let bestDist = Infinity;
+      const pad = 18;
+      for (const c of state.aiCandidates) {
+        const p = projectSensorBoxToViewport(c, geo, srcW, srcH, rect.width, rect.height);
+        const inside = (tapX >= p.left - pad && tapX <= p.left + p.w + pad &&
+                        tapY >= p.top - pad && tapY <= p.top + p.h + pad);
+        const d = Math.hypot(tapX - p.cx, tapY - p.cy);
+        if (inside && d < bestDist) {
+          bestDist = d;
+          bestHit = c;
+        }
+      }
+
+      if (bestHit) {
+        lockOnCandidate(bestHit);
+        return;
+      }
+
+      // 2. Fallback: if user tapped an undetected spot, create a tight individual box at that spot
+      let adjX = tapX;
+      if (state.facingMode === 'user') adjX = geo.dx + geo.dw - (adjX - geo.dx);
+      const sensorX = clamp((geo.sx + ((adjX - geo.dx) / Math.max(1, geo.dw)) * geo.sw) / srcW, 0.03, 0.97);
+      const sensorY = clamp((geo.sy + ((tapY - geo.dy) / Math.max(1, geo.dh)) * geo.sh) / srcH, 0.03, 0.97);
 
       visionCtx.drawImage(rawVideo, 0, 0, 160, 90);
       const px = Math.floor(sensorX * 160);
       const py = Math.floor(sensorY * 90);
       const p = visionCtx.getImageData(px, py, 1, 1).data;
-      const l = p[0] * 0.299 + p[1] * 0.587 + p[2] * 0.114;
 
-      state.aiColorSig = { r: p[0], g: p[1], b: p[2], l };
-      state.aiBox = {
+      lockOnCandidate({
+        id: `manual_${Date.now()}`,
+        cls: 'object',
+        label: '指定被写体',
         x: sensorX,
         y: sensorY,
-        w: clamp(0.14 / Math.max(1, state.zoom * 0.35), 0.025, 0.35),
-        h: clamp(0.22 / Math.max(1, state.zoom * 0.35), 0.035, 0.45)
-      };
-      state.aiLostFrames = 0;
-      state.aiLocked = true;
-      document.getElementById('aiUnlockBtn').style.display = 'inline-block';
-      showToast('AI追尾ロック完了（自動画角移動稼働）');
+        w: clamp(0.14 / Math.max(1, state.zoom * 0.35), 0.03, 0.32),
+        h: clamp(0.20 / Math.max(1, state.zoom * 0.35), 0.04, 0.42),
+        colorSig: { r: p[0], g: p[1], b: p[2] }
+      });
     }
   }
 
