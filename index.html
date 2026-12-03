@@ -82,6 +82,17 @@
     transition: opacity 0.08s ease;
   }
 
+  /* Zero-Reflow Dedicated AI Tracking Overlay Canvas */
+  #aiOverlayCanvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    pointer-events: none;
+    z-index: 8;
+  }
+
   /* Grid & Horizon Level Overlay */
   #gridOverlay {
     position: absolute;
@@ -137,7 +148,7 @@
     border: 1.5px solid var(--ios-yellow);
     border-radius: 10px;
     pointer-events: none;
-    z-index: 8;
+    z-index: 9;
     opacity: 0;
     transform: scale(1.22);
     transition: opacity 0.2s, transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -156,189 +167,7 @@
     color: var(--ios-yellow);
   }
 
-  /* AI Tracking Overlays */
-  #aiMultiOverlay {
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    z-index: 7;
-    display: none;
-    overflow: hidden;
-  }
-  #aiMultiOverlay.active { display: block; }
-
-  .ai-cand-box {
-    position: absolute;
-    border: 1.5px solid rgba(100, 210, 255, 0.88);
-    border-radius: 10px;
-    background: rgba(100, 210, 255, 0.06);
-    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45);
-    pointer-events: none;
-    transition: border-color 0.12s ease, opacity 0.12s ease;
-    animation: aiCandPulse 2.2s infinite ease-in-out;
-  }
-  @keyframes aiCandPulse {
-    0%, 100% { border-color: rgba(100, 210, 255, 0.85); }
-    50% { border-color: rgba(255, 255, 255, 0.95); }
-  }
-  .ai-cand-box.dimmed {
-    border-style: dashed;
-    border-color: rgba(255, 255, 255, 0.48);
-    background: rgba(255, 255, 255, 0.03);
-    opacity: 0.72;
-    animation: none;
-  }
-  .ai-cand-box.multi-selected {
-    border: 2px solid var(--ios-cyan);
-    background: rgba(10, 132, 255, 0.14);
-    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.55), inset 0 0 8px rgba(100, 210, 255, 0.25);
-    animation: none;
-    opacity: 1;
-  }
-  .ai-cand-box .corner {
-    position: absolute;
-    width: 10px;
-    height: 10px;
-    border-color: #ffffff;
-    border-style: solid;
-  }
-  .ai-cand-box.multi-selected .corner { border-color: var(--ios-cyan); }
-  .ai-cand-box .tl { top: -2px; left: -2px; border-width: 2.5px 0 0 2.5px; border-radius: 5px 0 0 0; }
-  .ai-cand-box .tr { top: -2px; right: -2px; border-width: 2.5px 2.5px 0 0; border-radius: 0 5px 0 0; }
-  .ai-cand-box .bl { bottom: -2px; left: -2px; border-width: 0 0 2.5px 2.5px; border-radius: 0 0 0 5px; }
-  .ai-cand-box .br { bottom: -2px; right: -2px; border-width: 0 2.5px 2.5px 0; border-radius: 0 0 5px 0; }
-  .ai-cand-label {
-    position: absolute;
-    top: -22px;
-    left: 0;
-    background: rgba(10, 14, 22, 0.86);
-    color: #e6f6ff;
-    font-size: 10px;
-    font-weight: 700;
-    padding: 2px 7px;
-    border-radius: 6px;
-    white-space: nowrap;
-    border: 1px solid rgba(100, 210, 255, 0.55);
-  }
-  .ai-cand-box.multi-selected .ai-cand-label {
-    background: rgba(10, 132, 255, 0.92);
-    color: #ffffff;
-    border-color: #ffffff;
-  }
-  .ai-cand-box.dimmed .ai-cand-label {
-    color: rgba(255, 255, 255, 0.82);
-    border-color: rgba(255, 255, 255, 0.3);
-  }
-
-  #aiTrackingBox {
-    position: absolute;
-    border: 2.5px solid var(--ios-yellow);
-    border-radius: 12px;
-    box-shadow: 0 0 0 1px rgba(0,0,0,0.5), inset 0 0 14px rgba(255, 214, 10, 0.16);
-    pointer-events: none;
-    z-index: 9;
-    display: none;
-    transition: border-color 0.12s ease, opacity 0.15s ease;
-  }
-  #aiTrackingBox.active { display: block; }
-  #aiTrackingBox.state-centered {
-    border-color: var(--ios-green);
-    box-shadow: 0 0 0 1px rgba(0,0,0,0.5), inset 0 0 14px rgba(48, 209, 88, 0.18);
-  }
-  #aiTrackingBox.state-edge {
-    border-color: var(--ios-orange);
-    box-shadow: 0 0 0 1px rgba(0,0,0,0.5), inset 0 0 14px rgba(255, 159, 10, 0.22);
-  }
-  #aiTrackingBox.state-reacquiring {
-    border-style: dashed;
-    border-color: var(--ios-cyan);
-    box-shadow: 0 0 0 1px rgba(0,0,0,0.5), inset 0 0 14px rgba(100, 210, 255, 0.18);
-    opacity: 0.78;
-  }
-  #aiTrackingBox .corner {
-    position: absolute;
-    width: 14px;
-    height: 14px;
-    border-color: #ffffff;
-    border-style: solid;
-  }
-  #aiTrackingBox .tl { top: -2px; left: -2px; border-width: 3px 0 0 3px; border-radius: 7px 0 0 0; }
-  #aiTrackingBox .tr { top: -2px; right: -2px; border-width: 3px 3px 0 0; border-radius: 0 7px 0 0; }
-  #aiTrackingBox .bl { bottom: -2px; left: -2px; border-width: 0 0 3px 3px; border-radius: 0 0 0 7px; }
-  #aiTrackingBox .br { bottom: -2px; right: -2px; border-width: 0 3px 3px 0; border-radius: 0 0 7px 0; }
-
-  #aiBoxCenterDot {
-    position: absolute;
-    left: 50%;
-    top: 50%;
-    width: 12px;
-    height: 12px;
-    margin: -6px 0 0 -6px;
-    border-radius: 50%;
-    background: var(--ios-yellow);
-    border: 2px solid #000000;
-    box-shadow: 0 0 8px rgba(0, 0, 0, 0.85);
-  }
-  #aiBoxCenterDot::before, #aiBoxCenterDot::after {
-    content: "";
-    position: absolute;
-    background: #ffffff;
-  }
-  #aiBoxCenterDot::before {
-    width: 22px;
-    height: 1.5px;
-    left: -7px;
-    top: 3.25px;
-    opacity: 0.85;
-  }
-  #aiBoxCenterDot::after {
-    width: 1.5px;
-    height: 22px;
-    left: 3.25px;
-    top: -7px;
-    opacity: 0.85;
-  }
-  #aiTrackingBox.state-centered #aiBoxCenterDot { background: var(--ios-green); }
-  #aiTrackingBox.state-edge #aiBoxCenterDot { background: var(--ios-orange); }
-  #aiTrackingBox.state-reacquiring #aiBoxCenterDot { background: var(--ios-cyan); }
-
-  #aiBoxLabel {
-    position: absolute;
-    top: -26px;
-    left: 0;
-    background: rgba(0, 0, 0, 0.86);
-    color: var(--ios-yellow);
-    font-size: 10.5px;
-    font-weight: 700;
-    padding: 3px 8px;
-    border-radius: 6px;
-    white-space: nowrap;
-    border: 1px solid rgba(255, 214, 10, 0.55);
-  }
-  #aiTrackingBox.state-centered #aiBoxLabel {
-    color: var(--ios-green);
-    border-color: rgba(48, 209, 88, 0.6);
-  }
-  #aiTrackingBox.state-edge #aiBoxLabel {
-    color: var(--ios-orange);
-    border-color: rgba(255, 159, 10, 0.6);
-  }
-  #aiTrackingBox.state-reacquiring #aiBoxLabel {
-    color: var(--ios-cyan);
-    border-color: rgba(100, 210, 255, 0.6);
-  }
-
-  #aiGuideSvg {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    pointer-events: none;
-    z-index: 6;
-    display: none;
-  }
-  #aiGuideSvg.active { display: block; }
-
+  /* AI Chip Bar */
   #aiChipBar {
     display: flex;
     align-items: center;
@@ -456,6 +285,11 @@
     background: rgba(100, 210, 255, 0.18);
     border-color: var(--ios-cyan);
     color: var(--ios-cyan);
+  }
+  .hud-pill.green {
+    background: rgba(48, 209, 88, 0.2);
+    border-color: var(--ios-green);
+    color: var(--ios-green);
   }
 
   .icon-btn {
@@ -1413,6 +1247,8 @@
   <div id="viewportContainer">
     <video id="rawVideo" playsinline webkit-playsinline muted autoplay></video>
     <canvas id="previewCanvas"></canvas>
+    <!-- Zero-Reflow AI Overlay Canvas -->
+    <canvas id="aiOverlayCanvas"></canvas>
 
     <!-- Grid & Level -->
     <div id="gridOverlay">
@@ -1425,23 +1261,6 @@
 
     <!-- Tap Focus Reticle -->
     <div id="focusReticle"></div>
-
-    <!-- AI Tracking Bounding Boxes & Center Vector -->
-    <svg id="aiGuideSvg">
-      <line id="aiCenterVectorLine" x1="50%" y1="50%" x2="50%" y2="50%" stroke="#ffd60a" stroke-width="1.8" stroke-dasharray="5,5" />
-      <circle cx="50%" cy="50%" r="5" fill="none" stroke="rgba(255,255,255,0.75)" stroke-width="1.5" />
-      <line x1="calc(50% - 8px)" y1="50%" x2="calc(50% + 8px)" y2="50%" stroke="rgba(255,255,255,0.55)" stroke-width="1" />
-      <line x1="50%" y1="calc(50% - 8px)" x2="50%" y2="calc(50% + 8px)" stroke="rgba(255,255,255,0.55)" stroke-width="1" />
-    </svg>
-    <div id="aiMultiOverlay"></div>
-    <div id="aiTrackingBox">
-      <div class="corner tl"></div>
-      <div class="corner tr"></div>
-      <div class="corner bl"></div>
-      <div class="corner br"></div>
-      <div id="aiBoxCenterDot"></div>
-      <div id="aiBoxLabel">AIロック</div>
-    </div>
 
     <!-- Moon AR Guide & Auto Detection Ring -->
     <div id="moonArOverlay">
@@ -1523,7 +1342,7 @@
   <!-- COLLAPSED SUBPANEL PILL (SHOW SETTINGS) -->
   <button id="collapsedSubpanelPill">⚙️ 設定を表示</button>
 
-  <!-- AI TRACKING SUBPANEL (3-MODE TAP SWITCHER + 100% FRAMING + HIDE TOGGLE) -->
+  <!-- AI TRACKING SUBPANEL (LIGHTWEIGHT HYBRID ENGINE + 3-MODE + 100% FRAMING + HIDE TOGGLE) -->
   <div class="mode-subpanel" id="aiSubpanel">
     <div class="subpanel-row">
       <div class="seg-group" id="aiTrackModeSeg">
@@ -1538,7 +1357,7 @@
       </div>
     </div>
     <div class="subpanel-row">
-      <span id="aiEnginePill" class="hud-pill cyan" style="padding:2px 7px; font-size:9.5px;">AI認識: ローカル分離</span>
+      <span id="aiEnginePill" class="hud-pill green" style="padding:2px 7px; font-size:9.5px;">⚡ 軽量ROI+ローカル</span>
       <span id="aiStatusText" style="color:var(--ios-yellow); font-weight:700; font-size:11px; flex:1; text-align:right;">枠かチップをタップして1人ロック</span>
     </div>
     <div id="aiChipBar"></div>
@@ -1836,23 +1655,25 @@
     frozenRoll: 0,
     stabLockPct: 98,
 
-    // AI Tracking 3-Mode System ('single' | 'multi' | 'group') with Persistent Appearance Lock & Re-ID
-    aiTrackMode: 'single',
+    // AI Tracking 3-Mode System + Lightweight Hybrid Multi-Rate Engine
+    aiTrackMode: 'single', // 'single' | 'multi' | 'group'
     aiLocked: false,
     aiAutoPan: true,
     aiAutoZoom: true,
     aiTargetOcc: 0.52,
     aiBox: { x: 0.5, y: 0.5, w: 0.16, h: 0.24 },
+    aiVelX: 0,
+    aiVelY: 0,
     aiLockedClass: 'object',
     aiLockedLabel: '被写体',
     aiLockedId: null,
-    aiLockedSig: null, // Persistent 2-zone color histogram + aspect ratio signature
+    aiLockedSig: null,
     aiOccReadout: 0,
     aiPanStatus: 'centered', // 'centered' | 'panning' | 'edge'
     aiLastSeenTime: 0,
     aiReacquiring: false,
-    aiCandidates: [], // [{ id, cls, label, score, x, y, w, h, sig }]
-    aiMultiTargets: [], // [{ uid, candId, cls, label, box, sig, reidStreak }]
+    aiCandidates: [],
+    aiMultiTargets: [],
     aiEngine: 'local', // 'coco' | 'local'
     aiCocoModel: null,
     aiCocoBusy: false,
@@ -1893,6 +1714,10 @@
   const previewCanvas = document.getElementById('previewCanvas');
   const previewCtx = previewCanvas.getContext('2d', { alpha: false, desynchronized: true }) || previewCanvas.getContext('2d', { alpha: false });
 
+  // Zero-Reflow Dedicated AI Overlay Canvas
+  const aiOverlayCanvas = document.getElementById('aiOverlayCanvas');
+  const aiOverlayCtx = aiOverlayCanvas.getContext('2d', { alpha: true, desynchronized: true }) || aiOverlayCanvas.getContext('2d');
+
   const telemetryPill = document.getElementById('telemetryPill');
   const fpsTogglePill = document.getElementById('fpsTogglePill');
   const gimbalHud = document.getElementById('gimbalHud');
@@ -1917,7 +1742,8 @@
   const toastBanner = document.getElementById('toastBanner');
   const countdownOverlay = document.getElementById('countdownOverlay');
 
-  /* Offscreen Buffers (Zero-Allocation Hot Loop) */
+  /* ==================== PRE-ALLOCATED ZERO-ALLOCATION BUFFERS ==================== */
+  // 1. Virtual Gimbal 1D Integral Buffer
   const stabCanvas = document.createElement('canvas');
   stabCanvas.width = 128;
   stabCanvas.height = 72;
@@ -1933,15 +1759,42 @@
   let hasTripodAnchor = false;
   let rawCumX = 0, rawCumY = 0, smoothX = 0, smoothY = 0;
 
-  const visionCanvas = document.createElement('canvas');
-  visionCanvas.width = 160;
-  visionCanvas.height = 90;
-  const visionCtx = visionCanvas.getContext('2d', { willReadFrequently: true });
+  // 2. Ultra-Fast 96x54 Pre-Allocated Buffer for 60fps ROI Fast Tracker & Signature Extraction
+  const ROI_W = 96;
+  const ROI_H = 54;
+  const roiCanvas = document.createElement('canvas');
+  roiCanvas.width = ROI_W;
+  roiCanvas.height = ROI_H;
+  const roiCtx = roiCanvas.getContext('2d', { willReadFrequently: true });
+  let sharedRoiData = null;
+  let sharedRoiFrameStamp = -1;
 
+  function getSharedRoiPixels(frameStamp) {
+    if (sharedRoiFrameStamp !== frameStamp || !sharedRoiData) {
+      roiCtx.drawImage(rawVideo, 0, 0, ROI_W, ROI_H);
+      sharedRoiData = roiCtx.getImageData(0, 0, ROI_W, ROI_H).data;
+      sharedRoiFrameStamp = frameStamp;
+    }
+    return sharedRoiData;
+  }
+
+  // 3. Pre-Allocated 112x63 Buffer for Offline CCL Multi-Object Fallback
+  const CCL_W = 112;
+  const CCL_H = 63;
   const cclCanvas = document.createElement('canvas');
-  cclCanvas.width = 120;
-  cclCanvas.height = 68;
+  cclCanvas.width = CCL_W;
+  cclCanvas.height = CCL_H;
   const cclCtx = cclCanvas.getContext('2d', { willReadFrequently: true });
+  const cclMask = new Uint8Array(CCL_W * CCL_H);
+  const cclEroded = new Uint8Array(CCL_W * CCL_H);
+  const cclVisited = new Uint8Array(CCL_W * CCL_H);
+  const cclQueue = new Int32Array(CCL_W * CCL_H);
+
+  // 4. Moon Vision Buffer
+  const moonCanvas = document.createElement('canvas');
+  moonCanvas.width = 128;
+  moonCanvas.height = 72;
+  const moonCtx = moonCanvas.getContext('2d', { willReadFrequently: true });
 
   let activeStream = null;
   let activeVideoTrack = null;
@@ -2226,6 +2079,7 @@
     return bestShift;
   }
 
+  let lastGimbalCalc = 0;
   function updateVirtualGimbal(now) {
     if (state.gimbalMode === 'off' || !isVideoReady()) {
       state.stabDx = 0;
@@ -2235,6 +2089,12 @@
       gimbalDot.style.transform = 'translate3d(0,0,0)';
       return;
     }
+
+    // Lighten gimbal sampling slightly during AI recording while maintaining full smoothness
+    if (state.mode === 'ai' && state.isRecording && (now - lastGimbalCalc < 28)) {
+      return;
+    }
+    lastGimbalCalc = now;
 
     const w = 128, h = 72;
     stabCtx.drawImage(rawVideo, 0, 0, w, h);
@@ -2346,7 +2206,7 @@
     gimbalDot.style.transform = `translate3d(${dotX.toFixed(1)}px, ${dotY.toFixed(1)}px, 0)`;
   }
 
-  /* ==================== AI TRACKING 3-MODE SYSTEM + APPEARANCE RE-ID + BOX-SIZE ZOOM ==================== */
+  /* ==================== LIGHTWEIGHT HYBRID MULTI-RATE AI TRACKING ENGINE ==================== */
   const COCO_JA_MAP = {
     person: '人', cat: '猫', dog: '犬', bird: '鳥', horse: '馬',
     car: '車', motorcycle: 'バイク', bicycle: '自転車', bus: 'バス', truck: 'トラック',
@@ -2389,12 +2249,12 @@
         state.aiCocoModel = model;
         state.aiEngine = 'coco';
         const pill = document.getElementById('aiEnginePill');
-        if (pill) pill.textContent = 'AI認識: 精密マルチ (COCO-SSD)';
+        if (pill) pill.textContent = '⚡ 軽量ROI+精密AI';
       }
     } catch (e) {
       state.aiEngine = 'local';
       const pill = document.getElementById('aiEnginePill');
-      if (pill) pill.textContent = 'AI認識: ローカル分離';
+      if (pill) pill.textContent = '⚡ 軽量ROI+ローカル';
     }
   }
 
@@ -2426,16 +2286,16 @@
     return kept;
   }
 
-  // Extract 2-zone (upper torso / lower body) normalized RGB histogram + aspect ratio signature
-  function extractAppearanceSignature(data, vw, vh, box) {
+  // Extract 2-zone (upper torso / lower body) normalized RGB histogram + aspect ratio on 96x54 buffer
+  function extractAppearanceSignature(data, vw, vh, box, outHist = null) {
     const x0 = clamp(Math.floor((box.x - box.w * 0.36) * vw), 0, vw - 1);
     const x1 = clamp(Math.ceil((box.x + box.w * 0.36) * vw), 0, vw - 1);
     const y0 = clamp(Math.floor((box.y - box.h * 0.42) * vh), 0, vh - 1);
     const y1 = clamp(Math.ceil((box.y + box.h * 0.42) * vh), 0, vh - 1);
     const yMid = (y0 + y1) >> 1;
 
-    // 2 zones x 3 channels x 4 bins = 24 bins
-    const hist = new Float32Array(24);
+    const hist = outHist || new Float32Array(24);
+    if (outHist) hist.fill(0);
     let topCount = 0;
     let botCount = 0;
 
@@ -2466,20 +2326,17 @@
     };
   }
 
-  // Bhattacharyya appearance similarity [0.0 .. 1.0]
   function compareAppearanceSignatures(sigA, sigB) {
     if (!sigA || !sigB || !sigA.hist || !sigB.hist) return 0.5;
     let bcSum = 0;
     for (let i = 0; i < 24; i++) {
       bcSum += Math.sqrt(Math.max(0, sigA.hist[i] * sigB.hist[i]));
     }
-    // Each of the 6 channel-zone histograms sums to 1, so max bcSum is 6.0
     const histSim = clamp(bcSum / 6.0, 0, 1);
     const arRatio = Math.min(sigA.aspect, sigB.aspect) / Math.max(0.01, Math.max(sigA.aspect, sigB.aspect));
     return histSim * 0.85 + arRatio * 0.15;
   }
 
-  // Compute exact outer Union Bounding Box & Exact Center from an array of boxes
   function computeUnionBoundingBox(boxes) {
     if (!boxes || !boxes.length) return null;
     let minX = 1, maxX = 0, minY = 1, maxY = 0;
@@ -2493,16 +2350,102 @@
       if (by1 < minY) minY = by1;
       if (by2 > maxY) maxY = by2;
     }
-    const unionW = clamp(maxX - minX, 0.03, 0.96);
-    const unionH = clamp(maxY - minY, 0.04, 0.96);
-    const unionCenterX = (minX + maxX) * 0.5;
-    const unionCenterY = (minY + maxY) * 0.5;
-    return { x: unionCenterX, y: unionCenterY, w: unionW, h: unionH };
+    return {
+      x: (minX + maxX) * 0.5,
+      y: (minY + maxY) * 0.5,
+      w: clamp(maxX - minX, 0.03, 0.96),
+      h: clamp(maxY - minY, 0.04, 0.96)
+    };
   }
 
-  // Built-in Offline / Instant Fallback: Connected-Component Labeling (CCL) Salient Region Separator
+  // Zero-Allocation 60fps ROI Fast Tracker (Runs between heavy AI detections)
+  const roiScratchHist = new Float32Array(24);
+  const roiScratchSig = { hist: roiScratchHist, aspect: 1 };
+  const roiCandidateBox = { x: 0.5, y: 0.5, w: 0.16, h: 0.24 };
+  const ROI_OFFSETS = [
+    [0, 0],
+    [-0.22, 0], [0.22, 0], [0, -0.22], [0, 0.22],
+    [-0.18, -0.18], [0.18, -0.18], [-0.18, 0.18], [0.18, 0.18],
+    [-0.42, 0], [0.42, 0], [0, -0.42], [0, 0.42]
+  ];
+
+  function refineBoxWithRoiFastTracker(box, sig, data, dt) {
+    if (!box || !sig || !data) return;
+    // Predict next center with gentle velocity damping
+    const predX = clamp(box.x + (box.vx || 0) * dt, 0.03, 0.97);
+    const predY = clamp(box.y + (box.vy || 0) * dt, 0.03, 0.97);
+    roiScratchSig.aspect = sig.aspect;
+
+    let bestScore = -1;
+    let bestX = predX;
+    let bestY = predY;
+
+    for (let i = 0; i < ROI_OFFSETS.length; i++) {
+      const ox = ROI_OFFSETS[i][0] * box.w;
+      const oy = ROI_OFFSETS[i][1] * box.h;
+      const cx = clamp(predX + ox, 0.03, 0.97);
+      const cy = clamp(predY + oy, 0.03, 0.97);
+      roiCandidateBox.x = cx;
+      roiCandidateBox.y = cy;
+      roiCandidateBox.w = box.w;
+      roiCandidateBox.h = box.h;
+
+      extractAppearanceSignature(data, ROI_W, ROI_H, roiCandidateBox, roiScratchHist);
+      const appSim = compareAppearanceSignatures(sig, roiScratchSig);
+      // Slight center-prior bias to prevent jitter when appearance is uniform
+      const centerBonus = i === 0 ? 0.03 : 0;
+      const score = appSim + centerBonus;
+      if (score > bestScore) {
+        bestScore = score;
+        bestX = cx;
+        bestY = cy;
+      }
+    }
+
+    if (bestScore >= 0.60) {
+      const nextX = box.x * 0.45 + bestX * 0.55;
+      const nextY = box.y * 0.45 + bestY * 0.55;
+      box.vx = (nextX - box.x) / Math.max(0.008, dt);
+      box.vy = (nextY - box.y) / Math.max(0.008, dt);
+      box.x = nextX;
+      box.y = nextY;
+    } else {
+      box.vx = (box.vx || 0) * 0.8;
+      box.vy = (box.vy || 0) * 0.8;
+    }
+  }
+
+  function runRoiFastTracker60fps(now, dt) {
+    if (state.mode !== 'ai' || !state.aiLocked || state.aiReacquiring || !isVideoReady()) return;
+    const data = getSharedRoiPixels(now);
+
+    if (state.aiTrackMode === 'single' && state.aiLockedSig) {
+      refineBoxWithRoiFastTracker(state.aiBox, state.aiLockedSig, data, dt);
+    } else if (state.aiTrackMode === 'multi' && state.aiMultiTargets.length > 0) {
+      const visibleBoxes = [];
+      for (let i = 0; i < state.aiMultiTargets.length; i++) {
+        const t = state.aiMultiTargets[i];
+        if (t.lost) continue;
+        refineBoxWithRoiFastTracker(t.box, t.sig, data, dt);
+        visibleBoxes.push(t.box);
+      }
+      if (visibleBoxes.length > 0) {
+        const union = computeUnionBoundingBox(visibleBoxes);
+        if (union) {
+          state.aiBox.x = state.aiBox.x * 0.45 + union.x * 0.55;
+          state.aiBox.y = state.aiBox.y * 0.45 + union.y * 0.55;
+          state.aiBox.w = state.aiBox.w * 0.50 + union.w * 0.50;
+          state.aiBox.h = state.aiBox.h * 0.50 + union.h * 0.50;
+        }
+      }
+    } else if (state.aiTrackMode === 'group' && state.aiLockedSig) {
+      refineBoxWithRoiFastTracker(state.aiBox, state.aiLockedSig, data, dt);
+    }
+  }
+
+  // Zero-Allocation Offline CCL Multi-Object Fallback (112x63)
   function detectLocalCCLObjects() {
-    const w = 120, h = 68;
+    const w = CCL_W, h = CCL_H;
     cclCtx.drawImage(rawVideo, 0, 0, w, h);
     const data = cclCtx.getImageData(0, 0, w, h).data;
 
@@ -2515,7 +2458,7 @@
     }
     bgR /= Math.max(1, bgCnt); bgG /= Math.max(1, bgCnt); bgB /= Math.max(1, bgCnt);
 
-    const mask = new Uint8Array(w * h);
+    cclMask.fill(0);
     for (let y = 2; y < h - 2; y++) {
       for (let x = 2; x < w - 2; x++) {
         const idx = (y * w + x) * 4;
@@ -2526,34 +2469,35 @@
         const edge = Math.abs(r - data[idxR]) + Math.abs(g - data[idxR + 1]) +
                      Math.abs(r - data[idxD]) + Math.abs(g - data[idxD + 1]);
         const isSkin = (r > 85 && g > 40 && b > 20 && r > g && r > b && (r - g) > 12);
-        if (bgDiff > 78 || edge > 68 || isSkin) mask[y * w + x] = 1;
+        if (bgDiff > 78 || edge > 68 || isSkin) cclMask[y * w + x] = 1;
       }
     }
 
-    const eroded = new Uint8Array(w * h);
+    cclEroded.fill(0);
     for (let y = 2; y < h - 2; y++) {
       for (let x = 2; x < w - 2; x++) {
         const p = y * w + x;
-        if (mask[p] && mask[p - 1] && mask[p + 1] && mask[p - w] && mask[p + w]) eroded[p] = 1;
+        if (cclMask[p] && cclMask[p - 1] && cclMask[p + 1] && cclMask[p - w] && cclMask[p + w]) {
+          cclEroded[p] = 1;
+        }
       }
     }
 
-    const visited = new Uint8Array(w * h);
-    const queue = new Int32Array(w * h);
+    cclVisited.fill(0);
     const rawBoxes = [];
 
     for (let y = 2; y < h - 2; y++) {
       for (let x = 2; x < w - 2; x++) {
         const start = y * w + x;
-        if (!eroded[start] || visited[start]) continue;
+        if (!cclEroded[start] || cclVisited[start]) continue;
 
         let head = 0, tail = 0;
-        queue[tail++] = start;
-        visited[start] = 1;
+        cclQueue[tail++] = start;
+        cclVisited[start] = 1;
         let minX = x, maxX = x, minY = y, maxY = y, area = 0, skinCnt = 0;
 
         while (head < tail) {
-          const cur = queue[head++];
+          const cur = cclQueue[head++];
           const cx = cur % w;
           const cy = (cur / w) | 0;
           area++;
@@ -2569,16 +2513,16 @@
           const nbs = [cur - 1, cur + 1, cur - w, cur + w];
           for (let i = 0; i < 4; i++) {
             const nb = nbs[i];
-            if (nb >= 0 && nb < w * h && eroded[nb] && !visited[nb]) {
-              visited[nb] = 1;
-              queue[tail++] = nb;
+            if (nb >= 0 && nb < w * h && cclEroded[nb] && !cclVisited[nb]) {
+              cclVisited[nb] = 1;
+              cclQueue[tail++] = nb;
             }
           }
         }
 
         const bw = (maxX - minX + 3) / w;
         const bh = (maxY - minY + 3) / h;
-        if (area >= 18 && bw >= 0.04 && bh >= 0.05 && (bw * bh) <= 0.65) {
+        if (area >= 15 && bw >= 0.04 && bh >= 0.05 && (bw * bh) <= 0.65) {
           const isPersonLike = (skinCnt / area) > 0.14 || (bh > bw * 1.15 && bh > 0.18);
           rawBoxes.push({
             cls: isPersonLike ? 'person' : 'object',
@@ -2629,9 +2573,7 @@
   }
 
   function assignCandidateLabelsAndAssociate(rawDetections, now) {
-    const vw = 160, vh = 90;
-    visionCtx.drawImage(rawVideo, 0, 0, vw, vh);
-    const vData = visionCtx.getImageData(0, 0, vw, vh).data;
+    const vData = getSharedRoiPixels(now);
 
     const sorted = [...rawDetections].sort((a, b) => a.x - b.x);
     const classCounters = {};
@@ -2647,7 +2589,7 @@
         y: clamp(d.y, 0.02, 0.98),
         w: clamp(d.w, 0.03, 0.92),
         h: clamp(d.h, 0.04, 0.92),
-        sig: extractAppearanceSignature(vData, vw, vh, d)
+        sig: extractAppearanceSignature(vData, ROI_W, ROI_H, d)
       };
     });
 
@@ -2662,7 +2604,6 @@
         let bestScore = 0;
 
         for (const c of candidates) {
-          // Strict class consistency if class is known
           if (state.aiLockedClass && c.cls && state.aiLockedClass !== 'object' && c.cls !== 'object' && c.cls !== state.aiLockedClass) {
             continue;
           }
@@ -2672,8 +2613,6 @@
           const iou = computeIoU(state.aiBox, c);
 
           if (!state.aiReacquiring) {
-            // Active tracking: require strong appearance match (>= 0.62) + spatial proximity
-            // so crossing people/objects NEVER steal the lock!
             if (appSim >= 0.62 && (dist < 0.28 || iou > 0.12)) {
               const score = appSim * 0.65 + Math.max(iou, Math.max(0, 1 - dist / 0.30)) * 0.35;
               if (score > bestScore) {
@@ -2682,7 +2621,6 @@
               }
             }
           } else {
-            // Re-identifying after temporary disappearance: search anywhere in frame using appearance signature
             if (appSim >= 0.64 && appSim > bestScore) {
               bestScore = appSim;
               bestCand = c;
@@ -2698,13 +2636,11 @@
           state.aiLockedLabel = bestCand.label;
           state.aiLockedClass = bestCand.cls;
 
-          // Smooth bounding box position & dimensions
           state.aiBox.x = wasReacquiring ? bestCand.x : state.aiBox.x * 0.35 + bestCand.x * 0.65;
           state.aiBox.y = wasReacquiring ? bestCand.y : state.aiBox.y * 0.35 + bestCand.y * 0.65;
           state.aiBox.w = wasReacquiring ? bestCand.w : state.aiBox.w * 0.50 + bestCand.w * 0.50;
           state.aiBox.h = wasReacquiring ? bestCand.h : state.aiBox.h * 0.50 + bestCand.h * 0.50;
 
-          // Gently adapt signature only when match is very confident (>= 0.78) so original identity is never overwritten
           if (bestScore >= 0.78 && state.aiLockedSig && bestCand.sig) {
             for (let i = 0; i < 24; i++) {
               state.aiLockedSig.hist[i] = state.aiLockedSig.hist[i] * 0.94 + bestCand.sig.hist[i] * 0.06;
@@ -2714,14 +2650,13 @@
             showToast(`🎯 ${bestCand.label} を再捕捉しました`);
           }
         } else {
-          // Do NOT switch to another person! Hold lock profile indefinitely until original target returns
           state.aiReacquiring = true;
           state.aiLockedId = null;
         }
       }
     }
 
-    // ---- MODE 2: MULTI-SELECT -> PERSISTENT RE-ID + EXACT OUTER UNION BOX + EXACT CENTER ----
+    // ---- MODE 2: MULTI-SELECT -> PERSISTENT RE-ID + EXACT OUTER UNION BOX ----
     else if (state.aiTrackMode === 'multi') {
       if (state.aiMultiTargets.length > 0) {
         const usedCandIds = new Set();
@@ -2777,7 +2712,6 @@
           state.aiLockedLabel = `複数(${visibleBoxes.length}/${state.aiMultiTargets.length}件)`;
           document.getElementById('aiUnlockBtn').style.display = 'inline-block';
         } else {
-          // Retain multi-targets until they return to frame
           state.aiReacquiring = true;
         }
       } else {
@@ -2792,13 +2726,14 @@
         const union = computeUnionBoundingBox(candidates);
         if (union) {
           if (!state.aiLocked) {
-            state.aiBox = { ...union };
+            state.aiBox = { ...union, vx: 0, vy: 0 };
           } else {
             state.aiBox.x = state.aiBox.x * 0.40 + union.x * 0.60;
             state.aiBox.y = state.aiBox.y * 0.40 + union.y * 0.60;
             state.aiBox.w = state.aiBox.w * 0.50 + union.w * 0.50;
             state.aiBox.h = state.aiBox.h * 0.50 + union.h * 0.50;
           }
+          state.aiLockedSig = extractAppearanceSignature(vData, ROI_W, ROI_H, state.aiBox);
           state.aiLocked = true;
           state.aiReacquiring = false;
           state.aiLastSeenTime = now;
@@ -2826,7 +2761,7 @@
     state.aiLockedClass = cand.cls;
     state.aiLockedLabel = cand.label;
     state.aiLockedSig = cand.sig ? { hist: new Float32Array(cand.sig.hist), aspect: cand.sig.aspect } : null;
-    state.aiBox = { x: cand.x, y: cand.y, w: cand.w, h: cand.h };
+    state.aiBox = { x: cand.x, y: cand.y, w: cand.w, h: cand.h, vx: 0, vy: 0 };
     document.getElementById('aiUnlockBtn').style.display = 'inline-block';
     lastChipRenderKey = '';
     renderAIChipBar();
@@ -2846,7 +2781,7 @@
         cls: cand.cls,
         label: cand.label,
         lost: false,
-        box: { x: cand.x, y: cand.y, w: cand.w, h: cand.h },
+        box: { x: cand.x, y: cand.y, w: cand.w, h: cand.h, vx: 0, vy: 0 },
         sig: cand.sig ? { hist: new Float32Array(cand.sig.hist), aspect: cand.sig.aspect } : null
       });
       showToast(`${cand.label} を追加 (${state.aiMultiTargets.length}件選択中)`);
@@ -2854,7 +2789,7 @@
 
     if (state.aiMultiTargets.length > 0) {
       const union = computeUnionBoundingBox(state.aiMultiTargets.map(t => t.box));
-      if (union) state.aiBox = { ...union };
+      if (union) state.aiBox = { ...union, vx: 0, vy: 0 };
       state.aiLocked = true;
       state.aiReacquiring = false;
       state.aiLastSeenTime = performance.now();
@@ -2911,18 +2846,21 @@
     }
   }
 
+  // Adaptive Throttled Heavy AI Detection (~240ms idle, ~320ms during active recording)
   let lastAiVisionTime = 0;
   function runAIVisionTracker(now) {
     if (state.mode !== 'ai' || !isVideoReady()) return;
 
+    const intervalMs = state.isRecording ? 320 : 240;
+
     if (state.aiCocoModel) {
-      if (state.aiCocoBusy || now - lastAiVisionTime < 110) return;
+      if (state.aiCocoBusy || now - lastAiVisionTime < intervalMs) return;
       lastAiVisionTime = now;
       state.aiCocoBusy = true;
       const vw = rawVideo.videoWidth;
       const vh = rawVideo.videoHeight;
 
-      state.aiCocoModel.detect(rawVideo, 12, 0.36).then(preds => {
+      state.aiCocoModel.detect(rawVideo, 10, 0.36).then(preds => {
         const mapped = (preds || []).map(p => ({
           cls: p.class,
           score: p.score,
@@ -2940,14 +2878,15 @@
         state.aiCocoBusy = false;
       });
     } else {
-      if (now - lastAiVisionTime < 95) return;
+      const localInterval = state.isRecording ? 180 : 130;
+      if (now - lastAiVisionTime < localInterval) return;
       lastAiVisionTime = now;
       const local = detectLocalCCLObjects();
       assignCandidateLabelsAndAssociate(local, now);
     }
   }
 
-  // 60fps Delta-Time Automatic Viewport Panning AND Box-Size-Driven Auto-Zoom (32%, 52%, 74%, 100%)
+  // 60fps Delta-Time Automatic Viewport Panning AND Box-Size-Driven Auto-Zoom
   function updateAIAutoPanAndZoom60fps(dt) {
     if (state.mode !== 'ai' || !state.aiLocked || !isVideoReady()) return;
 
@@ -2957,10 +2896,6 @@
     const dstH = viewportContainer.clientHeight || window.innerHeight;
     const bounds = getCapturablePanBounds(srcW, srcH, dstW, dstH, state.zoom);
 
-    // 1. Box-size-driven automatic zoom calculation:
-    // At zoom=1.0, visible sensor fraction is (bounds.baseSw / srcW) and (bounds.baseSh / srcH).
-    // At zoom=Z, visible sensor fraction is baseFrac / (Z * overscan).
-    // Therefore current viewport occupancy = boxFrac / (baseFrac / (Z * overscan)) = (boxFrac / baseFrac) * Z * overscan.
     const baseFracW = bounds.baseSw / srcW;
     const baseFracH = bounds.baseSh / srcH;
     const rawRatioW = state.aiBox.w / Math.max(0.01, baseFracW);
@@ -2980,7 +2915,6 @@
       state.targetZoom = state.targetZoom + (idealZoom - state.targetZoom) * zoomAlpha;
     }
 
-    // 2. Auto-Centering Pan within exact capturable sensor bounds
     const rawTargetPanX = state.aiBox.x - 0.5;
     const rawTargetPanY = state.aiBox.y - 0.5;
     const clampedTargetPanX = clamp(rawTargetPanX, -bounds.maxPanX, bounds.maxPanX);
@@ -3037,111 +2971,257 @@
     return { cx: screenCx, cy: screenCy, w: screenW, h: screenH, left: screenCx - screenW * 0.5, top: screenCy - screenH * 0.5 };
   }
 
-  function updateAITrackingOverlay(geo, viewW, viewH) {
-    const multiEl = document.getElementById('aiMultiOverlay');
-    const boxEl = document.getElementById('aiTrackingBox');
-    const svgEl = document.getElementById('aiGuideSvg');
+  /* ==================== ZERO-REFLOW CANVAS OVERLAY RENDERER ==================== */
+  function drawCornerBrackets(ctx, x, y, w, h, len, r, strokeColor, lineWidth) {
+    ctx.strokeStyle = strokeColor;
+    ctx.lineWidth = lineWidth;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    // Top-Left
+    ctx.moveTo(x, y + len);
+    ctx.lineTo(x, y + r);
+    ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.lineTo(x + len, y);
+    // Top-Right
+    ctx.moveTo(x + w - len, y);
+    ctx.lineTo(x + w - r, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+    ctx.lineTo(x + w, y + len);
+    // Bottom-Left
+    ctx.moveTo(x, y + h - len);
+    ctx.lineTo(x, y + h - r);
+    ctx.quadraticCurveTo(x, y + h, x + r, y + h);
+    ctx.lineTo(x + len, y + h);
+    // Bottom-Right
+    ctx.moveTo(x + w - len, y + h);
+    ctx.lineTo(x + w - r, y + h);
+    ctx.quadraticCurveTo(x + w, y + h, x + w, y + h - r);
+    ctx.lineTo(x + w, y + h - len);
+    ctx.stroke();
+  }
+
+  function drawRoundedRectPath(ctx, x, y, w, h, r) {
+    const rad = Math.min(r, w * 0.5, h * 0.5);
+    ctx.beginPath();
+    ctx.moveTo(x + rad, y);
+    ctx.lineTo(x + w - rad, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + rad);
+    ctx.lineTo(x + w, y + h - rad);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - rad, y + h);
+    ctx.lineTo(x + rad, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - rad);
+    ctx.lineTo(x, y + rad);
+    ctx.quadraticCurveTo(x, y, x + rad, y);
+    ctx.closePath();
+  }
+
+  function drawLabelBadge(ctx, text, left, top, bgColor, textColor, borderColor) {
+    ctx.font = '700 10.5px -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif';
+    const metrics = ctx.measureText(text);
+    const padX = 7;
+    const badgeW = metrics.width + padX * 2;
+    const badgeH = 20;
+    const bx = clamp(left, 6, Math.max(6, (aiOverlayCanvas.clientWidth || 320) - badgeW - 6));
+    const by = top < 26 ? top + 6 : top - 24;
+
+    drawRoundedRectPath(ctx, bx, by, badgeW, badgeH, 6);
+    ctx.fillStyle = bgColor;
+    ctx.fill();
+    if (borderColor) {
+      ctx.strokeStyle = borderColor;
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
+
+    ctx.fillStyle = textColor;
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, bx + padX, by + badgeH * 0.5 + 0.5);
+  }
+
+  let hasClearedAiOverlay = true;
+  function renderAIOverlayCanvas(geo, viewW, viewH, now) {
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    const cw = Math.max(1, Math.floor(viewW * dpr));
+    const ch = Math.max(1, Math.floor(viewH * dpr));
+    if (aiOverlayCanvas.width !== cw || aiOverlayCanvas.height !== ch) {
+      aiOverlayCanvas.width = cw;
+      aiOverlayCanvas.height = ch;
+    }
 
     if (state.mode !== 'ai' || !isVideoReady()) {
-      multiEl.classList.remove('active');
-      boxEl.classList.remove('active');
-      svgEl.classList.remove('active');
+      if (!hasClearedAiOverlay) {
+        aiOverlayCtx.clearRect(0, 0, cw, ch);
+        hasClearedAiOverlay = true;
+      }
       return;
     }
+
+    hasClearedAiOverlay = false;
+    aiOverlayCtx.save();
+    aiOverlayCtx.clearRect(0, 0, cw, ch);
+    aiOverlayCtx.scale(dpr, dpr);
 
     const srcW = rawVideo.videoWidth;
     const srcH = rawVideo.videoHeight;
 
-    // 1. Render individual candidate boxes (in 'single' and 'multi' modes)
-    if (state.aiTrackMode === 'group') {
-      multiEl.classList.remove('active');
-      multiEl.innerHTML = '';
-    } else {
-      multiEl.classList.add('active');
-      let html = '';
+    // 1. Draw candidate boxes (Single & Multi modes)
+    if (state.aiTrackMode !== 'group') {
+      const selectedCandIds = state.aiTrackMode === 'multi'
+        ? new Set(state.aiMultiTargets.map(t => t.candId).filter(Boolean))
+        : null;
 
-      if (state.aiTrackMode === 'single') {
-        for (const c of state.aiCandidates) {
-          if (state.aiLocked && c.id === state.aiLockedId) continue;
-          const p = projectSensorBoxToViewport(c, geo, srcW, srcH, viewW, viewH);
-          if (p.left + p.w < 0 || p.left > viewW || p.top + p.h < 0 || p.top > viewH) continue;
-          const dimCls = state.aiLocked ? ' dimmed' : '';
-          html += `<div class="ai-cand-box${dimCls}" style="left:${p.left.toFixed(1)}px;top:${p.top.toFixed(1)}px;width:${p.w.toFixed(1)}px;height:${p.h.toFixed(1)}px;">
-            <div class="corner tl"></div><div class="corner tr"></div>
-            <div class="corner bl"></div><div class="corner br"></div>
-            <div class="ai-cand-label">${c.label}</div>
-          </div>`;
+      for (let i = 0; i < state.aiCandidates.length; i++) {
+        const c = state.aiCandidates[i];
+        if (state.aiTrackMode === 'single' && state.aiLocked && c.id === state.aiLockedId) continue;
+        if (selectedCandIds && selectedCandIds.has(c.id)) continue;
+
+        const p = projectSensorBoxToViewport(c, geo, srcW, srcH, viewW, viewH);
+        if (p.left + p.w < 0 || p.left > viewW || p.top + p.h < 0 || p.top > viewH) continue;
+
+        const dimmed = (state.aiTrackMode === 'single' && state.aiLocked) ||
+                       (state.aiTrackMode === 'multi' && state.aiMultiTargets.length > 0);
+
+        aiOverlayCtx.save();
+        drawRoundedRectPath(aiOverlayCtx, p.left, p.top, p.w, p.h, 10);
+        if (dimmed) {
+          aiOverlayCtx.setLineDash([4, 4]);
+          aiOverlayCtx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
+          aiOverlayCtx.fillStyle = 'rgba(255, 255, 255, 0.03)';
+        } else {
+          const pulse = 0.78 + 0.17 * Math.sin(now * 0.004);
+          aiOverlayCtx.strokeStyle = `rgba(100, 210, 255, ${pulse.toFixed(2)})`;
+          aiOverlayCtx.fillStyle = 'rgba(100, 210, 255, 0.06)';
         }
-      } else if (state.aiTrackMode === 'multi') {
-        const selectedCandIds = new Set(state.aiMultiTargets.map(t => t.candId).filter(Boolean));
-        for (const c of state.aiCandidates) {
-          if (selectedCandIds.has(c.id)) continue;
-          const p = projectSensorBoxToViewport(c, geo, srcW, srcH, viewW, viewH);
-          if (p.left + p.w < 0 || p.left > viewW || p.top + p.h < 0 || p.top > viewH) continue;
-          const dimCls = state.aiMultiTargets.length > 0 ? ' dimmed' : '';
-          html += `<div class="ai-cand-box${dimCls}" style="left:${p.left.toFixed(1)}px;top:${p.top.toFixed(1)}px;width:${p.w.toFixed(1)}px;height:${p.h.toFixed(1)}px;">
-            <div class="corner tl"></div><div class="corner tr"></div>
-            <div class="corner bl"></div><div class="corner br"></div>
-            <div class="ai-cand-label">＋ ${c.label}</div>
-          </div>`;
+        aiOverlayCtx.lineWidth = 1.5;
+        aiOverlayCtx.fill();
+        aiOverlayCtx.stroke();
+        aiOverlayCtx.setLineDash([]);
+
+        if (!dimmed) {
+          drawCornerBrackets(aiOverlayCtx, p.left, p.top, p.w, p.h, 10, 10, '#ffffff', 2.2);
         }
-        for (const t of state.aiMultiTargets) {
+
+        const candText = state.aiTrackMode === 'multi' ? `＋ ${c.label}` : c.label;
+        drawLabelBadge(
+          aiOverlayCtx,
+          candText,
+          p.left,
+          p.top,
+          'rgba(10, 14, 22, 0.86)',
+          dimmed ? 'rgba(255, 255, 255, 0.8)' : '#e6f6ff',
+          dimmed ? 'rgba(255, 255, 255, 0.28)' : 'rgba(100, 210, 255, 0.55)'
+        );
+        aiOverlayCtx.restore();
+      }
+
+      // Multi-selected individual boxes
+      if (state.aiTrackMode === 'multi') {
+        for (let i = 0; i < state.aiMultiTargets.length; i++) {
+          const t = state.aiMultiTargets[i];
           if (t.lost) continue;
           const p = projectSensorBoxToViewport(t.box, geo, srcW, srcH, viewW, viewH);
           if (p.left + p.w < 0 || p.left > viewW || p.top + p.h < 0 || p.top > viewH) continue;
-          html += `<div class="ai-cand-box multi-selected" style="left:${p.left.toFixed(1)}px;top:${p.top.toFixed(1)}px;width:${p.w.toFixed(1)}px;height:${p.h.toFixed(1)}px;">
-            <div class="corner tl"></div><div class="corner tr"></div>
-            <div class="corner bl"></div><div class="corner br"></div>
-            <div class="ai-cand-label">✓ ${t.label}</div>
-          </div>`;
+
+          aiOverlayCtx.save();
+          drawRoundedRectPath(aiOverlayCtx, p.left, p.top, p.w, p.h, 10);
+          aiOverlayCtx.strokeStyle = '#64d2ff';
+          aiOverlayCtx.fillStyle = 'rgba(10, 132, 255, 0.14)';
+          aiOverlayCtx.lineWidth = 2;
+          aiOverlayCtx.fill();
+          aiOverlayCtx.stroke();
+          drawCornerBrackets(aiOverlayCtx, p.left, p.top, p.w, p.h, 10, 10, '#64d2ff', 2.5);
+          drawLabelBadge(aiOverlayCtx, `✓ ${t.label}`, p.left, p.top, 'rgba(10, 132, 255, 0.92)', '#ffffff', '#ffffff');
+          aiOverlayCtx.restore();
         }
       }
-      multiEl.innerHTML = html;
     }
 
-    // 2. Render active tracking box (Single locked, Multi Union Outer Box, or Group Box) + center dot + vector guide
-    if (!state.aiLocked) {
-      boxEl.classList.remove('active');
-      svgEl.classList.remove('active');
-      return;
+    // 2. Draw active locked bounding box / union box / center reticle & vector guide
+    if (state.aiLocked) {
+      const lp = projectSensorBoxToViewport(state.aiBox, geo, srcW, srcH, viewW, viewH);
+
+      let themeColor = '#ffd60a';
+      let fillTint = 'rgba(255, 214, 10, 0.10)';
+      let labelPrefix = state.aiTrackMode === 'multi' ? '📐 全体中央へ移動中' : '📐 移動中';
+
+      if (state.aiReacquiring) {
+        themeColor = '#64d2ff';
+        fillTint = 'rgba(100, 210, 255, 0.10)';
+        labelPrefix = '🔍 一時ロスト(復帰待機)';
+      } else if (state.aiPanStatus === 'centered') {
+        themeColor = '#30d158';
+        fillTint = 'rgba(48, 209, 88, 0.10)';
+        labelPrefix = state.aiTrackMode === 'multi' ? '🎯 複数中央ロック' : '🎯 中央';
+      } else if (state.aiPanStatus === 'edge') {
+        themeColor = '#ff9f0a';
+        fillTint = 'rgba(255, 159, 10, 0.12)';
+        labelPrefix = '🧱 センサー端';
+      }
+
+      // Center guide vector from viewport center to target center
+      const vCx = viewW * 0.5;
+      const vCy = viewH * 0.5;
+
+      aiOverlayCtx.save();
+      aiOverlayCtx.strokeStyle = themeColor;
+      aiOverlayCtx.lineWidth = 1.8;
+      aiOverlayCtx.setLineDash([5, 5]);
+      aiOverlayCtx.beginPath();
+      aiOverlayCtx.moveTo(vCx, vCy);
+      aiOverlayCtx.lineTo(lp.cx, lp.cy);
+      aiOverlayCtx.stroke();
+      aiOverlayCtx.setLineDash([]);
+
+      // Viewport center crosshair
+      aiOverlayCtx.strokeStyle = 'rgba(255, 255, 255, 0.72)';
+      aiOverlayCtx.lineWidth = 1.4;
+      aiOverlayCtx.beginPath();
+      aiOverlayCtx.arc(vCx, vCy, 5, 0, Math.PI * 2);
+      aiOverlayCtx.moveTo(vCx - 9, vCy);
+      aiOverlayCtx.lineTo(vCx + 9, vCy);
+      aiOverlayCtx.moveTo(vCx, vCy - 9);
+      aiOverlayCtx.lineTo(vCx, vCy + 9);
+      aiOverlayCtx.stroke();
+
+      // Main tracking bounding box
+      drawRoundedRectPath(aiOverlayCtx, lp.left, lp.top, lp.w, lp.h, 12);
+      if (state.aiReacquiring) aiOverlayCtx.setLineDash([6, 4]);
+      aiOverlayCtx.strokeStyle = themeColor;
+      aiOverlayCtx.fillStyle = fillTint;
+      aiOverlayCtx.lineWidth = 2.5;
+      aiOverlayCtx.fill();
+      aiOverlayCtx.stroke();
+      aiOverlayCtx.setLineDash([]);
+
+      drawCornerBrackets(aiOverlayCtx, lp.left, lp.top, lp.w, lp.h, 14, 12, '#ffffff', 3);
+
+      // Center target dot + crosshair inside tracking box
+      aiOverlayCtx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+      aiOverlayCtx.lineWidth = 1.5;
+      aiOverlayCtx.beginPath();
+      aiOverlayCtx.moveTo(lp.cx - 11, lp.cy);
+      aiOverlayCtx.lineTo(lp.cx + 11, lp.cy);
+      aiOverlayCtx.moveTo(lp.cx, lp.cy - 11);
+      aiOverlayCtx.lineTo(lp.cx, lp.cy + 11);
+      aiOverlayCtx.stroke();
+
+      aiOverlayCtx.fillStyle = themeColor;
+      aiOverlayCtx.strokeStyle = '#000000';
+      aiOverlayCtx.lineWidth = 2;
+      aiOverlayCtx.beginPath();
+      aiOverlayCtx.arc(lp.cx, lp.cy, 5.5, 0, Math.PI * 2);
+      aiOverlayCtx.fill();
+      aiOverlayCtx.stroke();
+
+      const badgeText = state.aiTrackMode === 'multi'
+        ? `${labelPrefix} (${state.aiMultiTargets.length}件) • ${state.aiOccReadout}%`
+        : `${state.aiLockedLabel} • ${labelPrefix} • ${state.aiOccReadout}%`;
+
+      drawLabelBadge(aiOverlayCtx, badgeText, lp.left, lp.top, 'rgba(0, 0, 0, 0.86)', themeColor, themeColor);
+      aiOverlayCtx.restore();
     }
 
-    const lp = projectSensorBoxToViewport(state.aiBox, geo, srcW, srcH, viewW, viewH);
-    boxEl.style.left = `${lp.left}px`;
-    boxEl.style.top = `${lp.top}px`;
-    boxEl.style.width = `${lp.w}px`;
-    boxEl.style.height = `${lp.h}px`;
-
-    boxEl.classList.remove('state-centered', 'state-edge', 'state-reacquiring');
-    let lineColor = '#ffd60a';
-    let labelPrefix = state.aiTrackMode === 'multi' ? '📐 全体中央へ移動中' : '📐 移動中';
-
-    if (state.aiReacquiring) {
-      boxEl.classList.add('state-reacquiring');
-      lineColor = '#64d2ff';
-      labelPrefix = '🔍 一時ロスト(復帰待機)';
-    } else if (state.aiPanStatus === 'centered') {
-      boxEl.classList.add('state-centered');
-      lineColor = '#30d158';
-      labelPrefix = state.aiTrackMode === 'multi' ? '🎯 複数中央ロック' : '🎯 中央';
-    } else if (state.aiPanStatus === 'edge') {
-      boxEl.classList.add('state-edge');
-      lineColor = '#ff9f0a';
-      labelPrefix = '🧱 センサー端';
-    }
-
-    document.getElementById('aiBoxLabel').textContent = state.aiTrackMode === 'multi'
-      ? `${labelPrefix} (${state.aiMultiTargets.length}件) • ${state.aiOccReadout}%`
-      : `${state.aiLockedLabel} • ${labelPrefix} • ${state.aiOccReadout}%`;
-    boxEl.classList.add('active');
-
-    const lineEl = document.getElementById('aiCenterVectorLine');
-    lineEl.setAttribute('stroke', lineColor);
-    lineEl.setAttribute('x1', `${viewW * 0.5}`);
-    lineEl.setAttribute('y1', `${viewH * 0.5}`);
-    lineEl.setAttribute('x2', `${lp.cx}`);
-    lineEl.setAttribute('y2', `${lp.cy}`);
-    svgEl.classList.add('active');
+    aiOverlayCtx.restore();
   }
 
   /* ==================== MOON EPHEMERIS + AUTO RECOGNITION ==================== */
@@ -3183,13 +3263,13 @@
 
     computeMoonPosition();
 
-    const vw = 160, vh = 90;
-    visionCtx.drawImage(rawVideo, 0, 0, vw, vh);
-    const data = visionCtx.getImageData(0, 0, vw, vh).data;
+    const vw = 128, vh = 72;
+    moonCtx.drawImage(rawVideo, 0, 0, vw, vh);
+    const data = moonCtx.getImageData(0, 0, vw, vh).data;
 
     let brightSumX = 0, brightSumY = 0, brightCount = 0;
-    for (let y = 6; y < vh - 6; y++) {
-      for (let x = 6; x < vw - 6; x++) {
+    for (let y = 4; y < vh - 4; y++) {
+      for (let x = 4; x < vw - 4; x++) {
         const idx = (y * vw + x) * 4;
         const luma = data[idx] * 0.3 + data[idx + 1] * 0.59 + data[idx + 2] * 0.11;
         if (luma > 218) {
@@ -3202,7 +3282,7 @@
     const statusEl = document.getElementById('moonDetectStatus');
     const ringEl = document.getElementById('moonDetectedRing');
 
-    if (brightCount >= 8 && ratio < 0.22) {
+    if (brightCount >= 6 && ratio < 0.22) {
       state.moonDetected = true;
       const mx = (brightSumX / brightCount) / vw;
       const my = (brightSumY / brightCount) / vh;
@@ -3248,7 +3328,7 @@
         : `現在地平線下 (高度 ${state.moonAltitude.toFixed(0)}°)`;
   }
 
-  /* ==================== WIDE REFERENCE PIP (WITH AI TARGETS & UNION BOX) ==================== */
+  /* ==================== WIDE REFERENCE PIP ==================== */
   let lastPipDraw = 0;
   function updateWidePip(now) {
     const pipThreshold = 2.0;
@@ -3263,7 +3343,7 @@
     widePipContainer.classList.add('visible');
     widePipContainer.classList.toggle('super-tele', state.zoom >= 15.0);
 
-    if (now - lastPipDraw < 33) return;
+    if (now - lastPipDraw < 45) return;
     lastPipDraw = now;
 
     const isPortrait = window.innerHeight >= window.innerWidth;
@@ -3320,7 +3400,7 @@
     }
   }
 
-  /* ==================== MAIN 60FPS RENDER LOOP ==================== */
+  /* ==================== MAIN 60FPS RENDER LOOP (WITH SMART RECORDING CAP) ==================== */
   let lastFrameTime = performance.now();
   let fpsFrameCount = 0;
   let fpsWindowStart = performance.now();
@@ -3364,9 +3444,24 @@
       updateZoomPillsUI();
     }
 
-    const dpr = Math.min(window.devicePixelRatio || 1, 1.75);
-    const targetCw = Math.max(1, Math.floor((viewportContainer.clientWidth || window.innerWidth) * dpr));
-    const targetCh = Math.max(1, Math.floor((viewportContainer.clientHeight || window.innerHeight) * dpr));
+    // Smart Recording Resolution Cap: Prevent WebGL/Canvas fill-rate bottlenecks during AI recording
+    const cssW = viewportContainer.clientWidth || window.innerWidth;
+    const cssH = viewportContainer.clientHeight || window.innerHeight;
+    const isAiRec = (state.mode === 'ai' && state.isRecording);
+    const maxDpr = isAiRec ? 1.15 : 1.75;
+    const dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
+
+    let targetCw = Math.max(1, Math.floor(cssW * dpr));
+    let targetCh = Math.max(1, Math.floor(cssH * dpr));
+    if (isAiRec) {
+      const longSide = Math.max(targetCw, targetCh);
+      if (longSide > 1920) {
+        const s = 1920 / longSide;
+        targetCw = Math.max(1, Math.floor(targetCw * s));
+        targetCh = Math.max(1, Math.floor(targetCh * s));
+      }
+    }
+
     if (previewCanvas.width !== targetCw || previewCanvas.height !== targetCh) {
       previewCanvas.width = targetCw;
       previewCanvas.height = targetCh;
@@ -3375,6 +3470,7 @@
     if (isVideoReady()) {
       updateVirtualGimbal(now);
       runAIVisionTracker(now);
+      runRoiFastTracker60fps(now, dt);
       updateAIAutoPanAndZoom60fps(dt);
       runMoonAutoRecognition(now);
 
@@ -3390,7 +3486,7 @@
 
       previewCtx.save();
       previewCtx.imageSmoothingEnabled = true;
-      previewCtx.imageSmoothingQuality = 'high';
+      previewCtx.imageSmoothingQuality = isAiRec ? 'medium' : 'high';
 
       if (state.mode === 'moon') {
         const brightPct = clamp(100 + state.moonEv * 22, 22, 135);
@@ -3406,13 +3502,11 @@
       previewCtx.drawImage(rawVideo, geo.sx, geo.sy, geo.sw, geo.sh, -geo.dw * 0.5, -geo.dh * 0.5, geo.dw, geo.dh);
       previewCtx.restore();
 
-      const cssW = viewportContainer.clientWidth || window.innerWidth;
-      const cssH = viewportContainer.clientHeight || window.innerHeight;
       const cssGeo = computeRenderGeometry(
         srcW, srcH, cssW, cssH,
         state.zoom, state.panX, state.panY, state.stabDx, state.stabDy
       );
-      updateAITrackingOverlay(cssGeo, cssW, cssH);
+      renderAIOverlayCanvas(cssGeo, cssW, cssH, now);
     }
 
     if (state.isRecording) {
@@ -3583,10 +3677,13 @@
       }
     }
 
+    // Optimize video bitrate for AI Tracking mode to ensure smooth hardware encoding
+    const targetBitrate = state.mode === 'ai' ? 10_000_000 : 14_000_000;
+
     state.recordedChunks = [];
     try {
       state.mediaRecorder = selectedMime
-        ? new MediaRecorder(stream, { mimeType: selectedMime, videoBitsPerSecond: 14_000_000 })
+        ? new MediaRecorder(stream, { mimeType: selectedMime, videoBitsPerSecond: targetBitrate })
         : new MediaRecorder(stream);
     } catch (e) {
       showToast('このブラウザでは動画録画が制限されています');
@@ -4446,7 +4543,7 @@
     });
   });
 
-  // AI 3-Mode Tap Switchers (Both Subpanel Segmented Control & Quick-Tap HUD Pill)
+  // AI 3-Mode Tap Switchers
   document.querySelectorAll('#aiTrackModeSeg .seg-btn').forEach(btn => {
     btn.addEventListener('click', () => setAITrackMode(btn.dataset.aimode));
   });
@@ -4792,8 +4889,7 @@
       const sensorX = clamp((geo.sx + ((adjX - geo.dx) / Math.max(1, geo.dw)) * geo.sw) / srcW, 0.03, 0.97);
       const sensorY = clamp((geo.sy + ((tapY - geo.dy) / Math.max(1, geo.dh)) * geo.sh) / srcH, 0.03, 0.97);
 
-      visionCtx.drawImage(rawVideo, 0, 0, 160, 90);
-      const vData = visionCtx.getImageData(0, 0, 160, 90).data;
+      const vData = getSharedRoiPixels(performance.now());
       const bw = clamp(0.14 / Math.max(1, state.zoom * 0.35), 0.03, 0.32);
       const bh = clamp(0.20 / Math.max(1, state.zoom * 0.35), 0.04, 0.42);
       const manualBox = { x: sensorX, y: sensorY, w: bw, h: bh };
@@ -4806,7 +4902,7 @@
         y: sensorY,
         w: bw,
         h: bh,
-        sig: extractAppearanceSignature(vData, 160, 90, manualBox)
+        sig: extractAppearanceSignature(vData, ROI_W, ROI_H, manualBox)
       };
       if (state.aiTrackMode === 'single') lockOnCandidateSingle(manualCand);
       else toggleMultiCandidate(manualCand);
