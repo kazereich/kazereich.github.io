@@ -1297,6 +1297,7 @@
         </div>
         <button class="hud-pill cyan" id="arPermBtn">🧭 ARセンサー許可</button>
         <button class="hud-pill active" id="aiModeQuickPill" style="display:none;" title="タップでAI追尾モード切替">🎯 1人選択</button>
+        <button class="hud-pill green" id="autoFpsTopBadge" title="タップで自動FPS調整切替">⚡ 自動FPS: 120ms</button>
       </div>
       <div style="display:flex; gap:6px;">
         <button class="hud-pill" id="pipReopenPill" style="display:none;">🗺️ 画角マップ</button>
@@ -1337,6 +1338,10 @@
         <button class="seg-btn" data-audio="0">無音</button>
       </div>
     </div>
+    <div class="subpanel-row">
+      <span>⚡ 自動FPS調整 (AI検出間隔ms)</span>
+      <button class="hud-pill green" id="autoFpsDrawerBtn">⚡ 自動FPS調整: ON (120ms)</button>
+    </div>
   </div>
 
   <!-- COLLAPSED SUBPANEL PILL (SHOW SETTINGS) -->
@@ -1357,7 +1362,7 @@
       </div>
     </div>
     <div class="subpanel-row">
-      <span id="aiEnginePill" class="hud-pill green" style="padding:2px 7px; font-size:9.5px;">⚡ 軽量ROI+ローカル</span>
+      <span id="aiEnginePill" class="hud-pill green" style="padding:2px 7px; font-size:9.5px;">⚡ 軽量ROI+ローカル (120ms)</span>
       <span id="aiStatusText" style="color:var(--ios-yellow); font-weight:700; font-size:11px; flex:1; text-align:right;">枠かチップをタップして1人ロック</span>
     </div>
     <div id="aiChipBar"></div>
@@ -1609,6 +1614,9 @@
     facingMode: 'environment',
     targetFps: 60,
     actualFps: 60,
+    autoFpsEnabled: true,
+    aiDetectIntervalMs: 120,
+    avgRenderWorkMs: 6.0,
     aspectRatio: '4:3',
     timerSec: 0,
     showGrid: false,
@@ -1677,6 +1685,7 @@
     aiEngine: 'local', // 'coco' | 'local'
     aiCocoModel: null,
     aiCocoBusy: false,
+    aiMissStreak: 0,
 
     // Long Exposure
     longExpStyle: 'trails',
@@ -1726,6 +1735,8 @@
   const arStateBadge = document.getElementById('arStateBadge');
   const arPermBtn = document.getElementById('arPermBtn');
   const aiModeQuickPill = document.getElementById('aiModeQuickPill');
+  const autoFpsTopBadge = document.getElementById('autoFpsTopBadge');
+  const autoFpsDrawerBtn = document.getElementById('autoFpsDrawerBtn');
   const collapsedSubpanelPill = document.getElementById('collapsedSubpanelPill');
   const recTimerPill = document.getElementById('recTimerPill');
   const recTimerText = document.getElementById('recTimerText');
@@ -1770,6 +1781,7 @@
   let sharedRoiFrameStamp = -1;
 
   function getSharedRoiPixels(frameStamp) {
+    if (!isVideoReady()) return null;
     if (sharedRoiFrameStamp !== frameStamp || !sharedRoiData) {
       roiCtx.drawImage(rawVideo, 0, 0, ROI_W, ROI_H);
       sharedRoiData = roiCtx.getImageData(0, 0, ROI_W, ROI_H).data;
@@ -1777,6 +1789,66 @@
     }
     return sharedRoiData;
   }
+
+  /* ==================== AUTO FPS ADJUSTMENT (AI DETECTION INTERVAL MS) ==================== */
+  function syncAutoFpsUI() {
+    const msRounded = Math.round(state.aiDetectIntervalMs);
+    if (state.autoFpsEnabled) {
+      autoFpsTopBadge.textContent = `⚡ 自動FPS: ${msRounded}ms`;
+      autoFpsTopBadge.classList.add('green');
+      autoFpsTopBadge.classList.remove('active');
+      autoFpsDrawerBtn.textContent = `⚡ 自動FPS調整: ON (${msRounded}ms)`;
+      autoFpsDrawerBtn.classList.add('green');
+    } else {
+      autoFpsTopBadge.textContent = `⚡ 固定: ${msRounded}ms`;
+      autoFpsTopBadge.classList.remove('green');
+      autoFpsDrawerBtn.textContent = `⚡ 自動FPS調整: OFF (${msRounded}ms)`;
+      autoFpsDrawerBtn.classList.remove('green');
+    }
+    const engPill = document.getElementById('aiEnginePill');
+    if (engPill) {
+      const baseLabel = state.aiEngine === 'coco' ? '⚡ 軽量ROI+精密AI' : '⚡ 軽量ROI+ローカル';
+      engPill.textContent = `${baseLabel} (${msRounded}ms)`;
+    }
+  }
+
+  function updateAutoFpsInterval() {
+    if (!state.autoFpsEnabled) {
+      state.aiDetectIntervalMs = 160;
+      syncAutoFpsUI();
+      return;
+    }
+    const target = state.targetFps;
+    const actual = state.actualFps;
+    const budgetMs = 1000 / Math.max(15, target);
+    const fpsDeficit = target - actual;
+
+    if (fpsDeficit > 3 || state.avgRenderWorkMs > budgetMs * 0.72) {
+      // Frame rate dropping below target: smoothly increase AI detection interval up to 380ms
+      const stepUp = clamp(fpsDeficit * 3.5 + 8, 8, 36);
+      state.aiDetectIntervalMs = clamp(state.aiDetectIntervalMs + stepUp, 85, 380);
+    } else if (actual >= target - 1 && state.avgRenderWorkMs < budgetMs * 0.55) {
+      // Smoothly hitting target FPS with headroom: tighten AI detection interval down to 85ms
+      state.aiDetectIntervalMs = clamp(state.aiDetectIntervalMs - 6, 85, 380);
+    }
+    syncAutoFpsUI();
+  }
+
+  function toggleAutoFpsSetting() {
+    state.autoFpsEnabled = !state.autoFpsEnabled;
+    if (!state.autoFpsEnabled) {
+      state.aiDetectIntervalMs = 160;
+    }
+    syncAutoFpsUI();
+    showToast(
+      state.autoFpsEnabled
+        ? `自動FPS調整 ON (現在 ${Math.round(state.aiDetectIntervalMs)}ms)`
+        : '自動FPS調整 OFF (160ms固定)'
+    );
+  }
+
+  autoFpsTopBadge.addEventListener('click', toggleAutoFpsSetting);
+  autoFpsDrawerBtn.addEventListener('click', toggleAutoFpsSetting);
 
   // 3. Pre-Allocated 112x63 Buffer for Offline CCL Multi-Object Fallback
   const CCL_W = 112;
@@ -2248,13 +2320,11 @@
         const model = await window.cocoSsd.load({ base: 'lite_mobilenet_v2' });
         state.aiCocoModel = model;
         state.aiEngine = 'coco';
-        const pill = document.getElementById('aiEnginePill');
-        if (pill) pill.textContent = '⚡ 軽量ROI+精密AI';
+        syncAutoFpsUI();
       }
     } catch (e) {
       state.aiEngine = 'local';
-      const pill = document.getElementById('aiEnginePill');
-      if (pill) pill.textContent = '⚡ 軽量ROI+ローカル';
+      syncAutoFpsUI();
     }
   }
 
@@ -2273,20 +2343,7 @@
     const sorted = [...boxes].sort((a, b) => (b.score || 0) - (a.score || 0));
     const kept = [];
     for (const cand of sorted) {
-      let suppress = false;
-      for (const k of kept) {
-        if (cand.cls === k.cls && computeIoU(cand, k) > iouThresh) {
-          suppress = true;
-          break;
-        }
-      }
-      if (!suppress) kept.push(cand);
-      if (kept.length >= 10) break;
-    }
-    return kept;
-  }
-
-  // Extract 2-zone (upper torso / lower body) normalized RGB histogram + aspect ratio on 96x54 buffer
+  // Extract 2-zone (upper torso / lower body) normalized RGB + Luma histogram + aspect ratio on 96x54 buffer
   function extractAppearanceSignature(data, vw, vh, box, outHist = null) {
     const x0 = clamp(Math.floor((box.x - box.w * 0.36) * vw), 0, vw - 1);
     const x1 = clamp(Math.ceil((box.x + box.w * 0.36) * vw), 0, vw - 1);
@@ -2294,7 +2351,7 @@
     const y1 = clamp(Math.ceil((box.y + box.h * 0.42) * vh), 0, vh - 1);
     const yMid = (y0 + y1) >> 1;
 
-    const hist = outHist || new Float32Array(24);
+    const hist = outHist || new Float32Array(28);
     if (outHist) hist.fill(0);
     let topCount = 0;
     let botCount = 0;
@@ -2304,12 +2361,17 @@
       const rowOff = y * vw * 4;
       for (let x = x0; x <= x1; x++) {
         const idx = rowOff + (x << 2);
-        const rBin = data[idx] >> 6;
-        const gBin = data[idx + 1] >> 6;
-        const bBin = data[idx + 2] >> 6;
+        const r = data[idx];
+        const g = data[idx + 1];
+        const b = data[idx + 2];
+        const rBin = r >> 6;
+        const gBin = g >> 6;
+        const bBin = b >> 6;
+        const lumBin = ((r * 77 + g * 150 + b * 29) >> 8) >> 6;
         hist[zoneOffset + rBin] += 1;
         hist[zoneOffset + 4 + gBin] += 1;
         hist[zoneOffset + 8 + bBin] += 1;
+        hist[24 + lumBin] += 1;
         if (zoneOffset === 0) topCount++;
         else botCount++;
       }
@@ -2317,8 +2379,10 @@
 
     const normTop = Math.max(1, topCount);
     const normBot = Math.max(1, botCount);
+    const normAll = Math.max(1, topCount + botCount);
     for (let i = 0; i < 12; i++) hist[i] /= normTop;
     for (let i = 12; i < 24; i++) hist[i] /= normBot;
+    for (let i = 24; i < 28; i++) hist[i] /= normAll;
 
     return {
       hist,
@@ -2328,61 +2392,84 @@
 
   function compareAppearanceSignatures(sigA, sigB) {
     if (!sigA || !sigB || !sigA.hist || !sigB.hist) return 0.5;
-    let bcSum = 0;
+    let bcRgb = 0;
     for (let i = 0; i < 24; i++) {
-      bcSum += Math.sqrt(Math.max(0, sigA.hist[i] * sigB.hist[i]));
+      bcRgb += Math.sqrt(Math.max(0, sigA.hist[i] * sigB.hist[i]));
     }
-    const histSim = clamp(bcSum / 6.0, 0, 1);
+    let bcLum = 0;
+    for (let i = 24; i < 28; i++) {
+      bcLum += Math.sqrt(Math.max(0, sigA.hist[i] * sigB.hist[i]));
+    }
+    const rgbSim = clamp(bcRgb / 6.0, 0, 1);
+    const lumSim = clamp(bcLum, 0, 1);
+    const histSim = rgbSim * 0.78 + lumSim * 0.22;
     const arRatio = Math.min(sigA.aspect, sigB.aspect) / Math.max(0.01, Math.max(sigA.aspect, sigB.aspect));
-    return histSim * 0.85 + arRatio * 0.15;
+    return histSim * 0.86 + arRatio * 0.14;
   }
 
   function computeUnionBoundingBox(boxes) {
-    if (!boxes || !boxes.length) return null;
-    let minX = 1, maxX = 0, minY = 1, maxY = 0;
-    for (const b of boxes) {
-      const bx1 = clamp(b.x - b.w * 0.5, 0.01, 0.99);
-      const bx2 = clamp(b.x + b.w * 0.5, 0.01, 0.99);
-      const by1 = clamp(b.y - b.h * 0.5, 0.01, 0.99);
-      const by2 = clamp(b.y + b.h * 0.5, 0.01, 0.99);
-      if (bx1 < minX) minX = bx1;
-      if (bx2 > maxX) maxX = bx2;
-      if (by1 < minY) minY = by1;
-      if (by2 > maxY) maxY = by2;
-    }
-    return {
-      x: (minX + maxX) * 0.5,
-      y: (minY + maxY) * 0.5,
-      w: clamp(maxX - minX, 0.03, 0.96),
-      h: clamp(maxY - minY, 0.04, 0.96)
-    };
-  }
-
-  // Zero-Allocation 60fps ROI Fast Tracker (Runs between heavy AI detections)
-  const roiScratchHist = new Float32Array(24);
+  // Zero-Allocation 60fps ROI Fast Tracker with Velocity-Scaled Search + Wide Re-Acquisition
+  const roiScratchHist = new Float32Array(28);
   const roiScratchSig = { hist: roiScratchHist, aspect: 1 };
   const roiCandidateBox = { x: 0.5, y: 0.5, w: 0.16, h: 0.24 };
   const ROI_OFFSETS = [
     [0, 0],
-    [-0.22, 0], [0.22, 0], [0, -0.22], [0, 0.22],
+    [-0.20, 0], [0.20, 0], [0, -0.20], [0, 0.20],
     [-0.18, -0.18], [0.18, -0.18], [-0.18, 0.18], [0.18, 0.18],
-    [-0.42, 0], [0.42, 0], [0, -0.42], [0, 0.42]
+    [-0.45, 0], [0.45, 0], [0, -0.45], [0, 0.45],
+    [-0.38, -0.32], [0.38, -0.32], [-0.38, 0.32], [0.38, 0.32],
+    [-0.78, 0], [0.78, 0], [0, -0.72], [0, 0.72]
   ];
+
+  function wideSensorSweepForSignature(box, sig, data) {
+    let bestScore = -1;
+    let bestX = box.x;
+    let bestY = box.y;
+    const stepX = clamp(box.w * 0.55, 0.04, 0.14);
+    const stepY = clamp(box.h * 0.55, 0.05, 0.16);
+    roiScratchSig.aspect = sig.aspect;
+
+    for (let ny = 0.10; ny <= 0.90; ny += stepY) {
+      for (let nx = 0.08; nx <= 0.92; nx += stepX) {
+        roiCandidateBox.x = nx;
+        roiCandidateBox.y = ny;
+        roiCandidateBox.w = box.w;
+        roiCandidateBox.h = box.h;
+        extractAppearanceSignature(data, ROI_W, ROI_H, roiCandidateBox, roiScratchHist);
+        const sim = compareAppearanceSignatures(sig, roiScratchSig);
+        const distPenalty = Math.hypot(nx - box.x, ny - box.y) * 0.12;
+        const score = sim - distPenalty;
+        if (score > bestScore) {
+          bestScore = score;
+          bestX = nx;
+          bestY = ny;
+        }
+      }
+    }
+    return { score: bestScore, x: bestX, y: bestY };
+  }
 
   function refineBoxWithRoiFastTracker(box, sig, data, dt) {
     if (!box || !sig || !data) return;
-    // Predict next center with gentle velocity damping
-    const predX = clamp(box.x + (box.vx || 0) * dt, 0.03, 0.97);
-    const predY = clamp(box.y + (box.vy || 0) * dt, 0.03, 0.97);
+    const vx = box.vx || 0;
+    const vy = box.vy || 0;
+    const speed = Math.hypot(vx, vy);
+
+    // Predict next center using velocity with smooth damping
+    const predX = clamp(box.x + vx * dt, 0.03, 0.97);
+    const predY = clamp(box.y + vy * dt, 0.03, 0.97);
     roiScratchSig.aspect = sig.aspect;
+
+    // Expand search window proportionally when subject is walking/moving fast
+    const speedScale = clamp(1.0 + speed * 2.2, 1.0, 2.35);
 
     let bestScore = -1;
     let bestX = predX;
     let bestY = predY;
 
     for (let i = 0; i < ROI_OFFSETS.length; i++) {
-      const ox = ROI_OFFSETS[i][0] * box.w;
-      const oy = ROI_OFFSETS[i][1] * box.h;
+      const ox = ROI_OFFSETS[i][0] * box.w * speedScale;
+      const oy = ROI_OFFSETS[i][1] * box.h * speedScale;
       const cx = clamp(predX + ox, 0.03, 0.97);
       const cy = clamp(predY + oy, 0.03, 0.97);
       roiCandidateBox.x = cx;
@@ -2392,8 +2479,7 @@
 
       extractAppearanceSignature(data, ROI_W, ROI_H, roiCandidateBox, roiScratchHist);
       const appSim = compareAppearanceSignatures(sig, roiScratchSig);
-      // Slight center-prior bias to prevent jitter when appearance is uniform
-      const centerBonus = i === 0 ? 0.03 : 0;
+      const centerBonus = i === 0 ? 0.025 : 0;
       const score = appSim + centerBonus;
       if (score > bestScore) {
         bestScore = score;
@@ -2402,22 +2488,51 @@
       }
     }
 
-    if (bestScore >= 0.60) {
-      const nextX = box.x * 0.45 + bestX * 0.55;
-      const nextY = box.y * 0.45 + bestY * 0.55;
-      box.vx = (nextX - box.x) / Math.max(0.008, dt);
-      box.vy = (nextY - box.y) / Math.max(0.008, dt);
+    // Stage 2: If fast movement caused local dip, run immediate wide sensor sweep
+    if (bestScore < 0.56) {
+      const wideHit = wideSensorSweepForSignature(box, sig, data);
+      if (wideHit.score >= 0.62) {
+        bestScore = wideHit.score;
+        bestX = wideHit.x;
+        bestY = wideHit.y;
+      }
+    }
+
+    if (bestScore >= 0.54) {
+      const alpha = bestScore >= 0.72 ? 0.62 : 0.48;
+      const nextX = box.x * (1 - alpha) + bestX * alpha;
+      const nextY = box.y * (1 - alpha) + bestY * alpha;
+      const instVx = (nextX - box.x) / Math.max(0.008, dt);
+      const instVy = (nextY - box.y) / Math.max(0.008, dt);
+      box.vx = vx * 0.65 + clamp(instVx, -1.6, 1.6) * 0.35;
+      box.vy = vy * 0.65 + clamp(instVy, -1.6, 1.6) * 0.35;
       box.x = nextX;
       box.y = nextY;
+
+      // Adaptive Appearance EMA: adapt gently to lighting/angle shifts during walking
+      if (bestScore >= 0.76 && sig.hist) {
+        roiCandidateBox.x = nextX;
+        roiCandidateBox.y = nextY;
+        roiCandidateBox.w = box.w;
+        roiCandidateBox.h = box.h;
+        extractAppearanceSignature(data, ROI_W, ROI_H, roiCandidateBox, roiScratchHist);
+        for (let k = 0; k < 28; k++) {
+          sig.hist[k] = sig.hist[k] * 0.965 + roiScratchHist[k] * 0.035;
+        }
+      }
     } else {
-      box.vx = (box.vx || 0) * 0.8;
-      box.vy = (box.vy || 0) * 0.8;
+      // Coast smoothly along last known velocity so brief occlusion never drops lock
+      box.x = clamp(box.x + vx * dt * 0.6, 0.03, 0.97);
+      box.y = clamp(box.y + vy * dt * 0.6, 0.03, 0.97);
+      box.vx = vx * 0.85;
+      box.vy = vy * 0.85;
     }
   }
 
   function runRoiFastTracker60fps(now, dt) {
-    if (state.mode !== 'ai' || !state.aiLocked || state.aiReacquiring || !isVideoReady()) return;
+    if (state.mode !== 'ai' || !state.aiLocked || !isVideoReady()) return;
     const data = getSharedRoiPixels(now);
+    if (!data) return;
 
     if (state.aiTrackMode === 'single' && state.aiLockedSig) {
       refineBoxWithRoiFastTracker(state.aiBox, state.aiLockedSig, data, dt);
@@ -2425,9 +2540,8 @@
       const visibleBoxes = [];
       for (let i = 0; i < state.aiMultiTargets.length; i++) {
         const t = state.aiMultiTargets[i];
-        if (t.lost) continue;
         refineBoxWithRoiFastTracker(t.box, t.sig, data, dt);
-        visibleBoxes.push(t.box);
+        if (!t.lost) visibleBoxes.push(t.box);
       }
       if (visibleBoxes.length > 0) {
         const union = computeUnionBoundingBox(visibleBoxes);
@@ -2574,6 +2688,7 @@
 
   function assignCandidateLabelsAndAssociate(rawDetections, now) {
     const vData = getSharedRoiPixels(now);
+    if (!vData) return;
 
     const sorted = [...rawDetections].sort((a, b) => a.x - b.x);
     const classCounters = {};
@@ -2585,19 +2700,7 @@
         cls: d.cls,
         label: `${ja} #${classCounters[ja]}`,
         score: d.score || 0.7,
-        x: clamp(d.x, 0.02, 0.98),
-        y: clamp(d.y, 0.02, 0.98),
-        w: clamp(d.w, 0.03, 0.92),
-        h: clamp(d.h, 0.04, 0.92),
-        sig: extractAppearanceSignature(vData, ROI_W, ROI_H, d)
-      };
-    });
-
-    state.aiCandidates = candidates;
-    const countEl = document.getElementById('aiDetectCountPill');
-    if (countEl) countEl.textContent = `検出: ${candidates.length}件`;
-
-    // ---- MODE 1: SINGLE SELECT (STRICT APPEARANCE LOCK + PERSISTENT RE-ID) ----
+    // ---- MODE 1: SINGLE SELECT (WALK-RESILIENT APPEARANCE LOCK + PERSISTENT RE-ID) ----
     if (state.aiTrackMode === 'single') {
       if (state.aiLocked && state.aiLockedSig) {
         let bestCand = null;
@@ -2612,17 +2715,12 @@
           const dist = Math.hypot(c.x - state.aiBox.x, c.y - state.aiBox.y);
           const iou = computeIoU(state.aiBox, c);
 
-          if (!state.aiReacquiring) {
-            if (appSim >= 0.62 && (dist < 0.28 || iou > 0.12)) {
-              const score = appSim * 0.65 + Math.max(iou, Math.max(0, 1 - dist / 0.30)) * 0.35;
-              if (score > bestScore) {
-                bestScore = score;
-                bestCand = c;
-              }
-            }
-          } else {
-            if (appSim >= 0.64 && appSim > bestScore) {
-              bestScore = appSim;
+          // Generous spatial gate during walking + high appearance weighting
+          if (appSim >= 0.54 && (dist < 0.42 || iou > 0.06 || state.aiReacquiring)) {
+            const spatialScore = Math.max(iou, Math.max(0, 1 - dist / 0.45));
+            const score = appSim * 0.72 + spatialScore * 0.28;
+            if (score > bestScore) {
+              bestScore = score;
               bestCand = c;
             }
           }
@@ -2631,27 +2729,33 @@
         if (bestCand) {
           const wasReacquiring = state.aiReacquiring;
           state.aiReacquiring = false;
+          state.aiMissStreak = 0;
           state.aiLastSeenTime = now;
           state.aiLockedId = bestCand.id;
           state.aiLockedLabel = bestCand.label;
           state.aiLockedClass = bestCand.cls;
 
-          state.aiBox.x = wasReacquiring ? bestCand.x : state.aiBox.x * 0.35 + bestCand.x * 0.65;
-          state.aiBox.y = wasReacquiring ? bestCand.y : state.aiBox.y * 0.35 + bestCand.y * 0.65;
-          state.aiBox.w = wasReacquiring ? bestCand.w : state.aiBox.w * 0.50 + bestCand.w * 0.50;
-          state.aiBox.h = wasReacquiring ? bestCand.h : state.aiBox.h * 0.50 + bestCand.h * 0.50;
+          const blend = wasReacquiring ? 0.85 : 0.65;
+          state.aiBox.x = state.aiBox.x * (1 - blend) + bestCand.x * blend;
+          state.aiBox.y = state.aiBox.y * (1 - blend) + bestCand.y * blend;
+          state.aiBox.w = state.aiBox.w * 0.50 + bestCand.w * 0.50;
+          state.aiBox.h = state.aiBox.h * 0.50 + bestCand.h * 0.50;
 
-          if (bestScore >= 0.78 && state.aiLockedSig && bestCand.sig) {
-            for (let i = 0; i < 24; i++) {
-              state.aiLockedSig.hist[i] = state.aiLockedSig.hist[i] * 0.94 + bestCand.sig.hist[i] * 0.06;
+          if (bestScore >= 0.74 && state.aiLockedSig && bestCand.sig) {
+            for (let i = 0; i < 28; i++) {
+              state.aiLockedSig.hist[i] = state.aiLockedSig.hist[i] * 0.92 + bestCand.sig.hist[i] * 0.08;
             }
           }
           if (wasReacquiring) {
             showToast(`🎯 ${bestCand.label} を再捕捉しました`);
           }
         } else {
-          state.aiReacquiring = true;
-          state.aiLockedId = null;
+          // Hold active tracking through 3 detector cycles while 60fps ROI fast tracker bridges the gap
+          state.aiMissStreak = (state.aiMissStreak || 0) + 1;
+          if (state.aiMissStreak >= 4) {
+            state.aiReacquiring = true;
+            state.aiLockedId = null;
+          }
         }
       }
     }
@@ -2673,8 +2777,8 @@
             const dist = Math.hypot(c.x - t.box.x, c.y - t.box.y);
             const iou = computeIoU(t.box, c);
 
-            if (appSim >= 0.60 && (dist < 0.34 || iou > 0.10 || t.lost)) {
-              const score = appSim * 0.68 + Math.max(iou, Math.max(0, 1 - dist / 0.36)) * 0.32;
+            if (appSim >= 0.54 && (dist < 0.44 || iou > 0.06 || t.lost)) {
+              const score = appSim * 0.72 + Math.max(iou, Math.max(0, 1 - dist / 0.46)) * 0.28;
               if (score > bestScore) {
                 bestScore = score;
                 bestCand = c;
@@ -2685,16 +2789,27 @@
           if (bestCand) {
             usedCandIds.add(bestCand.id);
             t.lost = false;
+            t.missStreak = 0;
             t.candId = bestCand.id;
             t.label = bestCand.label;
             t.box.x = t.box.x * 0.35 + bestCand.x * 0.65;
             t.box.y = t.box.y * 0.35 + bestCand.y * 0.65;
             t.box.w = t.box.w * 0.50 + bestCand.w * 0.50;
             t.box.h = t.box.h * 0.50 + bestCand.h * 0.50;
+            if (bestScore >= 0.74 && t.sig && bestCand.sig) {
+              for (let i = 0; i < 28; i++) {
+                t.sig.hist[i] = t.sig.hist[i] * 0.92 + bestCand.sig.hist[i] * 0.08;
+              }
+            }
             visibleBoxes.push(t.box);
           } else {
-            t.lost = true;
-            t.candId = null;
+            t.missStreak = (t.missStreak || 0) + 1;
+            if (t.missStreak >= 4) {
+              t.lost = true;
+              t.candId = null;
+            } else {
+              visibleBoxes.push(t.box);
+            }
           }
         }
 
@@ -2847,11 +2962,12 @@
   }
 
   // Adaptive Throttled Heavy AI Detection (~240ms idle, ~320ms during active recording)
+  // Adaptive Throttled Heavy AI Detection Driven by Auto FPS Adjustment (state.aiDetectIntervalMs)
   let lastAiVisionTime = 0;
   function runAIVisionTracker(now) {
     if (state.mode !== 'ai' || !isVideoReady()) return;
 
-    const intervalMs = state.isRecording ? 320 : 240;
+    const intervalMs = state.aiDetectIntervalMs;
 
     if (state.aiCocoModel) {
       if (state.aiCocoBusy || now - lastAiVisionTime < intervalMs) return;
@@ -2860,7 +2976,7 @@
       const vw = rawVideo.videoWidth;
       const vh = rawVideo.videoHeight;
 
-      state.aiCocoModel.detect(rawVideo, 10, 0.36).then(preds => {
+      state.aiCocoModel.detect(rawVideo, 10, 0.32).then(preds => {
         const mapped = (preds || []).map(p => ({
           cls: p.class,
           score: p.score,
@@ -2878,8 +2994,7 @@
         state.aiCocoBusy = false;
       });
     } else {
-      const localInterval = state.isRecording ? 180 : 130;
-      if (now - lastAiVisionTime < localInterval) return;
+      if (now - lastAiVisionTime < intervalMs) return;
       lastAiVisionTime = now;
       const local = detectLocalCCLObjects();
       assignCandidateLabelsAndAssociate(local, now);
@@ -3409,6 +3524,7 @@
     requestAnimationFrame(renderLoop);
     if (state.suspended) return;
 
+    const frameWorkStart = performance.now();
     const dt = Math.min(0.05, Math.max(0.001, (now - lastFrameTime) / 1000));
     lastFrameTime = now;
 
@@ -3417,6 +3533,8 @@
       state.actualFps = Math.round((fpsFrameCount * 1000) / (now - fpsWindowStart));
       fpsFrameCount = 0;
       fpsWindowStart = now;
+
+      updateAutoFpsInterval();
 
       const is4k = (rawVideo.videoWidth >= 3000 || rawVideo.videoHeight >= 3000);
       const resLabel = is4k ? '4K' : '1080p';
@@ -3516,6 +3634,9 @@
 
     panResetBtn.classList.toggle('visible', Math.hypot(state.panX, state.panY) > 0.02);
     updateWidePip(now);
+
+    const frameWorkMs = performance.now() - frameWorkStart;
+    state.avgRenderWorkMs = state.avgRenderWorkMs * 0.9 + frameWorkMs * 0.1;
   }
 
   /* ==================== CAPTURE PIPELINES ==================== */
@@ -4558,6 +4679,7 @@
     fpsTogglePill.textContent = `${state.targetFps} FPS`;
     fpsTogglePill.classList.toggle('active', state.targetFps === 60);
     if (state.mode === 'video' || state.mode === 'ai') await startCamera();
+    updateAutoFpsInterval();
     showToast(`動画フレームレート: ${state.targetFps}fps`);
   });
 
@@ -5078,6 +5200,7 @@
 
   (async function init() {
     attachMotionListeners();
+    syncAutoFpsUI();
     await loadAllMedia();
     await startCamera();
     requestAnimationFrame(renderLoop);
