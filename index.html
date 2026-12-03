@@ -421,6 +421,10 @@
     <!-- EXCLUSIVE FULL-SCREEN GALLERY MODAL (Opaque #000000, Zero Bleed)       -->
     <!-- ====================================================================== -->
     <div id="galleryModal" class="hidden fixed inset-0 z-[60] bg-black flex flex-col">
+        <!-- Hidden File & Folder Upload Inputs -->
+        <input id="importFilesInput" type="file" accept="image/*" multiple class="hidden">
+        <input id="importFolderInput" type="file" webkitdirectory directory multiple class="hidden">
+
         <div class="pt-[max(12px,env(safe-area-inset-top))] pb-3 px-4 border-b border-white/10 flex items-center justify-between bg-black">
             <button id="closeGalleryBtn" class="text-sm font-semibold text-[#FFD60A] active:opacity-70">
                 <i class="fa-solid fa-chevron-left mr-1"></i>カメラ
@@ -429,11 +433,36 @@
             <button id="gallerySelectToggleBtn" class="text-sm font-semibold text-[#FFD60A] active:opacity-70">選択</button>
         </div>
 
+        <!-- Import Toolbar (Photos / Files / Folder) -->
+        <div class="px-3 py-2 border-b border-white/10 bg-neutral-950/90 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2 overflow-x-auto no-scrollbar">
+                <button id="importFilesBtn" class="px-3 py-1.5 rounded-full bg-[#FFD60A] text-black text-xs font-bold flex items-center gap-1.5 shrink-0 active:scale-95 transition">
+                    <i class="fa-solid fa-plus"></i>写真・ファイル
+                </button>
+                <button id="importFolderBtn" class="px-3 py-1.5 rounded-full bg-white/12 border border-white/15 text-white text-xs font-semibold flex items-center gap-1.5 shrink-0 active:scale-95 transition">
+                    <i class="fa-solid fa-folder-open text-[#FFD60A]"></i>フォルダ読込
+                </button>
+            </div>
+            <span class="hidden sm:inline text-[10px] text-white/45 shrink-0">
+                <i class="fa-solid fa-arrow-down-to-line mr-1"></i>ドロップで追加可
+            </span>
+        </div>
+
         <div id="galleryGrid" class="flex-1 overflow-y-auto p-1.5 grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-1.5 content-start bg-black"></div>
 
-        <div id="galleryEmptyState" class="hidden flex-1 flex flex-col items-center justify-center text-white/45 gap-2 bg-black">
+        <div id="galleryEmptyState" class="hidden flex-1 flex flex-col items-center justify-center text-white/45 gap-3 bg-black px-6 text-center">
             <i class="fa-regular fa-images text-4xl"></i>
             <p class="text-sm">保存された写真・動画はありません</p>
+            <p class="text-xs text-white/35">上のボタンまたはドラッグ＆ドロップで画像を読み込めます</p>
+        </div>
+
+        <!-- PC Drag & Drop Overlay -->
+        <div id="galleryDropOverlay" class="hidden pointer-events-none fixed inset-0 z-[65] bg-black/80 backdrop-blur-sm flex items-center justify-center p-6">
+            <div class="w-full max-w-sm rounded-3xl border-2 border-dashed border-[#FFD60A] bg-neutral-950/90 p-8 flex flex-col items-center gap-3 text-center">
+                <i class="fa-solid fa-cloud-arrow-up text-4xl text-[#FFD60A]"></i>
+                <p class="text-base font-bold text-white">ここに画像をドロップ</p>
+                <p class="text-xs text-white/60">ライブラリへ直接インポートされます</p>
+            </div>
         </div>
 
         <div id="galleryBatchBar" class="hidden pb-[max(14px,env(safe-area-inset-bottom))] pt-3 px-4 border-t border-white/10 bg-neutral-950 flex items-center justify-between">
@@ -2494,6 +2523,13 @@
                     cell.appendChild(ed);
                 }
 
+                if (item.mode === 'import') {
+                    const imp = document.createElement('span');
+                    imp.className = 'absolute bottom-1 left-1 px-1.5 py-0.5 rounded bg-sky-500/90 text-white text-[9px] font-bold';
+                    imp.textContent = '読込';
+                    cell.appendChild(imp);
+                }
+
                 if (state.selectMode) {
                     const checked = state.selectedIds.has(item.id);
                     const chk = document.createElement('div');
@@ -2663,6 +2699,120 @@
             }
 
             setModalVisibility('viewerModal', true);
+        }
+
+        // ====================================================================
+        // PHOTO / FILE / FOLDER IMPORT SYSTEM
+        // ====================================================================
+        function isSupportedImageFile(file) {
+            if (!file) return false;
+            if (file.type && file.type.startsWith('image/')) return true;
+            return /\.(jpe?g|png|webp|gif|bmp|avif|heic|heif)$/i.test(file.name || '');
+        }
+
+        function decodeImageFile(file) {
+            return new Promise(async (resolve, reject) => {
+                if (typeof createImageBitmap === 'function') {
+                    try {
+                        const bmp = await createImageBitmap(file);
+                        return resolve({
+                            source: bmp,
+                            width: bmp.width,
+                            height: bmp.height,
+                            cleanup: () => bmp.close && bmp.close()
+                        });
+                    } catch {}
+                }
+                const url = URL.createObjectURL(file);
+                const img = new Image();
+                img.onload = () => {
+                    resolve({
+                        source: img,
+                        width: img.naturalWidth || img.width,
+                        height: img.naturalHeight || img.height,
+                        cleanup: () => URL.revokeObjectURL(url)
+                    });
+                };
+                img.onerror = () => {
+                    URL.revokeObjectURL(url);
+                    reject(new Error('Image decode failed'));
+                };
+                img.src = url;
+            });
+        }
+
+        async function importImageFiles(fileList) {
+            const files = Array.from(fileList || []).filter(isSupportedImageFile);
+            if (!files.length) {
+                showToast('対応する画像ファイルが見つかりませんでした');
+                return;
+            }
+
+            let importedCount = 0;
+            const total = files.length;
+
+            for (let idx = 0; idx < total; idx++) {
+                const file = files[idx];
+                showToast(`読み込み中 ${idx + 1}/${total}...`, 4000);
+
+                let decoded = null;
+                try {
+                    decoded = await decodeImageFile(file);
+                    const maxDim = 4096;
+                    const scale = Math.min(1, maxDim / Math.max(decoded.width, decoded.height));
+                    const outW = Math.max(1, Math.round(decoded.width * scale));
+                    const outH = Math.max(1, Math.round(decoded.height * scale));
+
+                    const canvas = document.createElement('canvas');
+                    canvas.width = outW;
+                    canvas.height = outH;
+                    const ctx = canvas.getContext('2d', { alpha: false });
+                    ctx.fillStyle = '#000000';
+                    ctx.fillRect(0, 0, outW, outH);
+                    ctx.imageSmoothingEnabled = true;
+                    ctx.imageSmoothingQuality = 'high';
+                    ctx.drawImage(decoded.source, 0, 0, outW, outH);
+
+                    const dataUrl = canvas.toDataURL('image/jpeg', 0.94);
+                    if (!dataUrl || dataUrl.length < 100) continue;
+
+                    const tCanvas = document.createElement('canvas');
+                    const tScale = Math.min(1, 360 / Math.max(outW, outH));
+                    tCanvas.width = Math.max(1, Math.round(outW * tScale));
+                    tCanvas.height = Math.max(1, Math.round(outH * tScale));
+                    const tCtx = tCanvas.getContext('2d');
+                    tCtx.drawImage(canvas, 0, 0, tCanvas.width, tCanvas.height);
+
+                    const record = {
+                        id: `import_${Date.now()}_${idx}_${Math.random().toString(36).slice(2, 7)}`,
+                        type: 'photo',
+                        dataUrl,
+                        thumbDataUrl: tCanvas.toDataURL('image/jpeg', 0.85),
+                        arrayBuffer: dataUrlToArrayBuffer(dataUrl),
+                        mimeType: 'image/jpeg',
+                        timestamp: Date.now() + idx,
+                        width: outW,
+                        height: outH,
+                        zoom: '1.0',
+                        mode: 'import',
+                        filename: file.name || `import_${idx + 1}.jpg`,
+                        edited: false
+                    };
+
+                    await saveMediaRecord(record);
+                    importedCount++;
+                } catch {}
+                finally {
+                    if (decoded && decoded.cleanup) decoded.cleanup();
+                }
+            }
+
+            renderGalleryGrid();
+            if (importedCount > 0) {
+                showToast(`${importedCount}枚の画像を読み込みました`);
+            } else {
+                showToast('画像の読み込みに失敗しました');
+            }
         }
 
         async function saveItemsToPhotosApp(items) {
@@ -3459,6 +3609,50 @@
         });
 
         document.getElementById('closeGalleryBtn').addEventListener('click', () => setModalVisibility('galleryModal', false));
+
+        // Photo / File / Folder Import Controls & Drag-and-Drop
+        const importFilesInput = document.getElementById('importFilesInput');
+        const importFolderInput = document.getElementById('importFolderInput');
+        document.getElementById('importFilesBtn').addEventListener('click', () => {
+            importFilesInput.value = '';
+            importFilesInput.click();
+        });
+        document.getElementById('importFolderBtn').addEventListener('click', () => {
+            importFolderInput.value = '';
+            importFolderInput.click();
+        });
+        importFilesInput.addEventListener('change', (e) => {
+            if (e.target.files && e.target.files.length) importImageFiles(e.target.files);
+        });
+        importFolderInput.addEventListener('change', (e) => {
+            if (e.target.files && e.target.files.length) importImageFiles(e.target.files);
+        });
+
+        const galleryModalEl = document.getElementById('galleryModal');
+        const galleryDropOverlay = document.getElementById('galleryDropOverlay');
+        let galleryDragCounter = 0;
+
+        galleryModalEl.addEventListener('dragenter', (e) => {
+            e.preventDefault();
+            galleryDragCounter++;
+            galleryDropOverlay.classList.remove('hidden');
+        });
+        galleryModalEl.addEventListener('dragover', (e) => {
+            e.preventDefault();
+        });
+        galleryModalEl.addEventListener('dragleave', (e) => {
+            e.preventDefault();
+            galleryDragCounter = Math.max(0, galleryDragCounter - 1);
+            if (galleryDragCounter === 0) galleryDropOverlay.classList.add('hidden');
+        });
+        galleryModalEl.addEventListener('drop', (e) => {
+            e.preventDefault();
+            galleryDragCounter = 0;
+            galleryDropOverlay.classList.add('hidden');
+            if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) {
+                importImageFiles(e.dataTransfer.files);
+            }
+        });
 
         document.getElementById('gallerySelectToggleBtn').addEventListener('click', (e) => {
             state.selectMode = !state.selectMode;
