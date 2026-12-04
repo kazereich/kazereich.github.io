@@ -1583,6 +1583,7 @@
       <button class="filter-chip" data-filter="sheer_black">シアー黒透け</button>
       <button class="filter-chip" data-filter="sheer_white">シアー白透け</button>
       <button class="filter-chip" data-filter="xray_tone">X線トーン</button>
+      <button class="filter-chip" data-filter="sheer_trace">元写真跡くっきり</button>
     </div>
 
     <div id="cropStrip">
@@ -1808,6 +1809,7 @@
   }
 
   function clamp(v, min, max) {
+    if (!Number.isFinite(v)) return min;
     return v < min ? min : v > max ? max : v;
   }
 
@@ -2090,7 +2092,6 @@
       return;
     }
 
-    // Lighten gimbal sampling slightly during AI recording while maintaining full smoothness
     if (state.mode === 'ai' && state.isRecording && (now - lastGimbalCalc < 28)) {
       return;
     }
@@ -2286,7 +2287,6 @@
     return kept;
   }
 
-  // Extract 2-zone (upper torso / lower body) normalized RGB histogram + aspect ratio on 96x54 buffer
   function extractAppearanceSignature(data, vw, vh, box, outHist = null) {
     const x0 = clamp(Math.floor((box.x - box.w * 0.36) * vw), 0, vw - 1);
     const x1 = clamp(Math.ceil((box.x + box.w * 0.36) * vw), 0, vw - 1);
@@ -2358,7 +2358,6 @@
     };
   }
 
-  // Zero-Allocation 60fps ROI Fast Tracker (Runs between heavy AI detections)
   const roiScratchHist = new Float32Array(24);
   const roiScratchSig = { hist: roiScratchHist, aspect: 1 };
   const roiCandidateBox = { x: 0.5, y: 0.5, w: 0.16, h: 0.24 };
@@ -2371,7 +2370,6 @@
 
   function refineBoxWithRoiFastTracker(box, sig, data, dt) {
     if (!box || !sig || !data) return;
-    // Predict next center with gentle velocity damping
     const predX = clamp(box.x + (box.vx || 0) * dt, 0.03, 0.97);
     const predY = clamp(box.y + (box.vy || 0) * dt, 0.03, 0.97);
     roiScratchSig.aspect = sig.aspect;
@@ -2392,7 +2390,6 @@
 
       extractAppearanceSignature(data, ROI_W, ROI_H, roiCandidateBox, roiScratchHist);
       const appSim = compareAppearanceSignatures(sig, roiScratchSig);
-      // Slight center-prior bias to prevent jitter when appearance is uniform
       const centerBonus = i === 0 ? 0.03 : 0;
       const score = appSim + centerBonus;
       if (score > bestScore) {
@@ -2443,7 +2440,6 @@
     }
   }
 
-  // Zero-Allocation Offline CCL Multi-Object Fallback (112x63)
   function detectLocalCCLObjects() {
     const w = CCL_W, h = CCL_H;
     cclCtx.drawImage(rawVideo, 0, 0, w, h);
@@ -2597,7 +2593,6 @@
     const countEl = document.getElementById('aiDetectCountPill');
     if (countEl) countEl.textContent = `検出: ${candidates.length}件`;
 
-    // ---- MODE 1: SINGLE SELECT (STRICT APPEARANCE LOCK + PERSISTENT RE-ID) ----
     if (state.aiTrackMode === 'single') {
       if (state.aiLocked && state.aiLockedSig) {
         let bestCand = null;
@@ -2654,10 +2649,7 @@
           state.aiLockedId = null;
         }
       }
-    }
-
-    // ---- MODE 2: MULTI-SELECT -> PERSISTENT RE-ID + EXACT OUTER UNION BOX ----
-    else if (state.aiTrackMode === 'multi') {
+    } else if (state.aiTrackMode === 'multi') {
       if (state.aiMultiTargets.length > 0) {
         const usedCandIds = new Set();
         const visibleBoxes = [];
@@ -2718,10 +2710,7 @@
         state.aiLocked = false;
         state.aiReacquiring = false;
       }
-    }
-
-    // ---- MODE 3: ALL-IN-ONE GROUP TRACKING ----
-    else if (state.aiTrackMode === 'group') {
+    } else if (state.aiTrackMode === 'group') {
       if (candidates.length > 0) {
         const union = computeUnionBoundingBox(candidates);
         if (union) {
@@ -2846,7 +2835,6 @@
     }
   }
 
-  // Adaptive Throttled Heavy AI Detection (~240ms idle, ~320ms during active recording)
   let lastAiVisionTime = 0;
   function runAIVisionTracker(now) {
     if (state.mode !== 'ai' || !isVideoReady()) return;
@@ -2886,7 +2874,6 @@
     }
   }
 
-  // 60fps Delta-Time Automatic Viewport Panning AND Box-Size-Driven Auto-Zoom
   function updateAIAutoPanAndZoom60fps(dt) {
     if (state.mode !== 'ai' || !state.aiLocked || !isVideoReady()) return;
 
@@ -2977,22 +2964,18 @@
     ctx.lineWidth = lineWidth;
     ctx.lineCap = 'round';
     ctx.beginPath();
-    // Top-Left
     ctx.moveTo(x, y + len);
     ctx.lineTo(x, y + r);
     ctx.quadraticCurveTo(x, y, x + r, y);
     ctx.lineTo(x + len, y);
-    // Top-Right
     ctx.moveTo(x + w - len, y);
     ctx.lineTo(x + w - r, y);
     ctx.quadraticCurveTo(x + w, y, x + w, y + r);
     ctx.lineTo(x + w, y + len);
-    // Bottom-Left
     ctx.moveTo(x, y + h - len);
     ctx.lineTo(x, y + h - r);
     ctx.quadraticCurveTo(x, y + h, x + r, y + h);
     ctx.lineTo(x + len, y + h);
-    // Bottom-Right
     ctx.moveTo(x + w - len, y + h);
     ctx.lineTo(x + w - r, y + h);
     ctx.quadraticCurveTo(x + w, y + h, x + w, y + h - r);
@@ -3064,7 +3047,6 @@
     const srcW = rawVideo.videoWidth;
     const srcH = rawVideo.videoHeight;
 
-    // 1. Draw candidate boxes (Single & Multi modes)
     if (state.aiTrackMode !== 'group') {
       const selectedCandIds = state.aiTrackMode === 'multi'
         ? new Set(state.aiMultiTargets.map(t => t.candId).filter(Boolean))
@@ -3114,7 +3096,6 @@
         aiOverlayCtx.restore();
       }
 
-      // Multi-selected individual boxes
       if (state.aiTrackMode === 'multi') {
         for (let i = 0; i < state.aiMultiTargets.length; i++) {
           const t = state.aiMultiTargets[i];
@@ -3136,7 +3117,6 @@
       }
     }
 
-    // 2. Draw active locked bounding box / union box / center reticle & vector guide
     if (state.aiLocked) {
       const lp = projectSensorBoxToViewport(state.aiBox, geo, srcW, srcH, viewW, viewH);
 
@@ -3158,7 +3138,6 @@
         labelPrefix = '🧱 センサー端';
       }
 
-      // Center guide vector from viewport center to target center
       const vCx = viewW * 0.5;
       const vCy = viewH * 0.5;
 
@@ -3172,7 +3151,6 @@
       aiOverlayCtx.stroke();
       aiOverlayCtx.setLineDash([]);
 
-      // Viewport center crosshair
       aiOverlayCtx.strokeStyle = 'rgba(255, 255, 255, 0.72)';
       aiOverlayCtx.lineWidth = 1.4;
       aiOverlayCtx.beginPath();
@@ -3183,7 +3161,6 @@
       aiOverlayCtx.lineTo(vCx, vCy + 9);
       aiOverlayCtx.stroke();
 
-      // Main tracking bounding box
       drawRoundedRectPath(aiOverlayCtx, lp.left, lp.top, lp.w, lp.h, 12);
       if (state.aiReacquiring) aiOverlayCtx.setLineDash([6, 4]);
       aiOverlayCtx.strokeStyle = themeColor;
@@ -3195,7 +3172,6 @@
 
       drawCornerBrackets(aiOverlayCtx, lp.left, lp.top, lp.w, lp.h, 14, 12, '#ffffff', 3);
 
-      // Center target dot + crosshair inside tracking box
       aiOverlayCtx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
       aiOverlayCtx.lineWidth = 1.5;
       aiOverlayCtx.beginPath();
@@ -3444,7 +3420,6 @@
       updateZoomPillsUI();
     }
 
-    // Smart Recording Resolution Cap: Prevent WebGL/Canvas fill-rate bottlenecks during AI recording
     const cssW = viewportContainer.clientWidth || window.innerWidth;
     const cssH = viewportContainer.clientHeight || window.innerHeight;
     const isAiRec = (state.mode === 'ai' && state.isRecording);
@@ -3677,7 +3652,6 @@
       }
     }
 
-    // Optimize video bitrate for AI Tracking mode to ensure smooth hardware encoding
     const targetBitrate = state.mode === 'ai' ? 10_000_000 : 14_000_000;
 
     state.recordedChunks = [];
@@ -4118,7 +4092,7 @@
     showToast('ファイルをダウンロードしました');
   }
 
-  /* ==================== iOS PHOTOS EDITOR + ENHANCED SHEER TRANSPARENCY ==================== */
+  /* ==================== iOS PHOTOS EDITOR + UPGRADED SHEER & TRACE ENGINE ==================== */
   const ADJUSTMENTS = [
     { key: 'exposure', label: '露出', icon: '☀️' },
     { key: 'brilliance', label: 'ブリリアンス', icon: '✨' },
@@ -4201,7 +4175,8 @@
     document.getElementById('activeAdjVal').textContent = val;
   }
 
-  function computeIntegralLuma(data, w, h, redWeighted = false) {
+  // Summed-area table for fast multi-scale local illumination & structure extraction
+  function computeIntegralLuma(data, w, h, mode = 'std') {
     const sat = new Float64Array((w + 1) * (h + 1));
     const stride = w + 1;
     for (let y = 0; y < h; y++) {
@@ -4211,9 +4186,18 @@
       const satPrev = y * stride;
       for (let x = 0; x < w; x++) {
         const idx = rowOffset + x * 4;
-        const luma = redWeighted
-          ? (data[idx] * 0.62 + data[idx + 1] * 0.28 + data[idx + 2] * 0.10) / 255
-          : (data[idx] * 0.299 + data[idx + 1] * 0.587 + data[idx + 2] * 0.114) / 255;
+        const r = data[idx] / 255;
+        const g = data[idx + 1] / 255;
+        const b = data[idx + 2] / 255;
+        let luma = r * 0.299 + g * 0.587 + b * 0.114;
+        if (mode === 'red') {
+          luma = r * 0.62 + g * 0.28 + b * 0.10;
+        } else if (mode === 'sheer') {
+          // Emphasizes fine underlying tonal variations across dark/mid/bright layers
+          const maxC = Math.max(r, g, b);
+          const minC = Math.min(r, g, b);
+          luma = luma * 0.72 + (maxC - minC) * 0.28;
+        }
         rowAcc += luma;
         sat[satRow + x + 1] = sat[satPrev + x + 1] + rowAcc;
       }
@@ -4222,23 +4206,29 @@
   }
 
   function boxMean(sat, w, h, x, y, r) {
-    const x0 = Math.max(0, x - r);
-    const y0 = Math.max(0, y - r);
-    const x1 = Math.min(w, x + r + 1);
-    const y1 = Math.min(h, y + r + 1);
+    const rad = Math.max(1, Math.min(r, Math.floor(Math.min(w, h) * 0.45)));
+    const x0 = Math.max(0, x - rad);
+    const y0 = Math.max(0, y - rad);
+    const x1 = Math.min(w, x + rad + 1);
+    const y1 = Math.min(h, y + rad + 1);
     const stride = w + 1;
     const sum = sat[y1 * stride + x1] - sat[y0 * stride + x1] - sat[y1 * stride + x0] + sat[y0 * stride + x0];
     return sum / Math.max(1, (x1 - x0) * (y1 - y0));
   }
 
   function processImagePixels(srcCanvas, dstCanvas) {
-    if (!srcCanvas.width || !srcCanvas.height) return;
+    if (!srcCanvas || !dstCanvas || !srcCanvas.width || !srcCanvas.height) return;
     const rot90 = (editorState.rotateDeg % 180) !== 0;
     const w = Math.max(1, rot90 ? srcCanvas.height : srcCanvas.width);
     const h = Math.max(1, rot90 ? srcCanvas.width : srcCanvas.height);
     dstCanvas.width = w;
     dstCanvas.height = h;
     const ctx = dstCanvas.getContext('2d', { willReadFrequently: true });
+    if (!ctx) return;
+
+    // Keep clean untouched snapshot for sheer_trace crisp underlying contour & mark overlay
+    const needOrigSnap = (editorState.filter === 'sheer_trace');
+    let origData = null;
 
     ctx.save();
     ctx.translate(w * 0.5, h * 0.5);
@@ -4247,56 +4237,72 @@
     ctx.drawImage(srcCanvas, -srcCanvas.width * 0.5, -srcCanvas.height * 0.5);
     ctx.restore();
 
+    if (needOrigSnap) {
+      origData = new Uint8ClampedArray(ctx.getImageData(0, 0, w, h).data);
+    }
+
     if (editorState.showingOriginal) return;
 
     const imgData = ctx.getImageData(0, 0, w, h);
     const data = imgData.data;
 
     const v = { ...editorState.values };
-    if (editorState.filter === 'vivid') {
+    for (const k of Object.keys(v)) {
+      if (!Number.isFinite(v[k])) v[k] = 0;
+    }
+
+    const filterMode = editorState.filter || 'none';
+
+    if (filterMode === 'vivid') {
       v.saturation = clamp(v.saturation + 38, -100, 100);
       v.contrast = clamp(v.contrast + 22, -100, 100);
       v.brilliance = clamp(v.brilliance + 25, -100, 100);
-    } else if (editorState.filter === 'dramatic') {
+    } else if (filterMode === 'dramatic') {
       v.contrast = clamp(v.contrast + 48, -100, 100);
       v.shadows = clamp(v.shadows - 35, -100, 100);
       v.highlights = clamp(v.highlights - 30, -100, 100);
       v.saturation = clamp(v.saturation - 22, -100, 100);
-    } else if (editorState.filter === 'mono') {
+    } else if (filterMode === 'mono') {
       v.saturation = -100;
       v.contrast = clamp(v.contrast + 18, -100, 100);
-    } else if (editorState.filter === 'silvertone') {
+    } else if (filterMode === 'silvertone') {
       v.saturation = -100;
       v.shadows = clamp(v.shadows + 24, -100, 100);
       v.highlights = clamp(v.highlights + 20, -100, 100);
-    } else if (editorState.filter === 'noir') {
+    } else if (filterMode === 'noir') {
       v.saturation = -100;
       v.contrast = clamp(v.contrast + 62, -100, 100);
       v.blackpoint = clamp(v.blackpoint + 35, -100, 100);
-    } else if (editorState.filter === 'sheer_black') {
-      v.sheer = clamp(Math.max(v.sheer, 88), 0, 100);
-      v.exposure = clamp(v.exposure + 55, -100, 100);
-      v.brilliance = clamp(v.brilliance + 75, -100, 100);
-      v.shadows = clamp(v.shadows + 85, -100, 100);
-      v.contrast = clamp(v.contrast - 50, -100, 100);
-      v.definition = clamp(v.definition + 50, -100, 100);
-    } else if (editorState.filter === 'sheer_white') {
-      v.sheer = clamp(Math.max(v.sheer, 82), 0, 100);
-      v.exposure = clamp(v.exposure - 40, -100, 100);
-      v.highlights = clamp(v.highlights - 85, -100, 100);
-      v.contrast = clamp(v.contrast + 65, -100, 100);
-      v.definition = clamp(v.definition + 65, -100, 100);
-    } else if (editorState.filter === 'xray_tone') {
-      v.sheer = clamp(Math.max(v.sheer, 88), 0, 100);
-      v.invert = 100;
-      v.saturation = -100;
-      v.contrast = clamp(v.contrast + 40, -100, 100);
+    } else if (filterMode === 'sheer_black') {
+      // Strong dark-veil penetration: lifts crushed dark regions & boosts micro-structure so underlying details show through
+      v.sheer = clamp(Math.max(v.sheer, 92), 0, 100);
+      v.shadows = clamp(v.shadows + 75, -100, 100);
+      v.brilliance = clamp(v.brilliance + 65, -100, 100);
+      v.definition = clamp(v.definition + 72, -100, 100);
+      v.contrast = clamp(v.contrast + 18, -100, 100);
+    } else if (filterMode === 'sheer_white') {
+      // Strong bright/white-veil penetration: pulls down blown highlights & sharpens underlying seams/contours
+      v.sheer = clamp(Math.max(v.sheer, 90), 0, 100);
+      v.highlights = clamp(v.highlights - 82, -100, 100);
+      v.brilliance = clamp(v.brilliance + 45, -100, 100);
+      v.definition = clamp(v.definition + 78, -100, 100);
+      v.contrast = clamp(v.contrast + 28, -100, 100);
+    } else if (filterMode === 'xray_tone') {
+      // High-definition X-ray tonal & density contour look
+      v.sheer = clamp(Math.max(v.sheer, 94), 0, 100);
+      v.definition = clamp(v.definition + 85, -100, 100);
+      v.sharpness = clamp(v.sharpness + 55, -100, 100);
+    } else if (filterMode === 'sheer_trace') {
+      // Crisp trace/mark extraction mode over original photo context
+      v.sheer = clamp(Math.max(v.sheer, 75), 0, 100);
+      v.definition = clamp(v.definition + 80, -100, 100);
+      v.sharpness = clamp(v.sharpness + 65, -100, 100);
     }
 
     const expGain = Math.pow(2, (v.exposure / 100) * 2.5);
     const bril = (v.brilliance / 100) * 0.85;
-    const highAdj = (v.highlights / 100) * 0.72;
-    const shadAdj = (v.shadows / 100) * 0.72;
+    const highAdj = (v.highlights / 100) * 0.78;
+    const shadAdj = (v.shadows / 100) * 0.78;
     const cNorm = (v.contrast / 100) * 0.82;
     const contrastSlope = (1 + cNorm) / Math.max(0.15, 1 - cNorm * 0.78);
     const brightGamma = 1 / Math.max(0.25, 1 + (v.brightness / 100) * 0.88);
@@ -4305,20 +4311,36 @@
     const vibAmt = (v.vibrance / 100) * 1.25;
     const warmAmt = (v.warmth / 100) * 0.34;
     const tintAmt = (v.tint / 100) * 0.26;
-    const sharpAmt = (v.sharpness / 100) * 2.2;
-    const defAmt = (v.definition / 100) * 1.45;
+    const sharpAmt = (v.sharpness / 100) * 2.4;
+    const defAmt = (v.definition / 100) * 1.65;
     const noiseAmt = Math.max(0, v.noise / 100) * 0.65;
     const vigAmt = (v.vignette / 100) * 0.88;
     const invAmt = clamp(v.invert / 100, 0, 1);
     const sheerAmt = clamp(v.sheer / 100, 0, 1);
 
-    const needSpatial = (sharpAmt !== 0 || defAmt !== 0 || noiseAmt > 0 || sheerAmt > 0 || bril !== 0);
-    const satStd = needSpatial ? computeIntegralLuma(data, w, h, false) : null;
-    const satRed = sheerAmt > 0 ? computeIntegralLuma(data, w, h, true) : null;
+    const isXrayMode = (filterMode === 'xray_tone');
+    const isSheerBlack = (filterMode === 'sheer_black');
+    const isSheerWhite = (filterMode === 'sheer_white');
+    const isSheerTrace = (filterMode === 'sheer_trace');
+
+    const needSpatial = (
+      sharpAmt !== 0 || defAmt !== 0 || noiseAmt > 0 ||
+      sheerAmt > 0 || bril !== 0 || isXrayMode || isSheerTrace
+    );
+
+    const satStd = needSpatial ? computeIntegralLuma(data, w, h, 'std') : null;
+    const satSheer = sheerAmt > 0 ? computeIntegralLuma(data, w, h, 'sheer') : null;
+    const satRed = (sheerAmt > 0 && (isSheerBlack || isSheerWhite || isXrayMode))
+      ? computeIntegralLuma(data, w, h, 'red')
+      : null;
 
     const halfW = w * 0.5;
     const halfH = h * 0.5;
     const maxDistSq = Math.max(1, halfW * halfW + halfH * halfH);
+
+    const rFine = Math.max(1, Math.min(3, Math.floor(Math.min(w, h) / 140)));
+    const rMed = Math.max(3, Math.min(9, Math.floor(Math.min(w, h) / 55)));
+    const rBroad = Math.max(8, Math.min(28, Math.floor(Math.min(w, h) / 18)));
 
     for (let y = 0; y < h; y++) {
       const dyNorm = y - halfH;
@@ -4328,6 +4350,7 @@
         let g = data[idx + 1] / 255;
         let b = data[idx + 2] / 255;
 
+        // Base exposure & blackpoint
         r *= expGain; g *= expGain; b *= expGain;
 
         if (bpShift !== 0) {
@@ -4337,61 +4360,110 @@
           b = (b - bpShift) / denom;
         }
 
-        const lum = r * 0.299 + g * 0.587 + b * 0.114;
-        if (highAdj !== 0 && lum > 0.38) {
-          const hw = Math.pow((lum - 0.38) / 0.62, 1.35);
+        // Highlights & shadows recovery
+        const lumPre = r * 0.299 + g * 0.587 + b * 0.114;
+        if (highAdj !== 0 && lumPre > 0.35) {
+          const hw = Math.pow(clamp((lumPre - 0.35) / 0.65, 0, 1), 1.25);
           const shift = highAdj * hw;
           r += shift; g += shift; b += shift;
         }
-        if (shadAdj !== 0 && lum < 0.62) {
-          const sw = Math.pow((0.62 - lum) / 0.62, 1.35);
+        if (shadAdj !== 0 && lumPre < 0.68) {
+          const sw = Math.pow(clamp((0.68 - lumPre) / 0.68, 0, 1), 1.15);
           const shift = shadAdj * sw;
           r += shift; g += shift; b += shift;
         }
 
+        // Gamma brightness
         r = Math.pow(clamp(r, 0, 1), brightGamma);
         g = Math.pow(clamp(g, 0, 1), brightGamma);
         b = Math.pow(clamp(b, 0, 1), brightGamma);
 
+        // Global contrast
         if (cNorm !== 0) {
           r = (r - 0.5) * contrastSlope + 0.5;
           g = (g - 0.5) * contrastSlope + 0.5;
           b = (b - 0.5) * contrastSlope + 0.5;
         }
 
-        if (needSpatial) {
+        // Multi-scale local structure & sheer transparency extraction
+        if (needSpatial && satStd) {
           const curL = r * 0.299 + g * 0.587 + b * 0.114;
+          const meanFine = boxMean(satStd, w, h, x, y, rFine);
+          const meanMed = boxMean(satStd, w, h, x, y, rMed);
+          const meanBroad = boxMean(satStd, w, h, x, y, rBroad);
+
+          const detailFine = curL - meanFine;
+          const localDetail = meanFine - meanBroad;
+
           if (sharpAmt !== 0 || noiseAmt > 0) {
-            const meanFine = boxMean(satStd, w, h, x, y, 2);
-            const detailFine = curL - meanFine;
             const delta = detailFine * sharpAmt - detailFine * noiseAmt;
             r += delta; g += delta; b += delta;
           }
+
           if (defAmt !== 0 || bril !== 0) {
-            const meanBroad = boxMean(satStd, w, h, x, y, 14);
-            const localDiff = curL - meanBroad;
-            const brilLift = bril * (1 - Math.abs(curL - 0.5) * 1.4) * 0.35;
-            const dLocal = localDiff * defAmt + brilLift;
+            const brilLift = bril * (1 - Math.abs(curL - 0.5) * 1.35) * 0.36;
+            const dLocal = localDetail * defAmt + brilLift;
             r += dLocal; g += dLocal; b += dLocal;
+          }
+
+          // Upgraded Sheer Transparency (slider 0..100 + filter styles)
+          if (sheerAmt > 0 && satSheer) {
+            const sFine = boxMean(satSheer, w, h, x, y, rFine);
+            const sMed = boxMean(satSheer, w, h, x, y, rMed);
+            const sBroad = boxMean(satSheer, w, h, x, y, rBroad);
+
+            // Multi-scale Retinex-like local ratio & underlying micro-relief
+            const logRat = Math.log(clamp(sMed, 0.02, 1.0) + 0.06) - Math.log(clamp(sBroad, 0.02, 1.0) + 0.06);
+            const microRelief = (curL - sFine) * 2.4 + (sFine - sMed) * 1.9;
+            const edgeEnergy = Math.abs(curL - sFine) * 2.2 + Math.abs(sFine - sMed) * 1.4;
+
+            if (isSheerBlack) {
+              // Dark veil / fabric lift: un-crushes dark tones while revealing crisp underlying relief & edges
+              const darkWeight = Math.pow(clamp(1.0 - curL * 0.85, 0, 1), 1.15);
+              const veilLift = (0.34 * darkWeight + logRat * 0.42 + microRelief * 0.72 + edgeEnergy * 0.25) * sheerAmt;
+              r += veilLift * 1.04;
+              g += veilLift * 1.00;
+              b += veilLift * 0.98;
+            } else if (isSheerWhite) {
+              // Bright / white veil penetration: tames white wash and pulls out underlying structure & lines
+              const brightWeight = Math.pow(clamp((curL - 0.25) / 0.75, 0, 1), 1.1);
+              const whitePull = -0.32 * brightWeight * sheerAmt;
+              const detailBoost = (microRelief * 0.82 + edgeEnergy * 0.42 + logRat * 0.25) * sheerAmt;
+              r += whitePull + detailBoost;
+              g += whitePull + detailBoost;
+              b += whitePull + detailBoost;
+            } else if (isXrayMode) {
+              // X-Ray tonal inversion & structural density emphasis
+              const redShift = satRed ? (boxMean(satRed, w, h, x, y, rMed) - curL) * 0.45 : 0;
+              const xrayDensity = clamp(1.0 - (curL * 0.72 + sBroad * 0.28), 0, 1);
+              const contourAccent = (microRelief * 1.15 + edgeEnergy * 0.65 + redShift) * sheerAmt;
+              const invBase = (1.0 - curL) * 0.65 + xrayDensity * 0.35;
+              const mixS = sheerAmt;
+              r = r * (1 - mixS) + (invBase + contourAccent * 0.85) * mixS;
+              g = g * (1 - mixS) + (invBase + contourAccent * 0.95) * mixS;
+              b = b * (1 - mixS) + (invBase + contourAccent * 1.08) * mixS;
+            } else if (isSheerTrace) {
+              // Crisp trace/contour emphasis layered over original photo tones
+              const traceAccent = (microRelief * 1.1 + edgeEnergy * 0.85) * sheerAmt;
+              r += traceAccent * 1.05;
+              g += traceAccent * 1.02;
+              b += traceAccent * 0.96;
+            } else {
+              // General "sheer" slider (0..100): balanced transparency & underlying detail reveal
+              const midReveal = (1.0 - Math.abs(curL - 0.5) * 1.2) * 0.14;
+              const sheerDelta = (logRat * 0.38 + microRelief * 0.75 + edgeEnergy * 0.35 + midReveal) * sheerAmt;
+              r += sheerDelta;
+              g += sheerDelta;
+              b += sheerDelta;
+            }
           }
         }
 
-        if (sheerAmt > 0) {
-          const redDomL = r * 0.62 + g * 0.28 + b * 0.10;
-          const illumBroad = boxMean(satRed, w, h, x, y, 24);
-          const illumFine = boxMean(satRed, w, h, x, y, 5);
-          const retinex = Math.log(redDomL + 0.05) - Math.log(illumBroad + 0.05);
-          const microContour = (redDomL - illumFine) * 2.8;
-          const darkLift = 0.32 * Math.pow(1 - clamp(lum, 0, 1), 1.4);
-          const delta = (retinex * 0.45 + microContour + darkLift) * sheerAmt;
-          r += delta * 1.06;
-          g += delta * 0.98;
-          b += delta * 0.92;
-        }
-
+        // Warmth & tint
         r += warmAmt; b -= warmAmt;
         g += tintAmt; r -= tintAmt * 0.45; b -= tintAmt * 0.45;
 
+        // Saturation & vibrance
         const gray = r * 0.299 + g * 0.587 + b * 0.114;
         const chroma = Math.max(r, g, b) - Math.min(r, g, b);
         const dynamicSat = satMult + vibAmt * (1 - chroma);
@@ -4399,6 +4471,7 @@
         g = gray + (g - gray) * dynamicSat;
         b = gray + (b - gray) * dynamicSat;
 
+        // Vignette
         if (vigAmt !== 0) {
           const dxNorm = x - halfW;
           const rSq = (dxNorm * dxNorm + dyNorm * dyNorm) / maxDistSq;
@@ -4406,10 +4479,30 @@
           r *= vigFactor; g *= vigFactor; b *= vigFactor;
         }
 
+        // Color invert
         if (invAmt > 0) {
           r = r * (1 - invAmt) + (1 - r) * invAmt;
           g = g * (1 - invAmt) + (1 - g) * invAmt;
           b = b * (1 - invAmt) + (1 - b) * invAmt;
+        }
+
+        // If sheer_trace is active, blend crisp edge/trace lines cleanly onto original photo context
+        if (isSheerTrace && origData) {
+          const oR = origData[idx] / 255;
+          const oG = origData[idx + 1] / 255;
+          const oB = origData[idx + 2] / 255;
+          const oLum = oR * 0.299 + oG * 0.587 + oB * 0.114;
+          const pLum = clamp(r * 0.299 + g * 0.587 + b * 0.114, 0, 1);
+
+          // Trace signature from local gradient / underlying mark contrast
+          const traceDelta = clamp(Math.abs(pLum - oLum) * 1.85 + Math.abs(r - g) * 0.35, 0, 1);
+          const traceBoost = Math.pow(traceDelta, 0.72) * (0.45 + 0.55 * sheerAmt);
+
+          // Preserve original photo as dominant base while making traces/marks stand out crisply
+          const origWeight = clamp(0.76 - traceBoost * 0.28, 0.45, 0.85);
+          r = oR * origWeight + clamp(r, 0, 1) * (1 - origWeight) + traceBoost * 0.22;
+          g = oG * origWeight + clamp(g, 0, 1) * (1 - origWeight) + traceBoost * 0.20;
+          b = oB * origWeight + clamp(b, 0, 1) * (1 - origWeight) + traceBoost * 0.14;
         }
 
         data[idx] = clamp(Math.round(r * 255), 0, 255);
@@ -4543,7 +4636,6 @@
     });
   });
 
-  // AI 3-Mode Tap Switchers
   document.querySelectorAll('#aiTrackModeSeg .seg-btn').forEach(btn => {
     btn.addEventListener('click', () => setAITrackMode(btn.dataset.aimode));
   });
@@ -4658,7 +4750,6 @@
     });
   });
 
-  // AI Subpanel Independent Toggles
   document.getElementById('aiAutoPanBtn').addEventListener('click', (e) => {
     state.aiAutoPan = !state.aiAutoPan;
     e.currentTarget.classList.toggle('active', state.aiAutoPan);
@@ -4693,7 +4784,6 @@
     renderAIChipBar();
   });
 
-  // Long Exposure Controls
   document.querySelectorAll('#longExpStyleSeg .seg-btn').forEach(b => {
     b.addEventListener('click', () => {
       state.longExpStyle = b.dataset.style;
@@ -4708,7 +4798,6 @@
     });
   });
 
-  // Moon Mode Precision Steppers & Sliders
   document.getElementById('moonAutoOptBtn').addEventListener('click', (e) => {
     state.moonAutoOpt = !state.moonAutoOpt;
     e.currentTarget.classList.toggle('active', state.moonAutoOpt);
@@ -4750,7 +4839,6 @@
     });
   });
 
-  // Shutter Action
   shutterOuter.addEventListener('click', async () => {
     if (state.mode === 'video' || state.mode === 'ai') {
       await toggleVideoRecording();
@@ -4770,7 +4858,6 @@
     else captureNative4KPhoto();
   });
 
-  // Viewport Touch: 2-Finger Pinch Zoom, 1-Finger Pan, Tap Focus / AI Lock
   let touchState = { pinching: false, initDist: 0, initZoom: 1, dragging: false, lastX: 0, lastY: 0, moved: false };
 
   viewportContainer.addEventListener('touchstart', (e) => {
@@ -4909,7 +4996,6 @@
     }
   }
 
-  // Wide PiP Tap & Drag Aiming
   function aimFromPipEvent(clientX, clientY) {
     if (!isVideoReady()) return;
     const rect = widePipContainer.getBoundingClientRect();
@@ -4936,7 +5022,6 @@
   widePipClose.addEventListener('click', (e) => { e.stopPropagation(); state.pipDismissed = true; });
   pipReopenPill.addEventListener('click', () => { state.pipDismissed = false; });
 
-  // Library, Upload, Drag&Drop, Viewer & Editor Buttons
   document.getElementById('galleryThumbBtn').addEventListener('click', openGalleryModal);
   document.getElementById('closeGalleryBtn').addEventListener('click', closeGalleryModal);
   document.getElementById('toggleSelectModeBtn').addEventListener('click', () => {
@@ -4996,8 +5081,8 @@
 
   document.getElementById('editorSlider').addEventListener('input', (e) => {
     const val = parseInt(e.target.value, 10);
-    editorState.values[editorState.activeKey] = val;
-    document.getElementById('activeAdjVal').textContent = val;
+    editorState.values[editorState.activeKey] = Number.isFinite(val) ? val : 0;
+    document.getElementById('activeAdjVal').textContent = editorState.values[editorState.activeKey];
     buildEditorDials();
     renderEditorPreview();
   });
