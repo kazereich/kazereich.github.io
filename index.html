@@ -6,6 +6,12 @@
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <meta name="theme-color" content="#000000" />
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+<link rel="dns-prefetch" href="//cdn.jsdelivr.net" />
+<link rel="preconnect" href="https://storage.googleapis.com" crossorigin />
+<link rel="dns-prefetch" href="//storage.googleapis.com" />
+<link rel="preload" as="script" href="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.20.0/dist/tf.min.js" crossorigin="anonymous" />
+<link rel="preload" as="script" href="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js" crossorigin="anonymous" />
 <title>Silent Pro Camera</title>
 <style>
   :root {
@@ -433,6 +439,42 @@
   @keyframes pulseRec {
     0%, 100% { opacity: 1; }
     50% { opacity: 0.25; }
+  }
+  #recTimerPill.paused { background: rgba(110, 110, 118, 0.96); box-shadow: none; }
+  #recTimerPill.paused .rec-dot { animation: none; opacity: 0.55; }
+
+  #shutterCenterGroup {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    min-width: 0;
+  }
+  .capture-aux-btn {
+    display: none;
+    width: 42px;
+    height: 42px;
+    flex: 0 0 42px;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    border: 1px solid rgba(255,255,255,0.30);
+    background: rgba(28,28,32,0.82);
+    color: #fff;
+    font-size: 18px;
+    font-weight: 700;
+    cursor: pointer;
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    touch-action: manipulation;
+  }
+  .capture-aux-btn.visible { display: inline-flex; }
+  .capture-aux-btn:active { transform: scale(0.94); }
+  .capture-aux-btn:disabled { opacity: 0.4; cursor: default; }
+  #recordPauseBtn { color: #fff; font-size: 17px; }
+  @media (max-width: 390px) {
+    #shutterCenterGroup { gap: 6px; }
+    .capture-aux-btn { width: 38px; height: 38px; flex-basis: 38px; }
   }
 
   /* ================= WIDE REFERENCE PIP ================= */
@@ -1336,7 +1378,7 @@
     <div class="top-row">
       <button class="icon-btn" id="flashBtn" title="フラッシュ">⚡</button>
       <div class="hud-pill" id="telemetryPill">4K • 60fps • 1.0x (24mm)</div>
-      <div id="recTimerPill"><span class="rec-dot"></span><span id="recTimerText">00:00</span></div>
+      <div id="recTimerPill"><span class="rec-dot"></span><span id="recPausedLabel" style="display:none;">一時停止</span><span id="recTimerText">00:00</span></div>
       <button class="icon-btn" id="settingsToggleBtn" title="クイック設定">⚙️</button>
     </div>
 
@@ -1533,9 +1575,13 @@
         <span id="galleryCountBadge">0</span>
       </button>
 
-      <button id="shutterOuter" aria-label="シャッター">
-        <div id="shutterInner"></div>
-      </button>
+      <div id="shutterCenterGroup">
+        <button id="recordPhotoBtn" class="capture-aux-btn" type="button" title="写真を撮影" aria-label="写真を撮影">📷</button>
+        <button id="shutterOuter" aria-label="シャッター">
+          <div id="shutterInner"></div>
+        </button>
+        <button id="recordPauseBtn" class="capture-aux-btn" type="button" title="録画を一時停止" aria-label="録画を一時停止">Ⅱ</button>
+      </div>
 
       <button id="flipCameraBtn" title="カメラ切替">🔄</button>
     </div>
@@ -1705,10 +1751,15 @@
 
     // Recording
     isRecording: false,
+    isRecordingPaused: false,
+    recordPauseStartedAt: 0,
+    recordingPausedTotalMs: 0,
     recordingCanvasLocked: false,
     recStartTime: 0,
     mediaRecorder: null,
     recordedChunks: [],
+    recordingMimeType: '',
+    recordingFileExtension: 'webm',
 
     // AR Motion-Gated Virtual Gimbal PRO
     gimbalMode: 'super', // 'super' | 'standard' | 'off'
@@ -1745,6 +1796,12 @@
     aiZoomVelocity: 0,
     aiPanVelocityX: 0,
     aiPanVelocityY: 0,
+    // Adaptive target filters: large framing changes respond faster, while
+    // tiny detector fluctuations are smoothed more strongly.
+    aiZoomTargetLogFiltered: null,
+    aiPanTargetFilteredX: 0,
+    aiPanTargetFilteredY: 0,
+    aiPanTargetInitialized: false,
     aiBox: { x: 0.5, y: 0.5, w: 0.16, h: 0.24 },
     aiVelX: 0,
     aiVelY: 0,
@@ -1823,6 +1880,7 @@
   const collapsedSubpanelPill = document.getElementById('collapsedSubpanelPill');
   const recTimerPill = document.getElementById('recTimerPill');
   const recTimerText = document.getElementById('recTimerText');
+  const recPausedLabel = document.getElementById('recPausedLabel');
 
   const widePipContainer = document.getElementById('widePipContainer');
   const widePipCanvas = document.getElementById('widePipCanvas');
@@ -1833,22 +1891,66 @@
   const fineZoomSlider = document.getElementById('fineZoomSlider');
   const panResetBtn = document.getElementById('panResetBtn');
   const shutterOuter = document.getElementById('shutterOuter');
+  const recordPhotoBtn = document.getElementById('recordPhotoBtn');
+  const recordPauseBtn = document.getElementById('recordPauseBtn');
   const toastBanner = document.getElementById('toastBanner');
   const countdownOverlay = document.getElementById('countdownOverlay');
 
+  function updateCaptureAuxControls() {
+    const showPhoto = state.mode === 'ai' || (state.mode === 'video' && state.isRecording);
+    recordPhotoBtn.classList.toggle('visible', showPhoto);
+    recordPauseBtn.classList.toggle('visible', state.isRecording);
+    recordPauseBtn.textContent = state.isRecordingPaused ? '▶' : 'Ⅱ';
+    recordPauseBtn.title = state.isRecordingPaused ? '録画を再開' : '録画を一時停止';
+    recordPauseBtn.setAttribute('aria-label', recordPauseBtn.title);
+    recTimerPill.classList.toggle('paused', state.isRecordingPaused);
+    recPausedLabel.style.display = state.isRecordingPaused ? 'inline' : 'none';
+  }
+
+  function getRecordingElapsedMs(now = performance.now()) {
+    if (!state.recStartTime) return 0;
+    const effectiveNow = state.isRecordingPaused ? state.recordPauseStartedAt : now;
+    return Math.max(0, effectiveNow - state.recStartTime - state.recordingPausedTotalMs);
+  }
+
   /* ==================== PRE-ALLOCATED ZERO-ALLOCATION BUFFERS ==================== */
-  // 1. Virtual Gimbal 1D Integral Buffer
+  // 1. Virtual Gimbal low-resolution robust background-motion buffer
+  // AR motion analysis: sample the whole frame at 126x72, then reduce each
+  // 3x3 pixel tile to per-channel medians. The resulting 42x24 grayscale map
+  // is robust against noisy/color-speckled camera sensors without processing
+  // full-resolution pixels on every frame.
+  const STAB_SOURCE_W = 126;
+  const STAB_SOURCE_H = 72;
+  const STAB_TILE = 3;
+  const STAB_W = STAB_SOURCE_W / STAB_TILE;
+  const STAB_H = STAB_SOURCE_H / STAB_TILE;
   const stabCanvas = document.createElement('canvas');
-  stabCanvas.width = 128;
-  stabCanvas.height = 72;
+  stabCanvas.width = STAB_SOURCE_W;
+  stabCanvas.height = STAB_SOURCE_H;
   const stabCtx = stabCanvas.getContext('2d', { willReadFrequently: true });
-  const prevProjX = new Float32Array(128);
-  const prevProjY = new Float32Array(72);
-  const currProjX = new Float32Array(128);
-  const currProjY = new Float32Array(72);
-  const anchorProjX = new Float32Array(128);
-  const anchorProjY = new Float32Array(72);
+  const prevProjX = new Float32Array(STAB_W);
+  const prevProjY = new Float32Array(STAB_H);
+  const currProjX = new Float32Array(STAB_W);
+  const currProjY = new Float32Array(STAB_H);
+  const anchorProjX = new Float32Array(STAB_W);
+  const anchorProjY = new Float32Array(STAB_H);
+  // A compact 2-D luminance map is used for background optical flow. The old
+  // 1-D row/column projections were too sensitive to people moving vertically
+  // or horizontally because a moving person changes the whole projection.
+  const stabPrevGray = new Float32Array(STAB_W * STAB_H);
+  const stabCurrGray = new Float32Array(STAB_W * STAB_H);
+  const stabMedianScratch = new Uint8Array(9);
   const znccBuf = new Float32Array(45);
+  const STAB_PATCH_CENTERS_X = [4, 12, 20, 28, 36];
+  const STAB_PATCH_CENTERS_Y = [3, 7, 11, 15, 19];
+  const STAB_PATCH_RADIUS = 2;
+  const STAB_SEARCH_X = 3;
+  const STAB_SEARCH_Y = 2;
+  const STAB_MAX_PATCHES = STAB_PATCH_CENTERS_X.length * STAB_PATCH_CENTERS_Y.length;
+  const stabMotionDx = new Float32Array(STAB_MAX_PATCHES);
+  const stabMotionDy = new Float32Array(STAB_MAX_PATCHES);
+  const stabMotionDxSort = new Float32Array(STAB_MAX_PATCHES);
+  const stabMotionDySort = new Float32Array(STAB_MAX_PATCHES);
   let hasStabPrev = false;
   let hasTripodAnchor = false;
   let rawCumX = 0, rawCumY = 0, smoothX = 0, smoothY = 0;
@@ -2025,9 +2127,9 @@
           const dyPx = state.aiCameraMotionY * scaleY;
           const signX = dxPx >= 0 ? '+' : '';
           const signY = dyPx >= 0 ? '+' : '';
-          motionPill.textContent = `移動推定: ${signX}${dxPx.toFixed(0)}, ${signY}${dyPx.toFixed(0)}px/フレーム`;
+          motionPill.textContent = `背景移動: ${signX}${dxPx.toFixed(0)}, ${signY}${dyPx.toFixed(0)}px/フレーム`;
         } else {
-          motionPill.textContent = '移動推定: 静止 / 計測中';
+          motionPill.textContent = '背景基準: 静止 / 計測中';
         }
       }
     }
@@ -2067,6 +2169,152 @@
 
   let activeStream = null;
   let activeVideoTrack = null;
+
+  // Hardware tap-focus / exposure metering. Browser and camera support varies,
+  // so this is strictly capability-based and always falls back to normal AF.
+  let cameraFocusSupport = 'unknown'; // unknown | supported | unsupported
+  let cameraFocusBusy = false;
+  let cameraFocusPending = null;
+  let cameraFocusLastPoint = null;
+  let cameraFocusLastAt = 0;
+  let aiFocusLastPoint = null;
+  let aiFocusLastAt = 0;
+  let cameraFocusUnsupportedNotified = false;
+
+  function chooseCameraMode(track, key, preferred) {
+    try {
+      const caps = track?.getCapabilities?.() || {};
+      const values = caps[key];
+      if (Array.isArray(values)) {
+        if (values.includes(preferred)) return preferred;
+        if (values.includes('continuous')) return 'continuous';
+        if (values.includes('single-shot')) return 'single-shot';
+      }
+    } catch (_) {}
+    return preferred;
+  }
+
+  function buildFocusConstraints(track, x, y, mode) {
+    const current = track?.getConstraints?.() || {};
+    const base = { ...current };
+    const oldAdvanced = Array.isArray(current.advanced) ? current.advanced : [];
+    // Keep existing zoom/torch and other camera constraints, but replace older
+    // focus point entries so the constraints array cannot grow indefinitely.
+    const advanced = oldAdvanced
+      .filter(item => !('pointsOfInterest' in item) && !('focusMode' in item) && !('exposureMode' in item))
+      .map(item => ({ ...item }));
+    base.advanced = [...advanced, {
+      pointsOfInterest: [{ x, y }],
+      focusMode: mode,
+      exposureMode: mode
+    }];
+    return base;
+  }
+
+  async function applyCameraFocusPoint(nx, ny, source = 'tap', force = false) {
+    const track = activeVideoTrack;
+    if (!track || track.readyState !== 'live' || typeof track.applyConstraints !== 'function') return false;
+    if (cameraFocusSupport === 'unsupported') return false;
+
+    const x = clamp(Number(nx) || 0, 0, 1);
+    const y = clamp(Number(ny) || 0, 0, 1);
+    const now = performance.now();
+    const minInterval = source === 'ai' ? 420 : 0;
+    if (!force && now - cameraFocusLastAt < minInterval) {
+      if (source === 'ai') cameraFocusPending = { x, y, source };
+      return false;
+    }
+    if (!force && cameraFocusLastPoint && source === 'ai' &&
+        Math.hypot(x - cameraFocusLastPoint.x, y - cameraFocusLastPoint.y) < 0.018 &&
+        now - cameraFocusLastAt < 1250) return false;
+
+    if (cameraFocusBusy) {
+      cameraFocusPending = { x, y, source };
+      return false;
+    }
+
+    cameraFocusBusy = true;
+    const focusMode = chooseCameraMode(track, 'focusMode', 'continuous');
+    const exposureMode = chooseCameraMode(track, 'exposureMode', 'continuous');
+    let applied = false;
+    try {
+      // Preferred path: advanced constraints. This keeps the currently active
+      // basic constraints and also preserves the app's hardware zoom/torch.
+      const constraints = buildFocusConstraints(track, x, y, focusMode);
+      await track.applyConstraints(constraints);
+      applied = true;
+    } catch (firstError) {
+      // Some implementations expose these as basic constraints instead.
+      try {
+        const current = track.getConstraints?.() || {};
+        const basic = { ...current, pointsOfInterest: [{ x, y }], focusMode, exposureMode };
+        const oldAdvanced = Array.isArray(current.advanced) ? current.advanced : [];
+        basic.advanced = oldAdvanced.filter(item =>
+          !('pointsOfInterest' in item) && !('focusMode' in item) && !('exposureMode' in item)
+        ).map(item => ({ ...item }));
+        await track.applyConstraints(basic);
+        applied = true;
+      } catch (secondError) {
+        cameraFocusSupport = 'unsupported';
+        if (!cameraFocusUnsupportedNotified) {
+          cameraFocusUnsupportedNotified = true;
+          if (source === 'tap') showToast('このカメラは指定位置のAFに非対応です。通常AFを使用します');
+        }
+      }
+    } finally {
+      cameraFocusBusy = false;
+      if (applied) {
+        cameraFocusSupport = 'supported';
+        cameraFocusLastPoint = { x, y };
+        cameraFocusLastAt = performance.now();
+      }
+      const pending = cameraFocusPending;
+      cameraFocusPending = null;
+      if (pending && cameraFocusSupport !== 'unsupported') {
+        // Coalesce rapid taps / moving-target updates into the newest point.
+        setTimeout(() => applyCameraFocusPoint(pending.x, pending.y, pending.source, true), 90);
+      }
+    }
+    return applied;
+  }
+
+  function viewportPointToSensorPoint(clientX, clientY, rect) {
+    if (!isVideoReady()) return null;
+    const srcW = rawVideo.videoWidth, srcH = rawVideo.videoHeight;
+    const geo = computeRenderGeometry(
+      srcW, srcH, rect.width, rect.height,
+      state.zoom, state.panX, state.panY, state.stabDx, state.stabDy
+    );
+    const localX = clientX - rect.left;
+    const localY = clientY - rect.top;
+    const cx = geo.dx + geo.dw * 0.5;
+    const cy = geo.dy + geo.dh * 0.5;
+    let dx = localX - cx;
+    const dy = localY - cy;
+
+    // Invert the exact preview transform: rotate, then selfie mirror.
+    if (state.facingMode === 'user') dx = -dx;
+    const angle = Number.isFinite(state.stabRoll) ? state.stabRoll : 0;
+    const cos = Math.cos(angle), sin = Math.sin(angle);
+    const unrotatedX = dx * cos + dy * sin;
+    const unrotatedY = -dx * sin + dy * cos;
+    const sourceX = geo.sx + ((unrotatedX / Math.max(1, geo.dw)) + 0.5) * geo.sw;
+    const sourceY = geo.sy + ((unrotatedY / Math.max(1, geo.dh)) + 0.5) * geo.sh;
+    return { x: clamp(sourceX / srcW, 0, 1), y: clamp(sourceY / srcH, 0, 1) };
+  }
+
+  function updateAIFocusTarget(now = performance.now(), force = false) {
+    if (state.mode !== 'ai' || !state.aiLocked || state.aiReacquiring || cameraFocusSupport === 'unsupported') return;
+    const x = clamp(state.aiBox.x, 0, 1);
+    const y = clamp(state.aiBox.y, 0, 1);
+    if (!force && now - aiFocusLastAt < 420) return;
+    if (!force && aiFocusLastPoint &&
+        Math.hypot(x - aiFocusLastPoint.x, y - aiFocusLastPoint.y) < 0.018 &&
+        now - aiFocusLastAt < 1250) return;
+    aiFocusLastAt = now;
+    aiFocusLastPoint = { x, y };
+    applyCameraFocusPoint(x, y, 'ai', force);
+  }
 
   /* ==================== UTILITY HELPERS ==================== */
   function showToast(msg, ms = 1900) {
@@ -2199,12 +2447,24 @@
 
       activeStream = await navigator.mediaDevices.getUserMedia(constraints);
       sharedRoiFrameStamp = -1;
+      lastRoiFastTrackFrameStamp = -1;
+      lastRoiFastTrackAt = 0;
       sharedRoiData = null;
+      lastPreviewVideoTime = -1;
+      lastGimbalVideoTime = -1;
+      previewNeedsRedraw = true;
       resetAICameraMotionReference(false);
       rawVideo.srcObject = activeStream;
       await rawVideo.play().catch(() => {});
 
       activeVideoTrack = activeStream.getVideoTracks()[0] || null;
+      cameraFocusSupport = 'unknown';
+      cameraFocusBusy = false;
+      cameraFocusPending = null;
+      cameraFocusLastPoint = null;
+      cameraFocusLastAt = 0;
+      aiFocusLastPoint = null;
+      aiFocusLastAt = 0;
       state.hwZoomMin = 1.0;
       state.hwZoomMax = 1.0;
       state.appliedHwZoom = 1.0;
@@ -2352,6 +2612,145 @@
   }
 
   let lastGimbalCalc = 0;
+  let gimbalFlowReliable = false;
+
+  const STAB_INDEPENDENT_MOTION_CLASSES = new Set([
+    'person', 'cat', 'dog', 'bird', 'horse', 'car', 'motorcycle', 'bicycle', 'bus', 'truck'
+  ]);
+
+  function isKnownMovingSubjectAt(normX, normY) {
+    // Exclude independently moving semantic subjects (especially people) from
+    // camera-motion votes. Static furniture/objects remain available as useful
+    // background features instead of unnecessarily shrinking the sample area.
+    if (state.mode !== 'ai') return false;
+    const list = state.aiCandidates || [];
+    const limit = Math.min(list.length, 16);
+    for (let i = 0; i < limit; i++) {
+      const c = list[i];
+      if (!c || !STAB_INDEPENDENT_MOTION_CLASSES.has(c.cls)) continue;
+      const mx = Math.max(0.025, c.w * 0.14);
+      const my = Math.max(0.035, c.h * 0.14);
+      if (normX >= c.x - c.w * 0.5 - mx && normX <= c.x + c.w * 0.5 + mx &&
+          normY >= c.y - c.h * 0.5 - my && normY <= c.y + c.h * 0.5 + my) return true;
+    }
+    // Keep masking the selected subject during the gap between detector passes.
+    if (state.aiLocked && STAB_INDEPENDENT_MOTION_CLASSES.has(state.aiLockedClass)) {
+      const b = state.aiBox;
+      if (normX >= b.x - b.w * 0.64 && normX <= b.x + b.w * 0.64 &&
+          normY >= b.y - b.h * 0.64 && normY <= b.y + b.h * 0.64) return true;
+    }
+    return false;
+  }
+
+  function copySortedMedian(src, count) {
+    if (!count) return 0;
+    const a = src === stabMotionDx ? stabMotionDxSort : stabMotionDySort;
+    for (let i = 0; i < count; i++) a[i] = src[i];
+    // Small fixed-size insertion sort avoids allocating arrays / sort callbacks.
+    for (let i = 1; i < count; i++) {
+      const v = a[i];
+      let j = i - 1;
+      while (j >= 0 && a[j] > v) { a[j + 1] = a[j]; j--; }
+      a[j + 1] = v;
+    }
+    const mid = count >> 1;
+    return (count & 1) ? a[mid] : (a[mid - 1] + a[mid]) * 0.5;
+  }
+
+  function estimateBackgroundFrameMotion() {
+    let validCount = 0;
+    const prev = stabPrevGray;
+    const curr = stabCurrGray;
+    const r = STAB_PATCH_RADIUS;
+    const w = STAB_W;
+
+    for (let yi = 0; yi < STAB_PATCH_CENTERS_Y.length; yi++) {
+      const cy = STAB_PATCH_CENTERS_Y[yi];
+      for (let xi = 0; xi < STAB_PATCH_CENTERS_X.length; xi++) {
+        const cx = STAB_PATCH_CENTERS_X[xi];
+        const nx = (cx + 0.5) / w;
+        const ny = (cy + 0.5) / STAB_H;
+        if (isKnownMovingSubjectAt(nx, ny)) continue;
+
+        // Reject flat patches: they have no stable feature to track.
+        let prevMean = 0;
+        for (let py = -r; py <= r; py++) {
+          const row = (cy + py) * w + cx;
+          for (let px = -r; px <= r; px++) prevMean += prev[row + px];
+        }
+        prevMean /= 25;
+        let texture = 0;
+        for (let py = -r; py <= r; py++) {
+          const row = (cy + py) * w + cx;
+          for (let px = -r; px <= r; px++) texture += Math.abs(prev[row + px] - prevMean);
+        }
+        if (texture / 25 < 4.0) continue;
+
+        let bestErr = Infinity;
+        let secondErr = Infinity;
+        let bestDx = 0, bestDy = 0;
+        for (let dy = -STAB_SEARCH_Y; dy <= STAB_SEARCH_Y; dy++) {
+          for (let dx = -STAB_SEARCH_X; dx <= STAB_SEARCH_X; dx++) {
+            let currMean = 0;
+            for (let py = -r; py <= r; py++) {
+              const row = (cy + dy + py) * w + cx + dx;
+              for (let px = -r; px <= r; px++) currMean += curr[row + px];
+            }
+            currMean /= 25;
+            let error = 0;
+            for (let py = -r; py <= r; py++) {
+              const prevRow = (cy + py) * w + cx;
+              const currRow = (cy + dy + py) * w + cx + dx;
+              for (let px = -r; px <= r; px++) {
+                error += Math.abs((prev[prevRow + px] - prevMean) - (curr[currRow + px] - currMean));
+              }
+            }
+            error /= 25;
+            if (error < bestErr) {
+              secondErr = bestErr;
+              bestErr = error;
+              bestDx = dx;
+              bestDy = dy;
+            } else if (error < secondErr) {
+              secondErr = error;
+            }
+          }
+        }
+
+        // A low error alone can be ambiguous on repeating textures. Require
+        // both a reasonable match and a small margin over the second best.
+        if (bestErr <= 19.5 && (secondErr - bestErr >= 0.35 || bestErr <= 5.5)) {
+          stabMotionDx[validCount] = bestDx;
+          stabMotionDy[validCount] = bestDy;
+          validCount++;
+        }
+      }
+    }
+
+    if (validCount < 5) return { dx: 0, dy: 0, confidence: 0, validCount, inliers: 0 };
+
+    const medX = copySortedMedian(stabMotionDx, validCount);
+    const medY = copySortedMedian(stabMotionDy, validCount);
+    let inlierCount = 0;
+    let sumX = 0, sumY = 0;
+    for (let i = 0; i < validCount; i++) {
+      if (Math.hypot(stabMotionDx[i] - medX, stabMotionDy[i] - medY) <= 1.25) {
+        sumX += stabMotionDx[i];
+        sumY += stabMotionDy[i];
+        inlierCount++;
+      }
+    }
+    const required = Math.max(5, Math.ceil(validCount * 0.42));
+    if (inlierCount < required) return { dx: 0, dy: 0, confidence: 0, validCount, inliers: inlierCount };
+
+    // Median is robust against independent subject motion; the inlier average
+    // gives a little extra sub-grid stability once consensus is established.
+    const dx = (sumX / inlierCount) * 0.65 + medX * 0.35;
+    const dy = (sumY / inlierCount) * 0.65 + medY * 0.35;
+    const confidence = clamp(inlierCount / Math.max(8, validCount), 0, 1);
+    return { dx, dy, confidence, validCount, inliers: inlierCount };
+  }
+
   function updateVirtualGimbal(now) {
     if (state.gimbalMode === 'off' || !isVideoReady()) {
       state.stabDx = 0;
@@ -2359,35 +2758,47 @@
       state.stabRoll = 0;
       state.stabLockPct = 0;
       gimbalDot.style.transform = 'translate3d(0,0,0)';
+      hasStabPrev = false;
+      gimbalFlowReliable = false;
       return;
     }
 
-    // Lighten gimbal sampling slightly during AI recording while maintaining full smoothness
-    if (state.mode === 'ai' && state.isRecording && (now - lastGimbalCalc < 28)) {
-      return;
-    }
+    const gimbalFrameTime = rawVideo.currentTime;
+    if (gimbalFrameTime === lastGimbalVideoTime || now - lastGimbalCalc < 12) return;
+    lastGimbalVideoTime = gimbalFrameTime;
+    if (state.mode === 'ai' && state.isRecording && (now - lastGimbalCalc < 28)) return;
     lastGimbalCalc = now;
 
-    const w = 128, h = 72;
-    stabCtx.drawImage(rawVideo, 0, 0, w, h);
-    const data = stabCtx.getImageData(0, 0, w, h).data;
-
-    currProjX.fill(0);
-    currProjY.fill(0);
-    for (let y = 0; y < h; y++) {
-      let rowSum = 0;
-      const rowOff = y * w * 4;
-      for (let x = 0; x < w; x++) {
-        const i = rowOff + (x << 2);
-        const l = data[i] * 0.299 + data[i + 1] * 0.587 + data[i + 2] * 0.114;
-        currProjX[x] += l;
-        rowSum += l;
+    const w = STAB_W, h = STAB_H;
+    stabCtx.drawImage(rawVideo, 0, 0, STAB_SOURCE_W, STAB_SOURCE_H);
+    const data = stabCtx.getImageData(0, 0, STAB_SOURCE_W, STAB_SOURCE_H).data;
+    for (let by = 0; by < h; by++) {
+      for (let bx = 0; bx < w; bx++) {
+        const tileBaseX = bx * STAB_TILE;
+        const tileBaseY = by * STAB_TILE;
+        let medianR = 0, medianG = 0, medianB = 0;
+        for (let channel = 0; channel < 3; channel++) {
+          let n = 0;
+          for (let ty = 0; ty < STAB_TILE; ty++) {
+            const rowBase = ((tileBaseY + ty) * STAB_SOURCE_W + tileBaseX) * 4;
+            for (let tx = 0; tx < STAB_TILE; tx++) stabMedianScratch[n++] = data[rowBase + tx * 4 + channel];
+          }
+          for (let i = 1; i < 9; i++) {
+            const value = stabMedianScratch[i];
+            let j = i - 1;
+            while (j >= 0 && stabMedianScratch[j] > value) { stabMedianScratch[j + 1] = stabMedianScratch[j]; j--; }
+            stabMedianScratch[j + 1] = value;
+          }
+          if (channel === 0) medianR = stabMedianScratch[4];
+          else if (channel === 1) medianG = stabMedianScratch[4];
+          else medianB = stabMedianScratch[4];
+        }
+        stabCurrGray[by * w + bx] = medianR * 0.299 + medianG * 0.587 + medianB * 0.114;
       }
-      currProjY[y] = rowSum / w;
     }
-    for (let x = 0; x < w; x++) currProjX[x] /= h;
 
     if (!hasStabPrev) {
+      stabPrevGray.set(stabCurrGray);
       prevProjX.set(currProjX);
       prevProjY.set(currProjY);
       anchorProjX.set(currProjX);
@@ -2397,21 +2808,33 @@
       return;
     }
 
-    const isSuperTele = state.zoom >= 15.0;
-    const maxShift = isSuperTele ? 16 : 12;
-    const refX = (isSuperTele && hasTripodAnchor) ? anchorProjX : prevProjX;
-    const refY = (isSuperTele && hasTripodAnchor) ? anchorProjY : prevProjY;
+    const motion = estimateBackgroundFrameMotion();
+    stabPrevGray.set(stabCurrGray);
+    const flowReliable = motion.confidence >= 0.48;
+    gimbalFlowReliable = flowReliable;
+    const visualShiftMag = flowReliable ? Math.hypot(motion.dx * 3, motion.dy * 3) : 0;
+    const gyroFresh = (now - state.lastGyroTime) < 350;
+    const gyroSpeed = gyroFresh ? state.gyroMag : 0;
 
-    const shiftX = find1DShiftSubpixel(refX, currProjX, w, maxShift);
-    const shiftY = find1DShiftSubpixel(refY, currProjY, h, maxShift);
+    // If too little stationary background is visible, do not guess from the
+    // moving subject. Keep the last correction and only let the gyro influence
+    // motion classification/roll when it is genuinely available.
+    if (!flowReliable) {
+      if (gyroFresh && gyroSpeed > 2.0) {
+        state.arMotionState = 'ACTIVE';
+        const tSec = now * 0.001;
+        const rawRollRad = clamp(-state.gyroRateGamma * 0.0010, -0.025, 0.025);
+        state.stabRoll = euroRoll.filter(rawRollRad, tSec);
+      }
+      state.stabLockPct = Math.max(70, state.stabLockPct - 1);
+      return;
+    }
 
-    prevProjX.set(currProjX);
-    prevProjY.set(currProjY);
-
-    const visualShiftMag = Math.hypot(shiftX, shiftY);
-    const gyroFresh = (now - state.lastGyroTime) < 500;
-    const gyroSpeed = gyroFresh ? state.gyroMag : visualShiftMag * 3.0;
-
+    // Shift vectors are generated only by static-background consensus. A
+    // walking/waving person is masked by detector boxes and outvoted by the
+    // stationary background, so it must not pan the virtual camera by itself.
+    const shiftX = motion.dx;
+    const shiftY = motion.dy;
     if (gyroSpeed < 0.6 && visualShiftMag < 0.22) {
       state.staticHoldFrames++;
       state.panHoldFrames = 0;
@@ -2419,13 +2842,7 @@
     } else if (gyroSpeed > 18.0 || visualShiftMag > 4.2) {
       state.panHoldFrames++;
       state.staticHoldFrames = 0;
-      if (state.panHoldFrames >= 2) {
-        state.arMotionState = 'PAN';
-        if (isSuperTele) {
-          anchorProjX.set(currProjX);
-          anchorProjY.set(currProjY);
-        }
-      }
+      if (state.panHoldFrames >= 2) state.arMotionState = 'PAN';
     } else {
       state.staticHoldFrames = 0;
       state.panHoldFrames = 0;
@@ -2443,36 +2860,33 @@
     } else if (state.arMotionState === 'PAN') {
       arStateBadge.textContent = 'パン追従';
       arStateBadge.classList.add('pan-follow');
+      // Intentional panning should not be counteracted; slowly release the
+      // previous correction instead of fighting the user's framing movement.
+      rawCumX *= 0.88;
+      rawCumY *= 0.88;
     } else {
       arStateBadge.textContent = '微小補正';
       arStateBadge.classList.add('active-eis');
     }
 
     const tSec = now * 0.001;
-    const gain = state.gimbalMode === 'super' ? 0.92 : 0.65;
-    if (isSuperTele) {
-      rawCumX = clamp(shiftX / w, -0.045, 0.045);
-      rawCumY = clamp(shiftY / h, -0.045, 0.045);
-    } else {
-      rawCumX = clamp(rawCumX * 0.88 + (shiftX / w) * gain, -0.04, 0.04);
-      rawCumY = clamp(rawCumY * 0.88 + (shiftY / h) * gain, -0.04, 0.04);
-    }
-
+    const gain = state.gimbalMode === 'super' ? 0.72 : 0.50;
+    const shiftNormX = shiftX / w;
+    const shiftNormY = shiftY / h;
+    rawCumX = clamp(rawCumX * 0.82 + shiftNormX * gain, -0.035, 0.035);
+    rawCumY = clamp(rawCumY * 0.82 + shiftNormY * gain, -0.035, 0.035);
     smoothX = euroX.filter(rawCumX, tSec);
     smoothY = euroY.filter(rawCumY, tSec);
 
-    const maxComp = state.gimbalMode === 'super' ? 0.038 : 0.022;
+    const maxComp = state.gimbalMode === 'super' ? 0.032 : 0.020;
     state.stabDx = clamp(-smoothX, -maxComp, maxComp);
     state.stabDy = clamp(-smoothY, -maxComp, maxComp);
-
-    const rawRollRad = gyroFresh ? clamp(-state.gyroRateGamma * 0.0012, -0.035, 0.035) : 0;
+    const rawRollRad = gyroFresh ? clamp(-state.gyroRateGamma * 0.0010, -0.025, 0.025) : 0;
     state.stabRoll = euroRoll.filter(rawRollRad, tSec);
-
     state.frozenDx = state.stabDx;
     state.frozenDy = state.stabDy;
     state.frozenRoll = state.stabRoll;
-
-    state.stabLockPct = Math.round(clamp(98 - visualShiftMag * 6, 72, 99));
+    state.stabLockPct = Math.round(clamp(97 - visualShiftMag * 5 + motion.confidence * 3, 70, 99));
     const dotX = clamp(state.stabDx * 160, -5, 5);
     const dotY = clamp(state.stabDy * 160, -5, 5);
     gimbalDot.style.transform = `translate3d(${dotX.toFixed(1)}px, ${dotY.toFixed(1)}px, 0)`;
@@ -2719,21 +3133,29 @@
     }
   }
 
+  const aiScriptLoadPromises = new Map();
   function loadScriptAsync(src) {
-    return new Promise((resolve, reject) => {
-      const s = document.createElement('script');
-      s.src = src;
-      s.async = true;
-      s.crossOrigin = 'anonymous';
-      s.onload = resolve;
-      s.onerror = reject;
-      document.head.appendChild(s);
+    if (aiScriptLoadPromises.has(src)) return aiScriptLoadPromises.get(src);
+    const promise = new Promise((resolve, reject) => {
+      const existing = Array.from(document.scripts).find(el => el.src === src);
+      if (existing && existing.dataset.loaded === 'true') { resolve(); return; }
+      const script = existing || document.createElement('script');
+      script.src = src;
+      script.async = true;
+      script.crossOrigin = 'anonymous';
+      script.onload = () => { script.dataset.loaded = 'true'; resolve(); };
+      script.onerror = () => { aiScriptLoadPromises.delete(src); reject(new Error(`Script load failed: ${src}`)); };
+      if (!existing) document.head.appendChild(script);
     });
+    aiScriptLoadPromises.set(src, promise);
+    return promise;
   }
 
   async function initCocoSsdAsync() {
     if (state.aiCocoModel || initCocoSsdAsync._started) return;
     initCocoSsdAsync._started = true;
+    const pill = document.getElementById('aiEnginePill');
+    if (pill) pill.textContent = '⚡ AIモデル読込中…';
     try {
       if (!window.tf) {
         await loadScriptAsync('https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.20.0/dist/tf.min.js');
@@ -2745,13 +3167,12 @@
         const model = await window.cocoSsd.load({ base: 'lite_mobilenet_v2' });
         state.aiCocoModel = model;
         state.aiEngine = 'coco';
-        const pill = document.getElementById('aiEnginePill');
         if (pill) pill.textContent = '⚡ 軽量ROI+精密AI';
       }
     } catch (e) {
       state.aiEngine = 'local';
-      const pill = document.getElementById('aiEnginePill');
-      if (pill) pill.textContent = '⚡ 軽量ROI+ローカル';
+      initCocoSsdAsync._started = false; // Allow another attempt after a transient network failure.
+      if (pill) pill.textContent = '⚡ ローカルAI（API再試行可）';
     }
   }
 
@@ -3035,64 +3456,51 @@
     return false;
   }
 
-  let lastCandidateFastTrackAt = 0;
+  let lastRoiFastTrackFrameStamp = -1;
+  let lastRoiFastTrackAt = 0;
   function runRoiFastTracker60fps(now, dt) {
     if (state.mode !== 'ai' || !isVideoReady()) return;
+
+    // High-frequency ROI work is reserved for explicitly selected targets.
+    // Unselected candidate boxes are refreshed only by the normal detector
+    // (roughly every 250-460ms), which avoids spending CPU on every visible box.
+    // When a selected item is lost/reacquiring, freeze its last-known box rather
+    // than allowing background patches to pull it toward an unrelated object.
+    if (!state.aiLocked || state.aiReacquiring) return;
+
     const data = getSharedRoiPixels(now);
+    // Process each decoded camera frame at most once. The selected target can
+    // therefore move at camera-frame cadence (normally 25-30Hz), while the
+    // heavier semantic detector and all unselected boxes remain unchanged.
+    const frameStamp = sharedRoiFrameStamp;
+    if (frameStamp === lastRoiFastTrackFrameStamp) return;
+    lastRoiFastTrackFrameStamp = frameStamp;
+    const frameDt = lastRoiFastTrackAt
+      ? clamp((now - lastRoiFastTrackAt) / 1000, 0.008, 0.12)
+      : clamp(dt || 0.033, 0.008, 0.12);
+    lastRoiFastTrackAt = now;
 
-    // Run the selected-target refinement only while its lock is currently visible.
-    // Candidate rectangles below also update when no target is selected or the
-    // selected target is temporarily missing.
-    if (state.aiLocked && !state.aiReacquiring) {
-      if (state.aiTrackMode === 'single' && state.aiLockedSig) {
-        refineBoxWithRoiFastTracker(state.aiBox, state.aiLockedSig, data, dt);
-      } else if (state.aiTrackMode === 'multi' && state.aiMultiTargets.length > 0) {
-        const visibleBoxes = [];
-        for (let i = 0; i < state.aiMultiTargets.length; i++) {
-          const t = state.aiMultiTargets[i];
-          if (t.lost) continue;
-          refineBoxWithRoiFastTracker(t.box, t.sig, data, dt);
-          visibleBoxes.push(t.box);
-        }
-        if (visibleBoxes.length > 0) {
-          const union = computeUnionBoundingBox(visibleBoxes);
-          if (union) {
-            state.aiBox.x = state.aiBox.x * 0.45 + union.x * 0.55;
-            state.aiBox.y = state.aiBox.y * 0.45 + union.y * 0.55;
-            state.aiBox.w = state.aiBox.w * 0.50 + union.w * 0.50;
-            state.aiBox.h = state.aiBox.h * 0.50 + union.h * 0.50;
-          }
-        }
-      } else if (state.aiTrackMode === 'group' && state.aiLockedSig) {
-        refineBoxWithRoiFastTracker(state.aiBox, state.aiLockedSig, data, dt);
+    if (state.aiTrackMode === 'single' && state.aiLockedSig) {
+      refineBoxWithRoiFastTracker(state.aiBox, state.aiLockedSig, data, frameDt);
+    } else if (state.aiTrackMode === 'multi' && state.aiMultiTargets.length > 0) {
+      const visibleBoxes = [];
+      for (let i = 0; i < state.aiMultiTargets.length; i++) {
+        const target = state.aiMultiTargets[i];
+        if (target.lost || !target.sig) continue;
+        refineBoxWithRoiFastTracker(target.box, target.sig, data, frameDt);
+        visibleBoxes.push(target.box);
       }
-    }
-
-    // Keep the visible candidate rectangles fresh between detector passes.
-    // This runs at 5-9Hz (not every display frame) to balance smoothness and CPU.
-    const candidateInterval = state.isRecording ? 190 : 110;
-    if (now - lastCandidateFastTrackAt >= candidateInterval) {
-      const candidateDt = lastCandidateFastTrackAt
-        ? clamp((now - lastCandidateFastTrackAt) / 1000, 0.03, 0.30) : 0.11;
-      lastCandidateFastTrackAt = now;
-      const maxCandidates = Math.min(state.aiCandidates.length, 8);
-      for (let i = 0; i < maxCandidates; i++) {
-        const c = state.aiCandidates[i];
-        if (!c || !c.sig) continue;
-        if (state.aiTrackMode === 'single' && state.aiLocked &&
-            (c.id === state.aiLockedId || c.identityTrackId === state.aiLockedIdentityTrackId)) continue;
-        if (refineBoxWithRoiFastTracker(c, c.sig, data, candidateDt) && state.aiIdentityMemoryEnabled && c.identityTrackId) {
-          const memoryTrack = state.aiIdentityMemoryTracks.find(t => t.id === c.identityTrackId);
-          if (memoryTrack) {
-            memoryTrack.x = c.x;
-            memoryTrack.y = c.y;
-            memoryTrack.w = c.w;
-            memoryTrack.h = c.h;
-            memoryTrack.box = { x: c.x, y: c.y, w: c.w, h: c.h };
-            memoryTrack.lastSeen = now;
-          }
+      if (visibleBoxes.length > 0) {
+        const union = computeUnionBoundingBox(visibleBoxes);
+        if (union) {
+          state.aiBox.x = state.aiBox.x * 0.45 + union.x * 0.55;
+          state.aiBox.y = state.aiBox.y * 0.45 + union.y * 0.55;
+          state.aiBox.w = state.aiBox.w * 0.50 + union.w * 0.50;
+          state.aiBox.h = state.aiBox.h * 0.50 + union.h * 0.50;
         }
       }
+    } else if (state.aiTrackMode === 'group' && state.aiLockedSig) {
+      refineBoxWithRoiFastTracker(state.aiBox, state.aiLockedSig, data, frameDt);
     }
   }
 
@@ -3778,16 +4186,17 @@
 
   let lastAiStatusUpdate = 0;
 
-  // 60fps spring-based automatic framing. The requested zoom is derived from
-  // the target's measured size; the render loop then eases actual zoom in log
-  // space using the previous-to-next magnification delta. Pan uses a critically
-  // damped spring and a screen-space speed limit to prevent sudden jumps.
+  // Adaptive framing: smooth the measured target first, then move camera
+  // zoom/pan with a critically damped spring. Large target changes have a
+  // shorter filter time and higher allowed speed; tiny changes are damped more.
   function updateAIAutoPanAndZoom60fps(dt) {
     if (state.mode !== 'ai' || !state.aiLocked || !isVideoReady()) {
       if (!state.aiLocked) {
         state.aiZoomVelocity = 0;
         state.aiPanVelocityX = 0;
         state.aiPanVelocityY = 0;
+        state.aiZoomTargetLogFiltered = null;
+        state.aiPanTargetInitialized = false;
       }
       return;
     }
@@ -3804,91 +4213,102 @@
     const rawRatioW = state.aiBox.w / Math.max(0.01, baseFracW);
     const rawRatioH = state.aiBox.h / Math.max(0.01, baseFracH);
     const dominantRawRatio = Math.max(rawRatioW, rawRatioH);
-
     const currentOcc = dominantRawRatio * state.zoom * bounds.overscan;
     state.aiOccReadout = Math.round(clamp(currentOcc * 100, 1, 100));
 
+    // Zoom target filter operates in log space, so ratios (2x -> 4x and
+    // 20x -> 40x) have comparable behaviour. A larger change shortens tau.
     if (state.aiAutoZoom && !state.aiReacquiring) {
       const idealZoom = clamp(
         state.aiTargetOcc / Math.max(0.008, dominantRawRatio * bounds.overscan),
         1.0,
         100.0
       );
-      // Do not pre-smooth the target a second time. The render loop compares
-      // current and desired zoom (log ratio) and applies the damped motion once.
-      state.targetZoom = idealZoom;
+      const desiredLog = Math.log(idealZoom);
+      if (!Number.isFinite(state.aiZoomTargetLogFiltered)) {
+        state.aiZoomTargetLogFiltered = Math.log(Math.max(1, state.zoom));
+      }
+      const targetLogDelta = desiredLog - state.aiZoomTargetLogFiltered;
+      const targetChange = Math.abs(targetLogDelta);
+      const targetTau = clamp(0.22 - targetChange * 0.045, 0.085, 0.22);
+      const targetAlpha = 1 - Math.exp(-safeDt / targetTau);
+      state.aiZoomTargetLogFiltered += targetLogDelta * targetAlpha;
+      state.targetZoom = clamp(Math.exp(state.aiZoomTargetLogFiltered), 1.0, 100.0);
     } else {
       state.aiZoomVelocity = 0;
+      state.aiZoomTargetLogFiltered = null;
       if (state.aiReacquiring) state.targetZoom = state.zoom;
     }
 
     const rawTargetPanX = state.aiBox.x - 0.5;
     const rawTargetPanY = state.aiBox.y - 0.5;
-    const targetPanX = clamp(rawTargetPanX, -bounds.maxPanX, bounds.maxPanX);
-    const targetPanY = clamp(rawTargetPanY, -bounds.maxPanY, bounds.maxPanY);
-
+    const requestedPanX = clamp(rawTargetPanX, -bounds.maxPanX, bounds.maxPanX);
+    const requestedPanY = clamp(rawTargetPanY, -bounds.maxPanY, bounds.maxPanY);
     const visibleFracX = Math.max(0.001, bounds.sw / srcW);
     const visibleFracY = Math.max(0.001, bounds.sh / srcH);
 
     if (state.aiAutoPan && !state.aiReacquiring) {
-      // Fast adaptive, critically damped framing. The farther the subject is
-      // from screen center, the stronger the spring and the higher the allowed
-      // screen-space speed become. Near the center it automatically eases down.
+      if (!state.aiPanTargetInitialized) {
+        state.aiPanTargetFilteredX = state.panX;
+        state.aiPanTargetFilteredY = state.panY;
+        state.aiPanTargetInitialized = true;
+      }
+      const targetDeltaX = (requestedPanX - state.aiPanTargetFilteredX) / visibleFracX;
+      const targetDeltaY = (requestedPanY - state.aiPanTargetFilteredY) / visibleFracY;
+      const targetDeltaScreen = Math.hypot(targetDeltaX, targetDeltaY);
+      const panTau = clamp(0.205 - targetDeltaScreen * 0.045, 0.075, 0.205);
+      const panAlpha = 1 - Math.exp(-safeDt / panTau);
+      state.aiPanTargetFilteredX += (requestedPanX - state.aiPanTargetFilteredX) * panAlpha;
+      state.aiPanTargetFilteredY += (requestedPanY - state.aiPanTargetFilteredY) * panAlpha;
+
+      const targetPanX = clamp(state.aiPanTargetFilteredX, -bounds.maxPanX, bounds.maxPanX);
+      const targetPanY = clamp(state.aiPanTargetFilteredY, -bounds.maxPanY, bounds.maxPanY);
       const panErrorX = (targetPanX - state.panX) / visibleFracX;
       const panErrorY = (targetPanY - state.panY) / visibleFracY;
       const panError = Math.hypot(panErrorX, panErrorY);
 
-      // 14-20 rad/s gives a much quicker response than the old 9 rad/s while
-      // retaining critical damping to avoid a bouncing/oscillating camera.
-      const panOmega = clamp(14.0 + Math.min(6.0, panError * 3.2), 14.0, 20.0);
+      // Adaptive critically-damped spring: small corrections glide gently;
+      // large reframing moves accelerate more, without the previous hard snap.
+      const panOmega = clamp(7.2 + Math.min(4.3, panError * 1.15), 7.2, 11.5);
       const ax = panOmega * panOmega * (targetPanX - state.panX) - 2 * panOmega * state.aiPanVelocityX;
       const ay = panOmega * panOmega * (targetPanY - state.panY) - 2 * panOmega * state.aiPanVelocityY;
       state.aiPanVelocityX += ax * safeDt;
       state.aiPanVelocityY += ay * safeDt;
 
-      // Limit total 2D movement in viewport-widths/height per second rather
-      // than clamping axes independently; diagonal tracking stays predictable.
-      const maxScreenSpeed = clamp(2.8 + Math.min(2.6, panError * 1.35), 2.8, 5.4);
+      // Limit screen-space speed. The cap grows with error, but is lower near
+      // the target to prevent abrupt starts/stops and oscillation.
+      const maxScreenSpeed = clamp(1.65 + Math.min(2.75, panError * 1.05), 1.65, 4.4);
       let screenVelX = state.aiPanVelocityX / visibleFracX;
       let screenVelY = state.aiPanVelocityY / visibleFracY;
       const screenSpeed = Math.hypot(screenVelX, screenVelY);
       if (screenSpeed > maxScreenSpeed) {
-        const speedScale = maxScreenSpeed / screenSpeed;
-        screenVelX *= speedScale;
-        screenVelY *= speedScale;
+        const scale = maxScreenSpeed / screenSpeed;
+        screenVelX *= scale;
+        screenVelY *= scale;
         state.aiPanVelocityX = screenVelX * visibleFracX;
         state.aiPanVelocityY = screenVelY * visibleFracY;
       }
 
-      const nextPanX = state.panX + state.aiPanVelocityX * safeDt;
-      const nextPanY = state.panY + state.aiPanVelocityY * safeDt;
-      state.panX = clamp(nextPanX, -bounds.maxPanX, bounds.maxPanX);
-      state.panY = clamp(nextPanY, -bounds.maxPanY, bounds.maxPanY);
+      state.panX = clamp(state.panX + state.aiPanVelocityX * safeDt, -bounds.maxPanX, bounds.maxPanX);
+      state.panY = clamp(state.panY + state.aiPanVelocityY * safeDt, -bounds.maxPanY, bounds.maxPanY);
 
-      // Clear velocity if the sensor crop limit is reached, preventing spring
-      // energy from accumulating while the target cannot be centered further.
       if ((state.panX <= -bounds.maxPanX + 1e-6 && state.aiPanVelocityX < 0) ||
-          (state.panX >= bounds.maxPanX - 1e-6 && state.aiPanVelocityX > 0)) {
-        state.aiPanVelocityX = 0;
-      }
+          (state.panX >= bounds.maxPanX - 1e-6 && state.aiPanVelocityX > 0)) state.aiPanVelocityX = 0;
       if ((state.panY <= -bounds.maxPanY + 1e-6 && state.aiPanVelocityY < 0) ||
-          (state.panY >= bounds.maxPanY - 1e-6 && state.aiPanVelocityY > 0)) {
-        state.aiPanVelocityY = 0;
-      }
+          (state.panY >= bounds.maxPanY - 1e-6 && state.aiPanVelocityY > 0)) state.aiPanVelocityY = 0;
 
-      // Snap only inside a tiny dead-zone so the final framing is centered
-      // without visible micro-jitter from detector noise.
-      if (Math.abs(targetPanX - state.panX) < 0.00045 && Math.abs(state.aiPanVelocityX) < 0.006) {
+      if (Math.abs(targetPanX - state.panX) < 0.00035 && Math.abs(state.aiPanVelocityX) < 0.0045) {
         state.panX = targetPanX;
         state.aiPanVelocityX = 0;
       }
-      if (Math.abs(targetPanY - state.panY) < 0.00045 && Math.abs(state.aiPanVelocityY) < 0.006) {
+      if (Math.abs(targetPanY - state.panY) < 0.00035 && Math.abs(state.aiPanVelocityY) < 0.0045) {
         state.panY = targetPanY;
         state.aiPanVelocityY = 0;
       }
     } else {
       state.aiPanVelocityX = 0;
       state.aiPanVelocityY = 0;
+      state.aiPanTargetInitialized = false;
     }
 
     const errScreenX = (state.aiBox.x - (0.5 + state.panX)) / visibleFracX;
@@ -3896,14 +4316,9 @@
     const screenErrMag = Math.hypot(errScreenX, errScreenY);
     const hitEdgeX = Math.abs(rawTargetPanX) > bounds.maxPanX + 0.004;
     const hitEdgeY = Math.abs(rawTargetPanY) > bounds.maxPanY + 0.004;
-
-    if (screenErrMag <= 0.05) {
-      state.aiPanStatus = 'centered';
-    } else if (hitEdgeX || hitEdgeY) {
-      state.aiPanStatus = 'edge';
-    } else {
-      state.aiPanStatus = 'panning';
-    }
+    if (screenErrMag <= 0.05) state.aiPanStatus = 'centered';
+    else if (hitEdgeX || hitEdgeY) state.aiPanStatus = 'edge';
+    else state.aiPanStatus = 'panning';
 
     const targetPct = Math.round(state.aiTargetOcc * 100);
     const statusBadge = state.aiReacquiring
@@ -3913,7 +4328,6 @@
       : state.aiPanStatus === 'edge'
       ? '🧱 センサー端'
       : (state.aiTrackMode === 'multi' ? '📐 全体中央へ移動中' : '📐 画角移動中');
-
     const uiNow = performance.now();
     if (uiNow - lastAiStatusUpdate >= 120) {
       lastAiStatusUpdate = uiNow;
@@ -4446,6 +4860,11 @@
   let lastRecordingPreviewAt = 0;
   let lastRecordingOverlayAt = 0;
   let lastRecordingPipAt = 0;
+  // The camera commonly delivers 30 decoded frames while RAF runs at 60Hz.
+  // Re-drawing the same 4K source frame twice wastes substantial CPU/GPU time.
+  let lastPreviewVideoTime = -1;
+  let previewNeedsRedraw = true;
+  let lastGimbalVideoTime = -1;
 
   function resizePreviewCanvas(recording = false) {
     const cssW = viewportContainer.clientWidth || window.innerWidth;
@@ -4453,7 +4872,12 @@
     // Keep the full preview on screen, but cap the recording canvas at 1280px
     // on its long edge. This greatly reduces pixel fill and encoder work while
     // remaining sharp enough for normal phone/desktop playback.
-    const dpr = Math.min(window.devicePixelRatio || 1, recording ? 1.5 : 1.75);
+    // In photo mode the live preview is only a screen preview. Render it at
+    // CSS-pixel resolution to avoid processing a large Retina canvas every
+    // frame. The shutter still reads rawVideo at its full native dimensions,
+    // so this does NOT reduce the captured photo's resolution or JPEG quality.
+    const previewDprCap = recording ? 1.5 : (state.mode === 'photo' ? 1.0 : 1.75);
+    const dpr = Math.min(window.devicePixelRatio || 1, previewDprCap);
     let targetCw = Math.max(1, Math.floor(cssW * dpr));
     let targetCh = Math.max(1, Math.floor(cssH * dpr));
     if (recording) {
@@ -4467,6 +4891,7 @@
     if (previewCanvas.width !== targetCw || previewCanvas.height !== targetCh) {
       previewCanvas.width = targetCw;
       previewCanvas.height = targetCh;
+      previewNeedsRedraw = true;
     }
     return { width: targetCw, height: targetCh, cssW, cssH };
   }
@@ -4507,15 +4932,19 @@
       const logDelta = logTgt - logCur;
 
       if (state.mode === 'ai' && state.aiLocked && state.aiAutoZoom && !state.aiReacquiring) {
-        // Spring velocity is measured in log-magnification per second. This
-        // explicitly uses the ratio between the old and new zoom, so a 1.2x
-        // change and a 20x change both glide instead of jumping.
-        const omega = clamp(7.0 + Math.min(3.5, Math.abs(logDelta) * 1.8), 7.0, 10.5);
-        const acceleration = omega * omega * logDelta - 2 * omega * state.aiZoomVelocity;
+        // Work in log magnification so the response depends on the ratio
+        // between current and target zoom, not the raw number of x-magnification.
+        const error = Math.abs(logDelta);
+        const omega = clamp(5.0 + Math.min(2.8, error * 0.95), 5.0, 7.8);
+        let acceleration = omega * omega * logDelta - 2 * omega * state.aiZoomVelocity;
+        const maxAcceleration = clamp(5.0 + error * 3.8, 5.0, 19.0);
+        acceleration = clamp(acceleration, -maxAcceleration, maxAcceleration);
         state.aiZoomVelocity += acceleration * dt;
+        const maxLogSpeed = clamp(0.85 + error * 0.78, 0.85, 4.0);
+        state.aiZoomVelocity = clamp(state.aiZoomVelocity, -maxLogSpeed, maxLogSpeed);
         const nextLogZoom = logCur + state.aiZoomVelocity * dt;
         state.zoom = clamp(Math.exp(nextLogZoom), 1.0, 100.0);
-        if (Math.abs(logDelta) < 0.0009 && Math.abs(state.aiZoomVelocity) < 0.003) {
+        if (error < 0.00065 && Math.abs(state.aiZoomVelocity) < 0.0022) {
           state.zoom = state.targetZoom;
           state.aiZoomVelocity = 0;
         }
@@ -4548,9 +4977,11 @@
       if (state.mode === 'ai' && state.aiIdentityMemoryEnabled) getSharedRoiPixels(now);
       runAIVisionTracker(now);
 
-      // The fast ROI tracker remains active while recording, but runs at an
-      // adaptive 18-30Hz instead of competing with the recorder on every RAF.
-      // Pan/zoom interpolation still runs every frame for fluid framing.
+      // Only selected/locked targets receive high-frequency ROI refinement.
+      // Unselected candidate boxes are updated by the regular detector cadence,
+      // keeping the lightweight CPU budget focused on what the user chose.
+      // During recording, selected ROI refinement remains adaptively limited
+      // to 18-30Hz; pan/zoom interpolation still runs every display frame.
       const roiInterval = !state.isRecording ? 0
         : (state.actualFps > 0 && state.actualFps < 24 ? 56
           : state.actualFps > 0 && state.actualFps < 40 ? 42 : 33);
@@ -4562,11 +4993,15 @@
         if (state.isRecording) lastRecordingRoiAt = now;
       }
       updateAIAutoPanAndZoom60fps(dt);
+      updateAIFocusTarget(now);
       runMoonAutoRecognition(now);
 
       const previewDrawInterval = !state.isRecording ? 0
         : (state.actualFps > 0 && state.actualFps < 24 ? 42 : 33);
-      if (!state.isRecording || now - lastRecordingPreviewAt >= previewDrawInterval) {
+      const decodedFrameTime = rawVideo.currentTime;
+      const hasNewDecodedFrame = decodedFrameTime !== lastPreviewVideoTime;
+      const shouldDrawPreview = previewNeedsRedraw || hasNewDecodedFrame;
+      if (shouldDrawPreview && (!state.isRecording || now - lastRecordingPreviewAt >= previewDrawInterval)) {
         const srcW = rawVideo.videoWidth;
         const srcH = rawVideo.videoHeight;
         const geo = computeRenderGeometry(
@@ -4605,12 +5040,14 @@
           renderAIOverlayCanvas(cssGeo, cssW, cssH, now);
           if (state.isRecording) lastRecordingOverlayAt = now;
         }
+        lastPreviewVideoTime = decodedFrameTime;
+        previewNeedsRedraw = false;
         if (state.isRecording) lastRecordingPreviewAt = now;
       }
     }
 
     if (state.isRecording) {
-      const sec = Math.floor((now - state.recStartTime) / 1000);
+      const sec = Math.floor(getRecordingElapsedMs(now) / 1000);
       recTimerText.textContent = `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`;
     }
 
@@ -4624,56 +5061,86 @@
   }
 
   /* ==================== CAPTURE PIPELINES ==================== */
-  function captureNative4KPhoto() {
-    if (!isVideoReady()) return;
-    const srcW = rawVideo.videoWidth;
-    const srcH = rawVideo.videoHeight;
-
-    const geo = computeRenderGeometry(
-      srcW, srcH, srcW, srcH,
-      state.zoom, state.panX, state.panY, state.stabDx, state.stabDy
-    );
-
-    const outCanvas = document.createElement('canvas');
-    outCanvas.width = Math.max(1, Math.round(geo.dw));
-    outCanvas.height = Math.max(1, Math.round(geo.dh));
-    const outCtx = outCanvas.getContext('2d');
-    outCtx.imageSmoothingEnabled = true;
-    outCtx.imageSmoothingQuality = 'high';
-
-    if (state.mode === 'moon') {
-      const brightPct = clamp(100 + state.moonEv * 22, 22, 135);
-      const contrastPct = 100 + state.moonCrater * 0.65;
-      outCtx.filter = `brightness(${brightPct}%) contrast(${contrastPct}%)`;
-    }
-
-    outCtx.save();
-    outCtx.translate(outCanvas.width * 0.5, outCanvas.height * 0.5);
-    if (state.facingMode === 'user') outCtx.scale(-1, 1);
-    outCtx.rotate(state.stabRoll);
-    outCtx.drawImage(
-      rawVideo,
-      geo.sx, geo.sy, geo.sw, geo.sh,
-      -outCanvas.width * 0.5, -outCanvas.height * 0.5, outCanvas.width, outCanvas.height
-    );
-    outCtx.restore();
-
-    previewCanvas.style.opacity = '0.35';
-    setTimeout(() => { previewCanvas.style.opacity = '1'; }, 90);
-
-    const dataUrl = outCanvas.toDataURL('image/jpeg', 0.94);
-    saveMediaItem({
-      id: `photo_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-      type: 'photo',
-      dataUrl,
-      width: outCanvas.width,
-      height: outCanvas.height,
-      zoom: state.zoom,
-      mode: state.mode,
-      edited: false,
-      createdAt: Date.now()
+  function blobToDataURL(blob) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result || ''));
+      reader.onerror = () => reject(reader.error || new Error('画像の読み込みに失敗しました'));
+      reader.readAsDataURL(blob);
     });
-    showToast(`4K写真保存完了 (${outCanvas.width}×${outCanvas.height})`);
+  }
+
+  async function captureNative4KPhoto(options = {}) {
+    if (!isVideoReady()) {
+      showToast('カメラの準備ができていません');
+      return;
+    }
+    try {
+      const srcW = rawVideo.videoWidth;
+      const srcH = rawVideo.videoHeight;
+      const geo = computeRenderGeometry(
+        srcW, srcH, srcW, srcH,
+        state.zoom, state.panX, state.panY, state.stabDx, state.stabDy
+      );
+
+      const outCanvas = document.createElement('canvas');
+      outCanvas.width = Math.max(1, Math.round(geo.dw));
+      outCanvas.height = Math.max(1, Math.round(geo.dh));
+      const outCtx = outCanvas.getContext('2d', { alpha: false });
+      if (!outCtx) throw new Error('写真キャンバスを作成できません');
+      outCtx.imageSmoothingEnabled = true;
+      outCtx.imageSmoothingQuality = 'high';
+
+      if (state.mode === 'moon') {
+        const brightPct = clamp(100 + state.moonEv * 22, 22, 135);
+        const contrastPct = 100 + state.moonCrater * 0.65;
+        outCtx.filter = `brightness(${brightPct}%) contrast(${contrastPct}%)`;
+      }
+
+      outCtx.save();
+      outCtx.translate(outCanvas.width * 0.5, outCanvas.height * 0.5);
+      if (state.facingMode === 'user') outCtx.scale(-1, 1);
+      outCtx.rotate(state.stabRoll);
+      outCtx.drawImage(
+        rawVideo,
+        geo.sx, geo.sy, geo.sw, geo.sh,
+        -outCanvas.width * 0.5, -outCanvas.height * 0.5, outCanvas.width, outCanvas.height
+      );
+      outCtx.restore();
+
+      // Async JPEG encoding avoids a long synchronous toDataURL operation,
+      // which is especially noticeable while MediaRecorder is running.
+      let imageBlob = await new Promise(resolve => {
+        if (typeof outCanvas.toBlob === 'function') outCanvas.toBlob(resolve, 'image/jpeg', 0.94);
+        else resolve(null);
+      });
+      let dataUrl = '';
+      if (imageBlob) dataUrl = await blobToDataURL(imageBlob);
+      else dataUrl = outCanvas.toDataURL('image/jpeg', 0.94);
+      if (!dataUrl || dataUrl.length < 100) throw new Error('写真データを作成できませんでした');
+
+      if (!options.silentPreview && !state.isRecording) {
+        previewCanvas.style.opacity = '0.35';
+        setTimeout(() => { previewCanvas.style.opacity = '1'; }, 90);
+      }
+
+      await saveMediaItem({
+        id: `photo_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        type: 'photo',
+        dataUrl,
+        width: outCanvas.width,
+        height: outCanvas.height,
+        zoom: state.zoom,
+        mode: state.mode,
+        edited: false,
+        createdAt: Date.now()
+      });
+      const prefix = options.recordingStill || state.isRecording ? '録画中の写真を保存' : '写真保存';
+      showToast(`${prefix} (${outCanvas.width}×${outCanvas.height})`);
+    } catch (error) {
+      console.error('Photo capture failed:', error);
+      showToast('写真を保存できませんでした');
+    }
   }
 
   async function runLongExposureCapture() {
@@ -4754,11 +5221,51 @@
     showToast(`長時間露光保存完了 (${state.longExpDuration}秒)`);
   }
 
+  function toggleRecordingPause() {
+    const recorder = state.mediaRecorder;
+    if (!state.isRecording || !recorder) return;
+    try {
+      if (recorder.state === 'recording') {
+        if (typeof recorder.pause !== 'function') {
+          showToast('このブラウザでは録画の一時停止に対応していません');
+          return;
+        }
+        recorder.pause();
+        state.isRecordingPaused = true;
+        state.recordPauseStartedAt = performance.now();
+        updateCaptureAuxControls();
+        showToast('録画を一時停止しました');
+      } else if (recorder.state === 'paused') {
+        if (typeof recorder.resume !== 'function') {
+          showToast('このブラウザでは録画の再開に対応していません');
+          return;
+        }
+        const now = performance.now();
+        state.recordingPausedTotalMs += Math.max(0, now - state.recordPauseStartedAt);
+        state.recordPauseStartedAt = 0;
+        state.isRecordingPaused = false;
+        recorder.resume();
+        updateCaptureAuxControls();
+        showToast('録画を再開しました');
+      }
+    } catch (error) {
+      console.error('Recording pause/resume failed:', error);
+      showToast('一時停止・再開に失敗しました');
+    }
+  }
+
   async function toggleVideoRecording() {
     if (state.isRecording) {
+      if (state.isRecordingPaused && state.recordPauseStartedAt) {
+        state.recordingPausedTotalMs += Math.max(0, performance.now() - state.recordPauseStartedAt);
+      }
+      state.isRecordingPaused = false;
+      state.recordPauseStartedAt = 0;
       state.isRecording = false;
       shutterOuter.classList.remove('recording');
-      recTimerPill.classList.remove('active');
+      recTimerPill.classList.remove('active', 'paused');
+      recPausedLabel.style.display = 'none';
+      updateCaptureAuxControls();
       if (state.mediaRecorder && state.mediaRecorder.state !== 'inactive') {
         state.mediaRecorder.stop();
       }
@@ -4785,20 +5292,30 @@
         }
       }
 
-      const mimeCandidates = [
-        'video/webm;codecs=vp8',
-        'video/webm;codecs=vp9',
-        'video/webm',
-        'video/mp4;codecs=avc1',
-        'video/mp4'
+      const isAppleMobile = /iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+        (navigator.platform === 'MacIntel' && (navigator.maxTouchPoints || 0) > 1);
+      // iOS prefers H.264/AAC MP4 for native Photos playback. Other browsers
+      // prefer WebM where that is their best-supported hardware recorder.
+      const mp4Candidates = [
+        // Let Safari choose its native H.264/AAC profile first; constrained
+        // codec strings are fallback options for browsers that require them.
+        'video/mp4',
+        'video/mp4;codecs=avc1,mp4a.40.2',
+        'video/mp4;codecs=avc1.42E01E,mp4a.40.2',
+        'video/mp4;codecs="avc1.42E01E,mp4a.40.2"',
+        'video/mp4;codecs=avc1'
       ];
+      const webmCandidates = [
+        'video/webm;codecs=vp8,opus',
+        'video/webm;codecs=vp8',
+        'video/webm;codecs=vp9,opus',
+        'video/webm;codecs=vp9',
+        'video/webm'
+      ];
+      const mimeCandidates = isAppleMobile
+        ? [...mp4Candidates, ...webmCandidates]
+        : [...webmCandidates, ...mp4Candidates];
       let selectedMime = '';
-      for (const m of mimeCandidates) {
-        if (window.MediaRecorder && MediaRecorder.isTypeSupported(m)) {
-          selectedMime = m;
-          break;
-        }
-      }
 
       // Moderate bitrate prevents encoder overload without making the video
       // excessively blocky at the capped recording resolution.
@@ -4806,17 +5323,47 @@
       state.recordedChunks = [];
       if (!window.MediaRecorder) throw new Error('MediaRecorder is unavailable');
 
-      state.mediaRecorder = selectedMime
-        ? new MediaRecorder(stream, { mimeType: selectedMime, videoBitsPerSecond: targetBitrate })
-        : new MediaRecorder(stream, { videoBitsPerSecond: targetBitrate });
+      // Some mobile browser builds report a MIME type as supported but reject
+      // it during construction. Try the next real container/codec instead of
+      // aborting recording; the final filename always follows recorder.mimeType.
+      let recorder = null;
+      let lastRecorderError = null;
+      for (const m of mimeCandidates) {
+        if (typeof MediaRecorder.isTypeSupported === 'function' && !MediaRecorder.isTypeSupported(m)) continue;
+        try {
+          recorder = new MediaRecorder(stream, { mimeType: m, videoBitsPerSecond: targetBitrate });
+          selectedMime = m;
+          break;
+        } catch (recorderError) {
+          lastRecorderError = recorderError;
+        }
+      }
+      if (!recorder) {
+        try {
+          recorder = new MediaRecorder(stream, { videoBitsPerSecond: targetBitrate });
+          selectedMime = recorder.mimeType || '';
+        } catch (recorderError) {
+          throw lastRecorderError || recorderError;
+        }
+      }
+      state.mediaRecorder = recorder;
 
       state.mediaRecorder.ondataavailable = (e) => {
         if (e.data && e.data.size > 0) state.recordedChunks.push(e.data);
       };
 
       state.mediaRecorder.onstop = () => {
-        const blob = new Blob(state.recordedChunks, { type: selectedMime || 'video/webm' });
-        const durationSec = Math.max(1, Math.round((performance.now() - state.recStartTime) / 1000));
+        // Always trust the recorder's actual output MIME. Never put WebM bytes
+        // in a .mp4 file: iOS then treats the file as an unsupported MP4.
+        const actualMime = state.mediaRecorder?.mimeType || selectedMime || 'video/webm';
+        const normalizedMime = actualMime.split(';')[0].trim().toLowerCase();
+        const fileExtension = normalizedMime === 'video/mp4' ? 'mp4'
+          : normalizedMime === 'video/quicktime' ? 'mov'
+          : normalizedMime === 'video/webm' ? 'webm' : 'bin';
+        const blob = new Blob(state.recordedChunks, { type: actualMime });
+        state.recordingMimeType = actualMime;
+        state.recordingFileExtension = fileExtension;
+        const durationSec = Math.max(1, Math.round(getRecordingElapsedMs(performance.now()) / 1000));
         const thumbUrl = previewCanvas.toDataURL('image/jpeg', 0.72);
         const blobUrl = URL.createObjectURL(blob);
 
@@ -4825,6 +5372,8 @@
           type: 'video',
           blob,
           blobUrl,
+          mimeType: actualMime,
+          fileExtension,
           dataUrl: thumbUrl,
           duration: durationSec,
           width: previewCanvas.width,
@@ -4842,17 +5391,31 @@
         releaseSharedMicrophoneStreamIfIdle();
       };
 
+      const actualMime = state.mediaRecorder.mimeType || selectedMime || 'video/webm';
+      state.recordingMimeType = actualMime;
+      state.recordingFileExtension = /video\/mp4/i.test(actualMime) ? 'mp4' :
+        /video\/quicktime/i.test(actualMime) ? 'mov' : 'webm';
+      state.recordingPausedTotalMs = 0;
+      state.recordPauseStartedAt = 0;
+      state.isRecordingPaused = false;
       state.isRecording = true;
       state.recStartTime = performance.now();
       shutterOuter.classList.add('recording');
       recTimerPill.classList.add('active');
+      updateCaptureAuxControls();
       state.mediaRecorder.start(1000);
-      showToast('録画を開始しました（軽量 30fps）');
+      showToast(`録画開始（軽量30fps・${state.recordingFileExtension.toUpperCase()}）`);
     } catch (e) {
       console.error('Recording start failed:', e);
       if (stream) stream.getVideoTracks().forEach(track => track.stop());
       state.recordingCanvasLocked = false;
       state.isRecording = false;
+      state.isRecordingPaused = false;
+      state.recordPauseStartedAt = 0;
+      state.recordingPausedTotalMs = 0;
+      recTimerPill.classList.remove('active', 'paused');
+      recPausedLabel.style.display = 'none';
+      updateCaptureAuxControls();
       releaseSharedMicrophoneStreamIfIdle();
       showToast('録画を開始できませんでした');
     }
@@ -5221,35 +5784,93 @@
     applyViewerTransform();
   }, { passive: false });
 
+  function getVideoFileInfo(item) {
+    const mime = (item?.blob?.type || item?.mimeType || 'video/webm').toLowerCase();
+    const baseMime = mime.split(';')[0].trim();
+    const ext = baseMime === 'video/mp4' ? 'mp4'
+      : baseMime === 'video/quicktime' ? 'mov'
+      : baseMime === 'video/webm' ? 'webm'
+      : (item?.fileExtension || 'bin');
+    return { mime: baseMime || 'video/webm', ext };
+  }
+
+  function dataUrlToBlob(dataUrl) {
+    const match = /^data:([^;,]+)?(;base64)?,([\s\S]*)$/i.exec(dataUrl || '');
+    if (!match) throw new Error('画像データを読み取れません');
+    const mime = match[1] || 'application/octet-stream';
+    const payload = match[3] || '';
+    if (match[2]) {
+      const binary = atob(payload);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+      return new Blob([bytes], { type: mime });
+    }
+    return new Blob([decodeURIComponent(payload)], { type: mime });
+  }
+
   async function saveItemsToDevicePhotos(items) {
     if (!items.length) return;
+
+    const files = [];
     try {
-      const files = [];
+      // Build Files synchronously where possible so the iOS share sheet is
+      // still called within the original tap gesture (fetch() would yield and
+      // can lose the transient user activation on iPhone).
       for (const it of items) {
         if (it.type === 'video' && it.blob) {
-          files.push(new File([it.blob], `${it.id}.mp4`, { type: it.blob.type || 'video/mp4' }));
+          const info = getVideoFileInfo(it);
+          files.push(new File([it.blob], `${it.id}.${info.ext}`, { type: info.mime }));
         } else {
-          const res = await fetch(it.dataUrl);
-          const blob = await res.blob();
+          const blob = dataUrlToBlob(it.dataUrl);
           files.push(new File([blob], `${it.id}.jpg`, { type: 'image/jpeg' }));
         }
       }
-      if (navigator.canShare && navigator.canShare({ files })) {
-        await navigator.share({ files, title: 'Silent Pro Camera' });
-        showToast('写真アプリへ保存完了');
-        return;
-      }
-    } catch (e) {
-      if (e && e.name === 'AbortError') return;
-    }
 
-    for (const it of items) {
-      const a = document.createElement('a');
-      a.href = it.type === 'video' && it.blobUrl ? it.blobUrl : it.dataUrl;
-      a.download = `${it.id}.${it.type === 'video' ? 'mp4' : 'jpg'}`;
-      a.click();
+      // On iPhone/iPad this opens the native share sheet. The user chooses
+      // "Save Image" / "Save Video" there; web pages cannot silently write
+      // directly into the Photos library.
+      let canShareFiles = !!navigator.share;
+      if (canShareFiles && typeof navigator.canShare === 'function') {
+        try { canShareFiles = navigator.canShare({ files }); }
+        catch (_) { canShareFiles = false; }
+      }
+      if (canShareFiles) {
+        try {
+          showToast(items.some(it => it.type === 'video')
+            ? '共有メニューで「ビデオを保存」を選択してください'
+            : '共有メニューで「写真を保存」を選択してください', 3600);
+          await navigator.share({ files, title: 'Silent Pro Camera' });
+          showToast('共有メニューを閉じました', 1800);
+          return;
+        } catch (shareError) {
+          if (shareError?.name === 'AbortError') return;
+          console.warn('Native file sharing failed:', shareError);
+        }
+      }
+
+      // Fallback: use the real MIME/extension pair. This downloads to Files on
+      // iOS in some browsers; it must not masquerade WebM as an MP4.
+      for (let i = 0; i < files.length; i++) {
+        const file = files[i];
+        const objectUrl = URL.createObjectURL(file);
+        const a = document.createElement('a');
+        a.href = objectUrl;
+        a.download = file.name;
+        a.rel = 'noopener';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(objectUrl), 60000);
+      }
+      const isAppleMobile = /iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+        (navigator.platform === 'MacIntel' && (navigator.maxTouchPoints || 0) > 1);
+      showToast(isAppleMobile
+        ? '共有機能が使えないためファイルに保存しました。写真アプリへは共有シートから保存してください'
+        : 'メディアをダウンロードしました', 3800);
+    } catch (e) {
+      console.error('Media export failed:', e);
+      showToast('保存に失敗しました。空き容量と共有権限を確認してください', 2800);
     }
-    showToast('ファイルをダウンロードしました');
   }
 
 
@@ -5695,6 +6316,9 @@
       const nextPhotoLike = (newMode === 'photo' || newMode === 'longexp' || newMode === 'moon');
 
       state.mode = newMode;
+      updateCaptureAuxControls();
+      previewNeedsRedraw = true;
+      lastPreviewVideoTime = -1;
       // Restart the camera-motion baseline across modes; remembered identities remain.
       resetAICameraMotionReference(false);
       sharedRoiFrameStamp = -1;
@@ -5923,7 +6547,7 @@
         }
         countdownOverlay.classList.remove('active');
       }
-      captureNative4KPhoto();
+      await captureNative4KPhoto({ silentPreview: true, recordingStill: state.isRecording });
       return;
     }
 
@@ -6284,7 +6908,10 @@
 
   document.getElementById('aiAutoPanBtn').addEventListener('click', (e) => {
     state.aiAutoPan = !state.aiAutoPan;
-    if (!state.aiAutoPan) { state.aiPanVelocityX = 0; state.aiPanVelocityY = 0; }
+    if (!state.aiAutoPan) {
+      state.aiPanVelocityX = 0; state.aiPanVelocityY = 0;
+      state.aiPanTargetInitialized = false;
+    }
     e.currentTarget.classList.toggle('active', state.aiAutoPan);
     e.currentTarget.textContent = `自動中央追従 ${state.aiAutoPan ? 'ON' : 'OFF'}`;
   });
@@ -6293,6 +6920,7 @@
     state.aiAutoZoom = !state.aiAutoZoom;
     if (!state.aiAutoZoom) {
       state.aiZoomVelocity = 0;
+      state.aiZoomTargetLogFiltered = null;
       state.targetZoom = state.zoom;
     }
     e.currentTarget.classList.toggle('active', state.aiAutoZoom);
@@ -6374,6 +7002,21 @@
     });
   });
 
+  // Dedicated still-photo button: always available in AI mode and available
+  // during video/AI recording without stopping or pausing the video.
+  recordPhotoBtn.addEventListener('click', async (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    if (!isVideoReady()) { showToast('カメラの準備ができていません'); return; }
+    await captureNative4KPhoto({ silentPreview: true, recordingStill: state.isRecording });
+  });
+
+  recordPauseBtn.addEventListener('click', (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    toggleRecordingPause();
+  });
+
   // Shutter Action
   shutterOuter.addEventListener('click', async () => {
     if (state.mode === 'video' || state.mode === 'ai') {
@@ -6391,7 +7034,7 @@
     }
 
     if (state.mode === 'longexp') await runLongExposureCapture();
-    else captureNative4KPhoto();
+    else await captureNative4KPhoto();
   });
 
   // Viewport Touch: 2-Finger Pinch Zoom, 1-Finger Pan, Tap Focus / AI Lock
@@ -6456,6 +7099,7 @@
 
   function handleViewportTap(clientX, clientY) {
     const rect = viewportContainer.getBoundingClientRect();
+    const sensorFocusPoint = viewportPointToSensorPoint(clientX, clientY, rect);
 
     const ret = document.getElementById('focusReticle');
     ret.style.left = `${clientX - rect.left}px`;
@@ -6484,6 +7128,9 @@
         state.aiBox.y = sensorY;
         state.aiLocked = true;
         state.aiLastSeenTime = performance.now();
+        applyCameraFocusPoint(sensorX, sensorY, 'tap', true);
+        aiFocusLastPoint = { x: sensorX, y: sensorY };
+        aiFocusLastAt = performance.now();
         showToast('全体まとめの中央を再設定しました');
         return;
       }
@@ -6522,6 +7169,8 @@
       if (bestHit) {
         if (state.aiTrackMode === 'single') lockOnCandidateSingle(bestHit);
         else toggleMultiCandidate(bestHit);
+        if (state.aiLocked && !state.aiReacquiring) updateAIFocusTarget(performance.now(), true);
+        else if (sensorFocusPoint) applyCameraFocusPoint(sensorFocusPoint.x, sensorFocusPoint.y, 'tap', true);
         return;
       }
 
@@ -6547,6 +7196,12 @@
       };
       if (state.aiTrackMode === 'single') lockOnCandidateSingle(manualCand);
       else toggleMultiCandidate(manualCand);
+      if (state.aiLocked && !state.aiReacquiring) updateAIFocusTarget(performance.now(), true);
+      else if (sensorFocusPoint) applyCameraFocusPoint(sensorFocusPoint.x, sensorFocusPoint.y, 'tap', true);
+    } else if (sensorFocusPoint) {
+      // In photo/video modes, the tapped screen point is mapped back into the
+      // unmirrored sensor's normalized coordinate space for camera 3A metering.
+      applyCameraFocusPoint(sensorFocusPoint.x, sensorFocusPoint.y, 'tap', true);
     }
   }
 
@@ -6735,6 +7390,7 @@
   }
 
   (async function init() {
+    updateCaptureAuxControls();
     attachMotionListeners();
     await loadAllMedia();
     await startCamera();
