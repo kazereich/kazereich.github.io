@@ -298,6 +298,107 @@
     color: var(--ios-green);
   }
 
+
+  /* ================= QR SCANNER ================= */
+  #qrScanToggleBtn {
+    border-color: rgba(100, 210, 255, 0.38);
+    transition: background-color 0.18s, border-color 0.18s, color 0.18s;
+  }
+  #qrScanToggleBtn.scanning {
+    background: rgba(100, 210, 255, 0.20);
+    border-color: var(--ios-cyan);
+    color: var(--ios-cyan);
+    box-shadow: 0 0 12px rgba(100, 210, 255, 0.16);
+  }
+  #qrScanToggleBtn:disabled { opacity: 0.55; }
+  #qrResultsPanel {
+    position: absolute;
+    top: calc(var(--safe-top) + 112px);
+    left: 12px;
+    right: 12px;
+    z-index: 34;
+    display: none;
+    max-height: min(34vh, 260px);
+    overflow: hidden;
+    border: 1px solid rgba(100, 210, 255, 0.42);
+    border-radius: 15px;
+    background: rgba(8, 15, 24, 0.92);
+    box-shadow: 0 8px 26px rgba(0,0,0,0.45);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    color: #fff;
+  }
+  #qrResultsPanel.visible { display: flex; flex-direction: column; }
+  #qrResultsHeader {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 11px;
+    border-bottom: 1px solid rgba(255,255,255,0.12);
+    font-size: 11.5px;
+    font-weight: 800;
+  }
+  #qrResultsHeader .qr-subtitle {
+    color: rgba(255,255,255,0.58);
+    font-size: 10px;
+    font-weight: 600;
+    margin-left: auto;
+    white-space: nowrap;
+  }
+  #qrResultsCloseBtn {
+    width: 24px;
+    height: 24px;
+    border: 1px solid rgba(255,255,255,0.18);
+    border-radius: 50%;
+    color: #fff;
+    background: rgba(255,255,255,0.10);
+    font-size: 15px;
+    line-height: 1;
+    cursor: pointer;
+  }
+  #qrResultsList {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 6px;
+  }
+  .qr-result-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 9px;
+    border-radius: 9px;
+    background: rgba(255,255,255,0.055);
+  }
+  .qr-result-item + .qr-result-item { margin-top: 5px; }
+  .qr-result-item .qr-link-wrap { min-width: 0; flex: 1; }
+  .qr-result-item a {
+    display: block;
+    color: #8bdcff;
+    font-size: 11.5px;
+    font-weight: 700;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    -webkit-user-select: text;
+    user-select: text;
+  }
+  .qr-result-item .qr-seen-label {
+    margin-top: 2px;
+    color: rgba(255,255,255,0.48);
+    font-size: 9.5px;
+  }
+  .qr-result-item .qr-open-icon {
+    color: var(--ios-cyan);
+    font-size: 14px;
+  }
+  #qrResultsEmpty {
+    padding: 12px;
+    color: rgba(255,255,255,0.58);
+    font-size: 11px;
+    text-align: center;
+  }
+
   /* Voice command control */
   #voiceControlBtn {
     border-color: rgba(255,255,255,0.22);
@@ -1392,8 +1493,9 @@
         <button class="hud-pill cyan" id="arPermBtn">🧭 ARセンサー許可</button>
         <button class="hud-pill active" id="aiModeQuickPill" style="display:none;" title="タップでAI追尾モード切替">🎯 1人選択</button>
       </div>
-      <div style="display:flex; gap:6px; align-items:center;">
+      <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap; justify-content:flex-end;">
         <button class="hud-pill" id="voiceControlBtn" type="button" aria-pressed="false" title="音声操作のON / OFF">🎙 音声 OFF</button>
+        <button class="hud-pill" id="qrScanToggleBtn" type="button" aria-pressed="false" title="QRコードをスキャン">▦ QR OFF</button>
         <button class="hud-pill" id="pipReopenPill" style="display:none;">🗺️ 画角マップ</button>
         <button class="hud-pill active" id="fpsTogglePill">60 FPS</button>
       </div>
@@ -1403,6 +1505,16 @@
       <span id="voiceTranscriptText">音声認識を開始すると、ここに聞き取った内容が表示されます</span>
     </div>
   </div>
+
+  <!-- QR SCAN RESULTS: URLs stay visible for 15 seconds after detection -->
+  <section id="qrResultsPanel" aria-live="polite" aria-label="QRコードから読み取ったサイト">
+    <div id="qrResultsHeader">
+      <span>▦ 読み取ったサイト</span>
+      <span class="qr-subtitle">検出から15秒間表示</span>
+      <button id="qrResultsCloseBtn" type="button" aria-label="閉じる">×</button>
+    </div>
+    <div id="qrResultsList"><div id="qrResultsEmpty">QRコード内のサイトURLを待機中</div></div>
+  </section>
 
   <!-- QUICK SETTINGS DRAWER -->
   <div id="quickSettingsDrawer">
@@ -1912,6 +2024,282 @@
     const effectiveNow = state.isRecordingPaused ? state.recordPauseStartedAt : now;
     return Math.max(0, effectiveNow - state.recStartTime - state.recordingPausedTotalMs);
   }
+
+
+  /* ==================== QR SCANNER ====================
+     Reuses the already-authorized camera video stream. The native detector is
+     preferred; ZXing is loaded lazily only on browsers without BarcodeDetector
+     (notably iOS Safari). Decoded URLs are never opened automatically.
+  */
+  const qrScanToggleBtn = document.getElementById('qrScanToggleBtn');
+  const qrResultsPanel = document.getElementById('qrResultsPanel');
+  const qrResultsList = document.getElementById('qrResultsList');
+  const qrResultsCloseBtn = document.getElementById('qrResultsCloseBtn');
+  const qrScanCanvas = document.createElement('canvas');
+  const qrScanCtx = qrScanCanvas.getContext('2d', { willReadFrequently: true });
+  const qrScanner = {
+    active: false,
+    busy: false,
+    timer: 0,
+    generation: 0,
+    detector: null,
+    fallbackReader: null,
+    fallbackLoad: null,
+    results: new Map(),
+    lastFrameTime: -1,
+    lastUnsupportedNotice: 0
+  };
+
+  function updateQrScanButton() {
+    qrScanToggleBtn.classList.toggle('scanning', qrScanner.active);
+    qrScanToggleBtn.textContent = qrScanner.active ? '▦ QR ON' : '▦ QR OFF';
+    qrScanToggleBtn.setAttribute('aria-pressed', qrScanner.active ? 'true' : 'false');
+  }
+
+  function loadQrFallbackLibrary() {
+    if (window.ZXing && window.ZXing.QRCodeReader && window.ZXing.HTMLCanvasElementLuminanceSource) {
+      return Promise.resolve(window.ZXing);
+    }
+    if (qrScanner.fallbackLoad) return qrScanner.fallbackLoad;
+
+    qrScanner.fallbackLoad = new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = 'https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js';
+      script.async = true;
+      script.crossOrigin = 'anonymous';
+      script.onload = () => {
+        if (window.ZXing && window.ZXing.QRCodeReader && window.ZXing.HTMLCanvasElementLuminanceSource) {
+          resolve(window.ZXing);
+        } else {
+          reject(new Error('QRライブラリを初期化できません'));
+        }
+      };
+      script.onerror = () => reject(new Error('QRライブラリを読み込めません。通信を確認してください'));
+      document.head.appendChild(script);
+    }).catch(err => {
+      qrScanner.fallbackLoad = null;
+      throw err;
+    });
+    return qrScanner.fallbackLoad;
+  }
+
+  async function prepareQrDecoder() {
+    if (qrScanner.detector || qrScanner.fallbackReader) return;
+    if ('BarcodeDetector' in window) {
+      try {
+        const formats = typeof BarcodeDetector.getSupportedFormats === 'function'
+          ? await BarcodeDetector.getSupportedFormats()
+          : ['qr_code'];
+        if (formats.includes('qr_code')) {
+          qrScanner.detector = new BarcodeDetector({ formats: ['qr_code'] });
+          return;
+        }
+      } catch (_) {
+        qrScanner.detector = null;
+      }
+    }
+
+    const ZXing = await loadQrFallbackLibrary();
+    qrScanner.fallbackReader = new ZXing.QRCodeReader();
+  }
+
+  function normalizeQrWebsite(rawValue) {
+    const raw = String(rawValue || '').trim();
+    if (!raw || raw.length > 2048) return null;
+    let url;
+    try {
+      url = new URL(raw);
+    } catch (_) {
+      try { url = new URL('https://' + raw); } catch (_) { return null; }
+    }
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return null;
+    if (!url.hostname) return null;
+    return url.href;
+  }
+
+  function removeQrResult(url) {
+    const item = qrScanner.results.get(url);
+    if (!item) return;
+    clearTimeout(item.timer);
+    if (item.element && item.element.parentNode) item.element.remove();
+    qrScanner.results.delete(url);
+    if (qrScanner.results.size === 0) qrResultsPanel.classList.remove('visible');
+  }
+
+  function addQrWebsite(rawValue) {
+    const url = normalizeQrWebsite(rawValue);
+    if (!url) return;
+    const now = Date.now();
+    let item = qrScanner.results.get(url);
+
+    if (!item) {
+      const row = document.createElement('div');
+      row.className = 'qr-result-item';
+      const wrap = document.createElement('div');
+      wrap.className = 'qr-link-wrap';
+      const link = document.createElement('a');
+      link.href = url;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      link.textContent = url;
+      link.title = 'タップしてサイトを開く';
+      const seen = document.createElement('div');
+      seen.className = 'qr-seen-label';
+      seen.textContent = 'QRコードから検出';
+      wrap.append(link, seen);
+      const icon = document.createElement('span');
+      icon.className = 'qr-open-icon';
+      icon.textContent = '↗';
+      row.append(wrap, icon);
+      item = { element: row, timer: 0, expiresAt: 0 };
+      qrScanner.results.set(url, item);
+      qrResultsList.querySelector('#qrResultsEmpty')?.remove();
+      qrResultsList.prepend(row);
+    }
+
+    item.expiresAt = now + 15000;
+    clearTimeout(item.timer);
+    item.timer = setTimeout(() => removeQrResult(url), 15000);
+    qrResultsPanel.classList.add('visible');
+
+    // Keep the overlay compact when many codes are in view.
+    while (qrScanner.results.size > 8) {
+      const oldestUrl = Array.from(qrScanner.results.entries())
+        .sort((a, b) => a[1].expiresAt - b[1].expiresAt)[0]?.[0];
+      if (!oldestUrl) break;
+      removeQrResult(oldestUrl);
+    }
+  }
+
+  function handleQrDecodeResults(results) {
+    if (!results || !results.length) return;
+    for (const result of results) {
+      const raw = result.rawValue ?? (typeof result.getText === 'function' ? result.getText() : result.text);
+      addQrWebsite(raw);
+    }
+  }
+
+  async function scanQrFrame(generation) {
+    if (!qrScanner.active || generation !== qrScanner.generation) return;
+    if (qrScanner.busy) {
+      qrScanner.timer = setTimeout(() => scanQrFrame(generation), 220);
+      return;
+    }
+    if (state.suspended || !isVideoReady() || !qrScanCtx) {
+      qrScanner.timer = setTimeout(() => scanQrFrame(generation), 500);
+      return;
+    }
+
+    // Decode a downscaled copy to limit cost without changing the camera stream.
+    const srcW = rawVideo.videoWidth;
+    const srcH = rawVideo.videoHeight;
+    const scale = Math.min(1, 640 / Math.max(srcW, srcH));
+    const w = Math.max(1, Math.round(srcW * scale));
+    const h = Math.max(1, Math.round(srcH * scale));
+    if (qrScanCanvas.width !== w || qrScanCanvas.height !== h) {
+      qrScanCanvas.width = w;
+      qrScanCanvas.height = h;
+    }
+
+    qrScanner.busy = true;
+    try {
+      const frameTime = rawVideo.currentTime;
+      if (frameTime !== qrScanner.lastFrameTime) {
+        qrScanner.lastFrameTime = frameTime;
+        qrScanCtx.drawImage(rawVideo, 0, 0, w, h);
+        if (qrScanner.detector) {
+          try {
+            const found = await qrScanner.detector.detect(qrScanCanvas);
+            if (generation === qrScanner.generation) handleQrDecodeResults(found);
+          } catch (nativeErr) {
+            // Some browsers expose BarcodeDetector but fail at runtime; switch
+            // to the lazy ZXing fallback without requesting camera permission again.
+            qrScanner.detector = null;
+            const ZXing = await loadQrFallbackLibrary();
+            qrScanner.fallbackReader = new ZXing.QRCodeReader();
+            const luminance = new ZXing.HTMLCanvasElementLuminanceSource(qrScanCanvas);
+            const bitmap = new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(luminance));
+            try {
+              const result = qrScanner.fallbackReader.decode(bitmap);
+              if (generation === qrScanner.generation) handleQrDecodeResults([result]);
+            } catch (fallbackErr) {
+              const errName = fallbackErr?.name || fallbackErr?.constructor?.name;
+              if (!['NotFoundException', 'ChecksumException', 'FormatException'].includes(errName)) throw fallbackErr;
+            }
+          }
+        } else if (qrScanner.fallbackReader && window.ZXing) {
+          const ZXing = window.ZXing;
+          const luminance = new ZXing.HTMLCanvasElementLuminanceSource(qrScanCanvas);
+          const bitmap = new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(luminance));
+          try {
+            const result = qrScanner.fallbackReader.decode(bitmap);
+            if (generation === qrScanner.generation) handleQrDecodeResults([result]);
+          } catch (err) {
+            // NotFoundException is normal while no QR code is in frame.
+            const errName = err?.name || err?.constructor?.name;
+            if (!['NotFoundException', 'ChecksumException', 'FormatException'].includes(errName)) {
+              throw err;
+            }
+          }
+        }
+      }
+    } catch (err) {
+      console.warn('QR scan error:', err);
+      if (qrScanner.active && generation === qrScanner.generation) {
+        stopQrScanner();
+        showToast(err?.message || 'QRスキャンでエラーが発生しました', 2600);
+      }
+    } finally {
+      qrScanner.busy = false;
+      if (qrScanner.active && generation === qrScanner.generation) {
+        qrScanner.timer = setTimeout(() => scanQrFrame(generation), qrScanner.detector ? 420 : 560);
+      }
+    }
+  }
+
+  async function startQrScanner() {
+    if (qrScanner.active) return;
+    if (!isVideoReady()) {
+      showToast('先にカメラを起動してください');
+      return;
+    }
+    qrScanToggleBtn.disabled = true;
+    try {
+      await prepareQrDecoder();
+      qrScanner.active = true;
+      qrScanner.generation++;
+      qrScanner.lastFrameTime = -1;
+      updateQrScanButton();
+      showToast('QRスキャンを開始しました');
+      scanQrFrame(qrScanner.generation);
+    } catch (err) {
+      showToast(err?.message || 'この環境ではQRスキャンを開始できません', 3000);
+    } finally {
+      qrScanToggleBtn.disabled = false;
+    }
+  }
+
+  function stopQrScanner() {
+    qrScanner.active = false;
+    qrScanner.generation++;
+    clearTimeout(qrScanner.timer);
+    qrScanner.timer = 0;
+    updateQrScanButton();
+  }
+
+  qrScanToggleBtn.addEventListener('click', () => {
+    if (qrScanner.active) {
+      stopQrScanner();
+      showToast('QRスキャンを停止しました');
+    } else {
+      startQrScanner();
+    }
+  });
+
+  qrResultsCloseBtn.addEventListener('click', () => {
+    for (const url of Array.from(qrScanner.results.keys())) removeQrResult(url);
+    qrResultsPanel.classList.remove('visible');
+  });
 
   /* ==================== PRE-ALLOCATED ZERO-ALLOCATION BUFFERS ==================== */
   // 1. Virtual Gimbal low-resolution robust background-motion buffer
@@ -7361,6 +7749,7 @@
 
   /* ==================== SENSORS & INITIALIZATION ==================== */
   window.addEventListener('pagehide', () => {
+    stopQrScanner();
     if (state.voiceRecognition) stopVoiceRecognition();
     const mic = state.microphoneStream;
     state.microphoneStream = null;
